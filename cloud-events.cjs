@@ -12,9 +12,12 @@ function register(app,pool,user){
   if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
   const {revision,events}=req.body||{};
   if(typeof revision!=='string'||!/^\d{1,18}$/.test(revision)||!Array.isArray(events)||events.length>20000||events.some(e=>!e||typeof e.id!=='string'||!e.id||typeof e.eventTitle!=='string')||new Set(events.map(e=>e.id)).size!==events.length)return res.sendStatus(400);
-  const {rows}=await pool.query('UPDATE cloud_event_state SET events=$1::jsonb,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=1 AND revision=$3 RETURNING revision::text',[JSON.stringify(events),u.username,revision]);
-  if(!rows.length)return res.status(409).json({error:'revision_conflict'});
-  res.json(rows[0]);
+  const client=await pool.connect();try{await client.query('BEGIN');
+  const {rows}=await client.query('UPDATE cloud_event_state SET events=$1::jsonb,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=1 AND revision=$3 RETURNING revision::text',[JSON.stringify(events),u.username,revision]);
+  if(!rows.length){await client.query('ROLLBACK');return res.status(409).json({error:'revision_conflict'})}
+  await require('./cloud-requests.cjs').syncImportedEvents(client,events);
+  await client.query('COMMIT');res.json(rows[0]);
+  }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
  });
 }
 module.exports={initialize,register};
