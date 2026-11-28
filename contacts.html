@@ -248,14 +248,14 @@ $('import').onchange=async e=>{
   for(const p of imported.people){
    if(!p||!p.email)continue;
    const key=emailKey(p.email),existing=existingEmails.get(key);
-   if(existing){idMap.set(p.id,existing.id);merged++;continue}
+   if(existing){const oldName=String(existing.name||'').trim(),newName=String(p.name||'').trim(),placeholder=n=>!n||emailKey(n)===key||emailKey(n)===key.split('@')[0];if(placeholder(oldName)&&!placeholder(newName))existing.name=newName;if(!String(existing.affiliation||'').trim()&&String(p.affiliation||'').trim())existing.affiliation=String(p.affiliation).trim();idMap.set(p.id,existing.id);merged++;continue}
    const newPerson={id:id(),name:String(p.name||key.split('@')[0]),email:key,affiliation:String(p.affiliation||'')};
    data.people.push(newPerson);existingEmails.set(key,newPerson);idMap.set(p.id,newPerson.id);added++;
   }
   for(const g of imported.groups){
    if(!g||typeof g.name!=='string')continue;
-   const match=data.groups.find(x=>x.id===g.id);
-   const target=match||{id:id(),name:g.name,to:[],cc:[]};
+   const normalizeGroup=s=>String(s||'').normalize('NFKC').replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();const match=data.groups.find(x=>x.id===g.id)||data.groups.find(x=>normalizeGroup(x.name)===normalizeGroup(g.name));
+   const target=match||{id:String(g.id||id()),name:g.name,to:[],cc:[]};
    if(!match)data.groups.push(target);
    for(const field of ['to','cc'])target[field]=[...new Set([...(target[field]||[]),...(g[field]||[]).map(pid=>idMap.get(pid)).filter(Boolean)])];
   }
