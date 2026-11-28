@@ -5,6 +5,7 @@ const auth = require('./cloud-auth.cjs');
 const cloudContacts=require('./cloud-contacts.cjs');
 const cloudEvents=require('./cloud-events.cjs');
 const cloudTasks=require('./cloud-tasks.cjs');
+const cloudRequests=require('./cloud-requests.cjs');
 const path=require('node:path');
 const app = express();
 app.disable('x-powered-by');
@@ -43,6 +44,7 @@ app.post('/admin/users/disable',adminOnly,(req,res)=>changeAccount(req,res,true)
 cloudEvents.register(app,pool,user);
 cloudContacts.register(app,pool,user);
 cloudTasks.register(app,pool,user);
+cloudRequests.register(app,pool,user);
 app.get('/api/gtfs/stops',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const found=await pool.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");
@@ -156,4 +158,4 @@ app.get(['/events.html','/segments.html','/contacts.html','/mail-generator.html'
  res.sendFile(path.join(__dirname,req.path.slice(1)));
 });
 app.use((err,req,res,next)=>{console.error('Request failed');res.status(500).send('Service error');});
-auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
+auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
