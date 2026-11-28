@@ -262,6 +262,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 .continuous-panel .hint{margin:0 0 8px}
 @media(max-width:850px){.schedule-layout{flex-wrap:wrap}.schedule-dates{flex:1 1 100%}.schedule-hours{flex:0 1 295px;max-width:100%}}
 
+.event-inspection{grid-column:1/-1;flex-basis:100%;width:100%;background:#f9fbfe;border:1px solid #d4dfeb;border-radius:10px;padding:16px;margin-top:8px;box-sizing:border-box;min-width:0}.inspection-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.inspection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}.inspection-field{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.inspection-field>span{font-size:12px;color:#64748b}.inspection-block{border-top:1px solid #d4dfeb;margin-top:12px;padding-top:10px}.event-inspection h4{margin:8px 0}.inspection-dates{display:flex;flex-wrap:wrap;gap:6px}.inspection-dates span{background:#e9eff7;padding:5px 8px;border-radius:5px;font-size:13px}.inspection-dates .inspection-ready{background:#e2f4e8;color:#176638}.inspection-description{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>
 .movement-panel{border-top:1px solid #dce5f1;margin-top:14px;padding-top:12px}.movement-map{height:340px;direction:ltr;background:#e6edf4;border:1px solid #cbd8e8;border-radius:9px;z-index:0}.movement-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.movement-list{display:grid;gap:5px;margin-top:9px}.movement-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border:1px solid #e1e8f2;padding:6px 9px;border-radius:6px;font-size:13px}.movement-status{font-size:12px;color:#52677d;margin:7px 0}.movement-gray{filter:grayscale(100%) brightness(1.06) contrast(.78)}.movement-map .leaflet-tooltip{direction:rtl;font-family:Arial,sans-serif}
@@ -1265,7 +1266,33 @@ $('eventForm').onsubmit=async e=>{
  else events.push({id:crypto.randomUUID?crypto.randomUUID():'event-'+Date.now(),eventStatus:'מתוכנן',...record,createdAt:stamp,updatedAt:stamp});
  if(!await safeSave())return;const savedId=editing;closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
 };
-function editEvent(id){const ev=events.find(x=>x.id===id);if(!ev)return;const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(!row)return;if(editing===id&&!$('formPanel').hidden){closeEventEditor();return}if(editing!==null||!$('formPanel').hidden){if(!confirm('לעבור לאירוע אחר? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}editing=id;mountEditor(row);$('eventForm').reset();$('formHeading').textContent='עריכת אירוע';$('saveEvent').textContent='שמור שינויים';$('formPanel').hidden=false;$('formStatus').textContent='';putForm(ev);$('formPanel').scrollIntoView({behavior:'smooth'})}
+
+let inspectedEvent=null;
+function renderEventDetails(row,e){
+ const panel=tag(row,'section','event-inspection');panel.setAttribute('aria-label','פרטי האירוע');
+ const head=tag(panel,'div','inspection-head');txt(tag(head,'strong'),'פרטי האירוע');const actions=tag(head,'div','actions');
+ const edit=tag(actions,'button','alt');edit.type='button';edit.textContent='פרטים';edit.onclick=()=>inspectEvent(e.id);
+ const close=tag(actions,'button','alt');close.type='button';close.textContent='סגור';close.onclick=()=>{inspectedEvent=null;panel.remove()};
+ const grid=tag(panel,'div','inspection-grid');
+ const field=(parent,label,value)=>{const cell=tag(parent,'div','inspection-field');txt(tag(cell,'span'),label);txt(tag(cell,'strong'),value||'—')};
+ field(grid,'פרויקט',e.railLine);field(grid,'מקטע',e.segment);field(grid,'עיר',e.city);field(grid,'סטטוס',e.eventStatus||'מתוכנן');field(grid,'מספר עבודה / בקשה',e.requestNumber||e.workId);field(grid,'מספר תוכנית',e.planNumber);field(grid,'השפעה על תח״צ',e.noTransitImpact===true?'ללא השפעה':'לא סומן ללא השפעה');
+ if(e.description){txt(tag(panel,'h4'),'תיאור העבודה');txt(tag(panel,'p','inspection-description'),e.description)}
+ const blocks=eventBlockages(e);
+ blocks.forEach((b,i)=>{const section=tag(panel,'div','inspection-block');txt(tag(section,'h4'),'חסימה '+(i+1)+' — '+blockageTitle(b));const g=tag(section,'div','inspection-grid');field(g,'סוג עבודה',b.workType);field(g,'מתאריך',displaySiteDate(b.dateFrom));field(g,'עד תאריך',displaySiteDate(b.dateTo));field(g,'שעות', [b.timeFrom,b.timeTo].filter(Boolean).join('–'));const dates=[...new Set(b.selectedDates||[])].sort();if(dates.length){const schedule=tag(section,'div','inspection-dates');for(const d of dates){const h=b.dailyHours?.[d]||{};txt(tag(schedule,'span'),displaySiteDate(d)+' · '+[h.timeFrom||b.timeFrom,h.timeTo||b.timeTo].filter(Boolean).join('–'))}}
+ const moves=b.forbiddenMovements||[];if(moves.length){txt(tag(section,'h4'),'תנועות אסורות');for(const m of moves)txt(tag(section,'p'),movementLabelForInspection(m))}
+ const deviations=b.routeDeviations||[];if(deviations.length){txt(tag(section,'h4'),'הסטות שמורות');for(const d of deviations)txt(tag(section,'p'),[d.route_short_name||d.routeShortName||d.routeNumber||d.route_id||d.routeId,d.agency_name||d.agencyName,d.exitStop?.stop_name||d.exitStop?.name,d.reentryStop?.stop_name||d.reentryStop?.name].filter(Boolean).join(' · ')||'הסטה שמורה')}
+ });
+ if(e.noTransitImpact!==true){txt(tag(panel,'h4'),'תוצרים');const out=tag(panel,'div','inspection-dates');for(const [key,label] of [['hasPpt','מצגת'],['hasTable','טבלה'],['hasWord','Word'],['hasSigns','שלטים'],['hasEmail','מייל']])txt(tag(out,'span',e[key]?'inspection-ready':''),(e[key]?'✓ ':'○ ')+label)}
+ if(e.importSource)field(panel,'מקור',e.importSource);
+}
+function movementLabelForInspection(m){return [m.fromStopName||m.fromStop?.name||m.fromStop?.stop_name||m.fromStopCode||m.fromStopId,m.toStopName||m.toStop?.name||m.toStop?.stop_name||m.toStopCode||m.toStopId].filter(Boolean).join(' ← ')}
+function inspectEvent(id){
+ const ev=events.find(x=>x.id===id);if(!ev)return;
+ if(editing!==null||!$('formPanel').hidden){if(!confirm('לסגור את העריכה? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}
+ const previous=inspectedEvent;document.querySelectorAll('.event-inspection').forEach(p=>p.remove());inspectedEvent=null;if(previous===id)return;
+ const row=[...$('eventsList').children].find(x=>x.dataset.eventId===id);if(!row)return;inspectedEvent=id;renderEventDetails(row,ev);row.querySelector('.event-inspection').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function editEvent(id){const ev=events.find(x=>x.id===id);if(!ev)return;const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(!row)return;if(editing===id&&!$('formPanel').hidden){closeEventEditor();return}if(editing!==null||!$('formPanel').hidden){if(!confirm('לעבור לאירוע אחר? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}inspectedEvent=null;document.querySelectorAll('.event-inspection').forEach(p=>p.remove());editing=id;mountEditor(row);$('eventForm').reset();$('formHeading').textContent='עריכת אירוע';$('saveEvent').textContent='שמור שינויים';$('formPanel').hidden=false;$('formStatus').textContent='';putForm(ev);$('formPanel').scrollIntoView({behavior:'smooth'})}
 async function deleteEvent(id){if(saving||revision===null)return;const ev=events.find(x=>x.id===id);if(!ev||!confirm('למחוק את האירוע '+ev.eventTitle+'?'))return;events=events.filter(x=>x.id!==id);if(await safeSave()){if(editing===id)closeEventEditor();render()}}
 function txt(el,str){el.textContent=String(str??'');return el}
 function tag(el,kind,cls){const n=document.createElement(kind);if(cls)n.className=cls;el.append(n);return n}
@@ -1450,7 +1477,7 @@ function render(){
   const done=outputFields.filter(f=>e[f]).length;const savedDeviations=eventBlockages(e).flatMap(b=>b.routeDeviations||[]).filter(d=>d.exitStop&&d.reentryStop||d.path?.length>1);if(savedDeviations.length)txt(tag(info,'div','event-meta'),'הסטות שמורות: '+savedDeviations.length);
   if(e.noTransitImpact===true){if(e.workId)txt(tag(info,'div','event-meta'),'מספר עבודה / בקשה: '+e.workId);txt(tag(info,'div','event-meta'),'ללא השפעה על תח״צ');}else txt(tag(info,'div','event-meta'),(e.workId?'מספר עבודה / בקשה: '+e.workId+' · ':'')+'תוצרים: '+done+' מתוך '+outputFields.length);
   if(e.importSource){txt(tag(info,'div','event-meta'),'מקור: '+e.importSource+(e.sourceWarnings?.length?' · יש לבדוק: '+e.sourceWarnings.join(' · '):''))}
-  if(e.noTransitImpact!==true){const ppt=tag(row,'button','alt presentation-icon presentation-side');ppt.type='button';ppt.textContent='▣ מצגת';ppt.title='ערוך מצגת';ppt.setAttribute('aria-label','ערוך מצגת: '+name);ppt.onclick=()=>location.href='/presentation-editor.html?event='+encodeURIComponent(e.id);}const actions=tag(row,'div','actions');const edit=tag(actions,'button','alt');edit.textContent='ערוך';edit.onclick=()=>editEvent(e.id);const del=tag(actions,'button','danger');del.textContent='מחק';del.onclick=()=>deleteEvent(e.id);if(activeInline&&e.id===editing)mountEditor(row);
+  if(e.noTransitImpact!==true){const ppt=tag(row,'button','alt presentation-icon presentation-side');ppt.type='button';ppt.textContent='▣ מצגת';ppt.title='ערוך מצגת';ppt.setAttribute('aria-label','ערוך מצגת: '+name);ppt.onclick=()=>location.href='/presentation-editor.html?event='+encodeURIComponent(e.id);}const actions=tag(row,'div','actions');const edit=tag(actions,'button','alt');edit.textContent='ערוך';edit.onclick=()=>editEvent(e.id);const del=tag(actions,'button','danger');del.textContent='מחק';del.onclick=()=>deleteEvent(e.id);if(activeInline&&e.id===editing)mountEditor(row);else if(inspectedEvent===e.id)renderEventDetails(row,e);
  }
  if(activeInline&&!$('formPanel').closest('.event-card')){ $('formPanel').hidden=true;editing=null;clearExtraBlockages(); }
 }
