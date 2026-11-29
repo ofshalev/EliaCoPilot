@@ -318,7 +318,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
   </div>
  </div>
  </div></div><div class="full extra-blockages"><div id="additionalBlockages"></div><button type="button" class="alt" id="addBlockage">+ הוסף חסימה נוספת</button></div>
- <div><label for="workId">מספר עבודה / בקשה</label><input id="workId" placeholder="לדוגמה: 2182" dir="ltr"><button type="button" class="alt" id="viewEventPlan" style="margin-top:6px">▣ הצג תוכנית / שרטוט</button></div>
+ <div><label id="workIdLabel" for="workId">מספר עבודה / בקשה</label><input id="workId" placeholder="לדוגמה: 2182" dir="ltr"><button type="button" class="alt" id="viewEventPlan" style="margin-top:6px">▣ הצג תוכנית / שרטוט</button></div>
  <div class="full schedule-layout" id="blockageScheduleEditor">
  <div class="schedule-dates" id="scheduleDatesWrap"><label id="calendarTitle">תאריכי עבודה בשבוע הבא *</label><p class="hint" id="calendarHelp">בחרו את ימי העבודה בנפרד. בעבודות לילה כל תאריך מייצג את תחילת הלילה, גם אם העבודה מסתיימת בבוקר למחרת.</p>
  <div class="calendar-shell"><div class="calendar-month"><button type="button" class="calendar-nav alt" id="calendarPrev" hidden aria-label="חודש קודם">‹</button><span id="calendarMonth"></span><button type="button" class="calendar-nav alt" id="calendarNext" hidden aria-label="חודש הבא">›</button></div><div class="calendar-weekdays" aria-hidden="true"><span>א׳</span><span>ב׳</span><span>ג׳</span><span>ד׳</span><span>ה׳</span><span>ו׳</span><span>ש׳</span></div><div id="datesPanel" class="dates-panel" role="group" aria-label="בחירת תאריכי עבודה"></div><div class="calendar-legend" id="calendarLegend">רק ימי א׳–ה׳ של השבוע הבא זמינים לבחירה</div></div>
@@ -376,6 +376,10 @@ const today=israelToday(),currentStart=weekStart(today),nextStart=dayPlus(curren
 let selectedEventWeek='next';
 function weekNumber(date){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+4-d.getDay());const y=new Date(d.getFullYear(),0,1);return Math.ceil(((d-y)/86400000+1)/7)}
 $('eliaCurrentWeek').textContent=weekNumber(today);$('eliaNextWeek').textContent=weekNumber(nextStart);
+function noRequestSection(segment){return /^PLW1\.(?:[1-9]|1[0-4])(?:\.\d+)*$/i.test(String(segment||'').trim())}
+function eventRequestNumber(e){return noRequestSection(e.segment)?'':(e.requestNumber||e.workId||'')}
+function eventPlanNumber(e){return e.planNumber||(noRequestSection(e.segment)&&(!e.requestNumber||e.workId!==e.requestNumber)?e.workId:'')||''}
+function refreshWorkIdLabel(){const exempt=noRequestSection($('segment').value);$('workIdLabel').textContent=exempt?'מספר תוכנית':'מספר עבודה / בקשה';}
 function cityForSegment(segment){
  if(!segment)return '';
  if(/^PLW1\./.test(segment))return 'תל אביב';
@@ -466,6 +470,7 @@ function updateSegments(){
   const option=document.createElement('option');option.value=code;option.textContent=code;list.append(option);
  }
  if([...list.options].some(o=>o.value===prior))list.value=prior;
+ refreshWorkIdLabel();
 }
 // The calendar/clock is a single editor moved into the blockage being adjusted.
 const scheduleDrafts=new Map();
@@ -982,6 +987,7 @@ $('railLine').onchange=()=>{
  showCity('');
 };
 $('segment').onchange=()=>{
+ refreshWorkIdLabel();
  clearSegmentLocationDetails();
  applySegmentCity();
  updateStreetChoices();
@@ -1196,7 +1202,7 @@ function generateEventTitle(record){
 }
 function refreshImpactDeliverables(){$('eventDeliverables').hidden=$('noTransitImpact').checked;}
 $('noTransitImpact').addEventListener('change',refreshImpactDeliverables);
-function getForm(){const result={};for(const f of fields)result[f]=$(f).value;result.noTransitImpact=$('noTransitImpact').checked;
+function getForm(){const result={};for(const f of fields)result[f]=$(f).value;result.noTransitImpact=$('noTransitImpact').checked;if(noRequestSection(result.segment)){result.requestNumber='';result.planNumber=result.workId.trim();}
  const choices=baseStreetOptions();
  result.street=choices.length===1?choices[0]:$('streetChoice').value;
  result.crossStreets=result.locationType==='צומת'?crossStreetValues().filter(Boolean):[];
@@ -1231,7 +1237,7 @@ function putForm(record){
   $('continuousEndHour').value=record.timeTo||'05:00';
  }
  toggleWorkTypeFields();
- updateSegments();$('segment').value=record.segment||'';if(!record.locationType)$('locationType').value=record.direction==='חסימת צומת'?'צומת':'רחוב';
+ updateSegments();$('segment').value=record.segment||'';refreshWorkIdLabel();if(noRequestSection(record.segment))$('workId').value=eventPlanNumber(record);if(!record.locationType)$('locationType').value=record.direction==='חסימת צומת'?'צומת':'רחוב';
  const baseOptions=SEGMENT_STREETS[record.segment]||[];
  const oldName=(record.street||'').replace(/^חסימת צומת\s*/,'');
  const matched=baseOptions.find(name=>oldName===name||oldName.startsWith(name+' ')||oldName.startsWith(name+' /'));
@@ -1278,7 +1284,7 @@ function openEventPlanViewer(event){
  closePlanViewer();const seq=planViewerSequence;
  const panel=tag(document.body,'aside','event-plan-viewer');panel.id='eventPlanViewer';panel.setAttribute('aria-label','תצוגת תוכניות ושרטוטים');
  const header=tag(panel,'div','plan-viewer-head');txt(tag(header,'strong'),'תוכניות ושרטוטים');const buttons=tag(header,'div','actions');const expand=tag(buttons,'button','alt');expand.type='button';expand.textContent='הגדל';expand.onclick=()=>{const wide=panel.classList.toggle('viewer-wide');expand.textContent=wide?'הקטן':'הגדל'};const close=tag(buttons,'button','alt');close.type='button';close.textContent='✕ סגור';close.onclick=closePlanViewer;
- const info=tag(panel,'div','plan-viewer-info');txt(info,[event.railLine,event.segment,event.requestNumber||event.workId,event.planNumber].filter(Boolean).join(' · '));
+ const info=tag(panel,'div','plan-viewer-info');txt(info,[event.railLine,event.segment,eventRequestNumber(event),eventPlanNumber(event)].filter(Boolean).join(' · '));
  const controls=tag(panel,'div','plan-viewer-controls');const status=tag(controls,'p','note');txt(status,'טוען מסמכים...');
  const viewer=tag(panel,'div','plan-viewer-content');
  const request=String(event.requestNumber||'').trim(),plan=String(event.planNumber||'').trim(),legacy=String(event.workId||'').trim();
@@ -1303,15 +1309,15 @@ function openEventPlanViewer(event){
  select.onchange=show;show();
  }catch(e){if(seq===planViewerSequence)txt(status,e.message)}})();
 }
-$('viewEventPlan').onclick=()=>{const old=events.find(e=>e.id===editing)||{},workId=$('workId').value.trim(),same=workId===String(old.workId||'')&&$('railLine').value===old.railLine&&$('segment').value===old.segment;openEventPlanViewer({railLine:$('railLine').value,segment:$('segment').value,workId,requestNumber:same?old.requestNumber:'',planNumber:same?old.planNumber:''})};
+$('viewEventPlan').onclick=()=>{const old=events.find(e=>e.id===editing)||{},workId=$('workId').value.trim(),same=workId===String(old.workId||'')&&$('railLine').value===old.railLine&&$('segment').value===old.segment;openEventPlanViewer({railLine:$('railLine').value,segment:$('segment').value,workId,requestNumber:noRequestSection($('segment').value)?'':same?old.requestNumber:'',planNumber:noRequestSection($('segment').value)?workId:same?old.planNumber:''})};
 function renderEventDetails(row,e){
  const panel=tag(row,'section','event-inspection');panel.setAttribute('aria-label','פרטי האירוע');
  const head=tag(panel,'div','inspection-head');txt(tag(head,'strong'),'פרטי האירוע');const actions=tag(head,'div','actions');
  const edit=tag(actions,'button','alt');edit.type='button';edit.textContent='ערוך';edit.onclick=()=>editEvent(e.id);const view=tag(actions,'button','alt');view.type='button';view.textContent='▣ הצג תוכנית / שרטוט';view.onclick=()=>openEventPlanViewer(e);
  const close=tag(actions,'button','alt');close.type='button';close.textContent='סגור';close.onclick=()=>{inspectedEvent=null;panel.remove()};
  const grid=tag(panel,'div','inspection-grid');
- const field=(parent,label,value)=>{const cell=tag(parent,'div','inspection-field');txt(tag(cell,'span'),label);txt(tag(cell,'strong'),value||'—')};
- field(grid,'פרויקט',e.railLine);field(grid,'מקטע',e.segment);field(grid,'עיר',e.city);field(grid,'סטטוס',e.eventStatus||'מתוכנן');field(grid,'מספר עבודה / בקשה',e.requestNumber||e.workId);field(grid,'מספר תוכנית',e.planNumber);field(grid,'השפעה על תח״צ',e.noTransitImpact===true?'לא':'כן');
+ const field=(parent,label,value,empty='—')=>{const cell=tag(parent,'div','inspection-field');txt(tag(cell,'span'),label);txt(tag(cell,'strong'),value||empty)};
+ field(grid,'פרויקט',e.railLine);field(grid,'מקטע',e.segment);field(grid,'עיר',e.city);field(grid,'סטטוס',e.eventStatus||'מתוכנן');field(grid,'מספר עבודה / בקשה',eventRequestNumber(e),noRequestSection(e.segment)?'':'—');field(grid,'מספר תוכנית',eventPlanNumber(e));field(grid,'השפעה על תח״צ',e.noTransitImpact===true?'לא':'כן');
  if(e.description){txt(tag(panel,'h4'),'תיאור העבודה');txt(tag(panel,'p','inspection-description'),e.description)}
  const blocks=eventBlockages(e);
  blocks.forEach((b,i)=>{const section=tag(panel,'div','inspection-block');txt(tag(section,'h4'),'חסימה '+(i+1)+' — '+blockageTitle(b));const g=tag(section,'div','inspection-grid');field(g,'סוג עבודה',b.workType);field(g,'מתאריך',displaySiteDate(b.dateFrom));field(g,'עד תאריך',displaySiteDate(b.dateTo));field(g,'שעות', [b.timeFrom,b.timeTo].filter(Boolean).join('–'));const dates=[...new Set(b.selectedDates||[])].sort();if(dates.length){const schedule=tag(section,'div','inspection-dates');for(const d of dates){const h=b.dailyHours?.[d]||{};txt(tag(schedule,'span'),displaySiteDate(d)+' · '+[h.timeFrom||b.timeFrom,h.timeTo||b.timeTo].filter(Boolean).join('–'))}}
@@ -1526,7 +1532,7 @@ function render(){
    addWhen(span.end,span.hasDay);
   }
   const done=outputFields.filter(f=>e[f]).length;const savedDeviations=eventBlockages(e).flatMap(b=>b.routeDeviations||[]).filter(d=>d.exitStop&&d.reentryStop||d.path?.length>1);if(savedDeviations.length)txt(tag(info,'div','event-meta'),'הסטות שמורות: '+savedDeviations.length);
-  if(e.noTransitImpact===true){if(e.workId)txt(tag(info,'div','event-meta'),'מספר עבודה / בקשה: '+e.workId);txt(tag(info,'div','event-meta'),'ללא השפעה על תח״צ');}else txt(tag(info,'div','event-meta'),(e.workId?'מספר עבודה / בקשה: '+e.workId+' · ':'')+'תוצרים: '+done+' מתוך '+outputFields.length);
+  const identifier=noRequestSection(e.segment)?(eventPlanNumber(e)?'מספר תוכנית: '+eventPlanNumber(e):''):(e.workId?'מספר עבודה / בקשה: '+e.workId:'');if(e.noTransitImpact===true){if(identifier)txt(tag(info,'div','event-meta'),identifier);txt(tag(info,'div','event-meta'),'ללא השפעה על תח״צ');}else txt(tag(info,'div','event-meta'),(identifier?identifier+' · ':'')+'תוצרים: '+done+' מתוך '+outputFields.length);
   if(e.importSource){txt(tag(info,'div','event-meta'),'מקור: '+e.importSource+(e.sourceWarnings?.length?' · יש לבדוק: '+e.sourceWarnings.join(' · '):''))}
 
   if(e.noTransitImpact!==true){const pptWrap=tag(row,'div','presentation-progress-wrap');const ppt=tag(pptWrap,'button','alt presentation-icon presentation-side');ppt.type='button';ppt.textContent='▣ מצגת';ppt.title='ערוך מצגת';ppt.setAttribute('aria-label','ערוך מצגת: '+name);ppt.onclick=()=>location.href='/presentation-editor.html?event='+encodeURIComponent(e.id);const p=presentationProgress(e),pct=txt(tag(pptWrap,'span','route-progress-percent'),p.score+'%');pct.title=p.unknown?'טרם הושלם זיהוי הקווים בכל החסימות':p.done+' מתוך '+p.total+' גרסאות קווים טופלו';pct.setAttribute('aria-label','התקדמות טיפול בקווים: '+p.score+'%');}const actions=tag(row,'div','actions');const edit=tag(actions,'button','alt');edit.textContent='פרטים';edit.onclick=()=>inspectEvent(e.id);const del=tag(actions,'button','danger');del.textContent='מחק';del.onclick=()=>deleteEvent(e.id);if(activeInline&&e.id===editing)mountEditor(row);else if(inspectedEvent===e.id)renderEventDetails(row,e);
@@ -1573,7 +1579,7 @@ function initSiteImport(){
   const card=document.createElement('div');card.style.cssText='border:1px solid #cbd9e9;border-radius:9px;padding:12px;background:#f8fbff';
   const label=document.createElement('label');label.style.cssText='display:flex;gap:9px;align-items:center;cursor:pointer';
   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.proposalIndex=String(i);checkbox.checked=!duplicate&&!possibleUpdate&&!p.importIssues?.length;checkbox.disabled=duplicate;
-  const heading=document.createElement('strong');heading.textContent=(p.segment||'מקטע לא ידוע')+' · '+(p.workId||'ללא מספר בקשה')+' · '+(p.eventTitle||'אירוע');
+  const heading=document.createElement('strong');heading.textContent=[p.segment||'מקטע לא ידוע',noRequestSection(p.segment)?(eventPlanNumber(p)?'תוכנית '+eventPlanNumber(p):''):(p.workId||'ללא מספר בקשה'),p.eventTitle||'אירוע'].filter(Boolean).join(' · ');
   label.append(checkbox,heading);card.append(label);
   const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+' · '+(p.street||'רחוב לא זוהה');card.append(details);
   const warning=document.createElement('p');warning.className='note';warning.style.margin='5px 0';warning.style.color=duplicate?'#426883':'#8a5700';
@@ -1590,7 +1596,7 @@ function initSiteImport(){
    if(events.some(x=>importDuplicate(x,p)))continue;
    const stamp=new Date().toISOString(),id=(crypto.randomUUID?crypto.randomUUID():'site-event-'+Date.now()+'-'+added);
    const {importIssues,...rest}=p;
-   events.push({...rest,id,eventStatus:'ממתין לאישור',sourceWarnings:importIssues||[],createdAt:stamp,updatedAt:stamp});added++;
+   events.push({...rest,...(noRequestSection(rest.segment)?{requestNumber:''}:{}),id,eventStatus:'ממתין לאישור',sourceWarnings:importIssues||[],createdAt:stamp,updatedAt:stamp});added++;
   }
   try{await save()}catch(err){$('siteImportStatus').textContent='שגיאה בשמירת האירועים: '+err.message;return}
   const completedKeys=new Set(selected.map(p=>p.importKey));const remaining=proposals.filter(p=>!completedKeys.has(p.importKey)&&!events.some(x=>importDuplicate(x,p)));
