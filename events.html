@@ -1525,7 +1525,16 @@ let pendingSiteImport=null;
 function displaySiteDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(8)+'/'+date.slice(5,7)+'/'+date.slice(0,4):String(date||'')}
 function importNorm(v){return String(v??'').normalize('NFKC').replace(/[׳״'"’“”]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
 function importFingerprint(e){const blocks=e.blockages?.length?e.blockages:[e];return JSON.stringify([importNorm(e.segment),importNorm(e.city),blocks.map(b=>[importNorm(b.locationType),importNorm(b.street),importNorm(b.fromStreet),importNorm(b.toStreet),(b.crossStreets||[]).map(importNorm).sort(),!!b.bothDirections,importNorm(b.workType||e.workType),[...(b.selectedDates||e.selectedDates||[])].sort().map(d=>[d,b.dailyHours?.[d]?.timeFrom||e.dailyHours?.[d]?.timeFrom||b.timeFrom||e.timeFrom,b.dailyHours?.[d]?.timeTo||e.dailyHours?.[d]?.timeTo||b.timeTo||e.timeTo]),b.dateFrom||e.dateFrom,b.dateTo||e.dateTo]).map(x=>JSON.stringify(x)).sort()])}
-function importDuplicate(a,b){return !!(a.importKey&&a.importKey===b.importKey)||importFingerprint(a)===importFingerprint(b)}
+function importDuplicate(a,b){
+ if(a.importKey&&a.importKey===b.importKey)return true;
+ // Distinct work plans or source locations must not be collapsed simply
+ // because their inferred street, segment and working hours coincide.
+ const aid=importNorm(a.workId),bid=importNorm(b.workId);
+ if(aid&&bid&&aid!==bid)return false;
+ const ad=importNorm(a.description||a.eventTitle),bd=importNorm(b.description||b.eventTitle);
+ if(ad&&bd&&ad!==bd&&(a.importKey||b.importKey))return false;
+ return importFingerprint(a)===importFingerprint(b);
+}
 function importPossibleUpdate(a,b){return !!(a.workId&&b.workId&&importNorm(a.workId)===importNorm(b.workId)&&importNorm(a.segment)===importNorm(b.segment))}
 
 let importBusy=false;
