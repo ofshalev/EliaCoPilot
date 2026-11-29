@@ -687,7 +687,17 @@ function deviationArrows(map,group,points){
    n.dataset.exportText='true';
   }
   try{
-   const canvas=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1920/el.clientWidth)),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
+   // Branded cover/details have only native text above the source artwork.
+   // Embed the original artwork at its intrinsic pixel dimensions, never a screenshot of the preview.
+   const slideNumber=!$('coverSlide').hidden?'1':!$('detailsSlide').hidden?'2':null;
+   const artwork=slideNumber&&currentBackgrounds()?.assets?.[projectKey]?.[slideNumber];
+   if(artwork&&el.classList.contains('branded')){
+    const img=new Image();img.src=artwork;await img.decode();
+    const original=document.createElement('canvas');original.width=img.naturalWidth;original.height=img.naturalHeight;
+    const ctx=original.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,original.width,original.height);ctx.drawImage(img,0,0);
+    return {image:original.toDataURL('image/png'),fields};
+   }
+   const canvas=await window.html2canvas(el,{scale:Math.max(2,Math.min(5,2560/el.clientWidth)),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
     doc.querySelectorAll('[data-export-text]').forEach(n=>{n.style.setProperty('color','transparent','important');n.style.setProperty('text-shadow','none','important');n.querySelectorAll('*').forEach(c=>{c.style.setProperty('color','transparent','important');c.style.setProperty('text-shadow','none','important')})});
     doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup,.closure-description-item.active').forEach(n=>{if(n.classList.contains('closure-description-item'))n.style.background='transparent';else n.style.display='none'});
    }});
