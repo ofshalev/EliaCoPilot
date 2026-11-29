@@ -1,5 +1,8 @@
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-impress python3 python3-pptx fonts-liberation fonts-dejavu-core fonts-noto-core fontconfig ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-impress python3 python3-venv fonts-liberation fonts-dejavu-core fonts-noto-core fontconfig ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/elia-venv && /opt/elia-venv/bin/pip install --no-cache-dir python-pptx==1.0.2
+ENV PATH="/opt/elia-venv/bin:${PATH}"
+RUN python -c 'import pptx' && libreoffice --version
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
