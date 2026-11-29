@@ -171,7 +171,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 </section>
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
-<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. בייצוא PDF בחרו שמירה כ־PDF בחלון ההדפסה.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
+<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
 <div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
@@ -694,12 +694,11 @@ function deviationArrows(map,group,points){
    return {image:canvas.toDataURL('image/png'),fields};
   }finally{nodes.forEach(n=>delete n.dataset.exportText)}
  }
- function printNativePdf(win,pages,name){
-  const doc=win.document;doc.title=name;doc.documentElement.lang='he';
-  const style=doc.createElement('style');style.textContent='@page{size:13.333333in 7.5in;margin:0}*{box-sizing:border-box}body{margin:0;background:white;font-family:Arial,sans-serif}.print-slide{width:13.333333in;height:7.5in;position:relative;overflow:hidden;break-after:page;page-break-after:always}.print-slide:last-child{break-after:auto;page-break-after:auto}.print-bg{position:absolute;inset:0;width:100%;height:100%}.print-text{position:absolute;white-space:pre-wrap;overflow-wrap:break-word;unicode-bidi:plaintext;line-height:1.2}';doc.head.append(style);doc.body.replaceChildren();
-  for(const page of pages){const slide=doc.createElement('section');slide.className='print-slide';const img=doc.createElement('img');img.className='print-bg';img.src=page.image;slide.append(img);
-   for(const f of page.fields){const el=doc.createElement('div');el.className='print-text';el.textContent=f.text;el.dir=f.direction;Object.assign(el.style,{left:f.x*100+'%',top:f.y*100+'%',width:f.w*100+'%',minHeight:f.h*100+'%',fontSize:f.size+'pt',color:f.color,fontWeight:f.bold?'700':'400',textAlign:f.align,lineHeight:String(f.leading)});slide.append(el)}doc.body.append(slide)}
-  return Promise.all([...doc.images].map(img=>img.decode().catch(()=>{}))).then(()=>{win.focus();win.print()});
+ async function downloadNativePdf(pages,name){
+  const response=await fetch('/api/presentation/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pages})});
+  if(!response.ok)throw Error('יצירת PDF נכשלה (HTTP '+response.status+')');
+  if(!response.headers.get('content-type')?.includes('application/pdf'))throw Error('השרת לא החזיר קובץ PDF');
+  const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }
  function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
  async function exportPresentation(format){
@@ -707,7 +706,6 @@ function deviationArrows(map,group,points){
   if(!window.html2canvas||(format==='pptx'&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
   if(routeLoading){$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}
-  const printWin=format==='pdf'?window.open('','_blank'):null;if(format==='pdf'&&!printWin){$('exportStatus').textContent='אפשרו חלונות קופצים כדי ליצור PDF.';return}if(printWin){printWin.document.body.textContent='מכין מצגת להדפסה…';}
   exporting=true;
   const previousSlide=document.querySelector('[data-slide].active')?.dataset.slide||'1',previousBlock=selectedBlock,previousRoute=routeSelected,previousPattern=patternIndex;
   const buttons=[$('exportPptx'),$('exportPdf')];buttons.forEach(b=>b.disabled=true);
@@ -750,14 +748,14 @@ function deviationArrows(map,group,points){
    const name=('Elia_'+section+'_'+(first||'')).replace(/[^a-zA-Z0-9_.-]/g,'_');
    status.textContent='יוצר קובץ · '+images.length+' שקופיות';
    if(format==='pdf'){
-    await printNativePdf(printWin,images,name);
+    await downloadNativePdf(images,name);
    }else{
     const pptx=new window.PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=location||section;pptx.subject=project;
     for(const page of images){const slide=pptx.addSlide();slide.addImage({data:page.image,x:0,y:0,w:13.333333,h:7.5});for(const f of page.fields){slide.addText(f.text,{x:f.x*13.333333,y:f.y*7.5,w:f.w*13.333333,h:Math.max(f.h*7.5,f.size/72*1.25),fontFace:'Arial',fontSize:f.size,bold:f.bold,color:pptColor(f.color),align:f.align,rtlMode:f.direction==='rtl',lang:'he-IL',margin:0,breakLine:false, valign:'top',wrap:true});}}
     await pptx.writeFile({fileName:name+'.pptx'});
    }
    status.textContent='הקובץ הוכן · '+images.length+' שקופיות';
-  }catch(err){if(printWin&&!printWin.closed)printWin.close();status.textContent='הייצוא נכשל: '+err.message}
+  }catch(err){status.textContent='הייצוא נכשל: '+err.message}
   finally{
    exportPlan=null;exporting=false;panel.style.pointerEvents='';buttons.forEach(b=>b.disabled=false);
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
