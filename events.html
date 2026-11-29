@@ -264,6 +264,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 
 .event-inspection{grid-column:1/-1;flex-basis:100%;width:100%;background:#f9fbfe;border:1px solid #d4dfeb;border-radius:10px;padding:16px;margin-top:8px;box-sizing:border-box;min-width:0}.inspection-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.inspection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}.inspection-field{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.inspection-field>span{font-size:12px;color:#64748b}.inspection-block{border-top:1px solid #d4dfeb;margin-top:12px;padding-top:10px}.event-inspection h4{margin:8px 0}.inspection-dates{display:flex;flex-wrap:wrap;gap:6px}.inspection-dates span{background:#e9eff7;padding:5px 8px;border-radius:5px;font-size:13px}.inspection-dates .inspection-ready{background:#e2f4e8;color:#176638}.inspection-description{white-space:pre-wrap;overflow-wrap:anywhere}
 .event-plan-viewer{position:fixed;left:12px;top:12px;bottom:12px;width:min(49vw,920px);min-width:300px;max-width:calc(100vw - 24px);z-index:5000;background:white;border:1px solid #9aacc4;border-radius:12px;box-shadow:0 8px 38px #14283f55;display:flex;flex-direction:column;overflow:hidden;resize:horizontal;direction:rtl}.event-plan-viewer.viewer-wide{width:min(90vw,1500px)}.plan-viewer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#e8eef7;padding:9px 12px;flex-wrap:wrap}.plan-viewer-info,.plan-viewer-controls{padding:8px 12px}.plan-viewer-controls select{width:100%;margin-bottom:5px}.plan-viewer-download{display:inline-block;padding:5px 0}.plan-viewer-content{flex:1;min-height:0;overflow:auto;background:#e7ebf0}.plan-viewer-content iframe{width:100%;height:100%;border:0}.plan-viewer-content img{display:block;max-width:100%;height:auto;margin:auto}@media(max-width:680px){.event-plan-viewer{width:calc(100vw - 24px);min-width:0;top:20vh;resize:none}}
+.event-ppt-progress{max-width:330px;margin:9px 0 3px auto;padding:8px 10px;border:1px solid #dce2ef;border-radius:8px;background:#fff;font-size:12px;color:#294b78}.event-ppt-progress-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.event-ppt-progress-track{height:7px;background:#e8e6ef;border-radius:10px;overflow:hidden;margin:6px 0}.event-ppt-progress-fill{height:100%;background:#7845b1;border-radius:10px;transition:width .2s}.event-ppt-progress details{font-size:11px;color:#526a85}.event-ppt-progress summary{cursor:pointer}.event-ppt-progress details div{padding:2px 0}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>
 .movement-panel{border-top:1px solid #dce5f1;margin-top:14px;padding-top:12px}.movement-map{height:340px;direction:ltr;background:#e6edf4;border:1px solid #cbd8e8;border-radius:9px;z-index:0}.movement-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.movement-list{display:grid;gap:5px;margin-top:9px}.movement-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border:1px solid #e1e8f2;padding:6px 9px;border-radius:6px;font-size:13px}.movement-status{font-size:12px;color:#52677d;margin:7px 0}.movement-gray{filter:grayscale(100%) brightness(1.06) contrast(.78)}.movement-map .leaflet-tooltip{direction:rtl;font-family:Arial,sans-serif}
@@ -1463,6 +1464,38 @@ function setSelectedEventWeek(which){
 }
 $('selectNextWeek').onclick=()=>setSelectedEventWeek('next');
 $('selectCurrentWeek').onclick=()=>setSelectedEventWeek('current');
+function presentationProgress(e){
+ const blocks=eventBlockages(e),n=blocks.length||1,filled=v=>String(v||'').trim().length>0;
+ const location=blocks.filter(b=>filled(b.street)&&(b.locationType==='צומת'?b.crossStreets.some(filled):filled(b.fromStreet)&&filled(b.toStreet))).length/n;
+ const schedule=blocks.filter(b=>{const q=scheduleForBlockage(b,e);return filled(q.timeFrom)&&filled(q.timeTo)&&(q.workType==='עבודות רצופות'?!!(q.dateFrom&&q.dateTo):!!q.selectedDates?.length)}).length/n;
+ const polygon=blocks.filter(b=>!!cleanSitePolygon(b.sitePolygon)).length/n;
+ let analysis=0,paths=0,alternatives=0,routeTotal=0,routeDone=0;
+ for(const b of blocks){
+  const a=b.affectedRouteAnalysis?.data;if(a?.status!=='ready'||!Array.isArray(a.variants))continue;
+  analysis++;
+  const variants=[...new Map(a.variants.map(v=>[JSON.stringify([String(v.route_id),String(v.shape_id||'')]),v])).values()];
+  if(!variants.length){paths++;alternatives++;continue}
+  const q=scheduleForBlockage(b,e),days=q.workType==='עבודות רצופות'?['continuous']:(q.selectedDates||[]);
+  let bp=0,ba=0;
+  for(const v of variants){
+   const plans=(b.routeDeviations||[]).filter(d=>!d.needsReview&&String(d.routeId)===String(v.route_id)&&(!v.shape_id||String(d.shapeId)===String(v.shape_id)));
+   const pathOK=d=>!!(d.exitStop&&d.reentryStop&&Array.isArray(d.path)&&d.path.length>1);
+   const altOK=d=>pathOK(d)&&Array.isArray(d.cancelledStops)&&d.cancelledStops.every(x=>x.alternative?.none===true||!!(x.alternative?.stop_id||x.alternative?.stop_code));
+   const periods=days.length?days:['__unknown__'];
+   const coverage=check=>periods.filter(day=>plans.some(d=>check(d)&&(d.planDates==null||d.planDates.includes(day)))).length/periods.length;
+   const p=coverage(pathOK),a=coverage(altOK);bp+=p;ba+=a;routeTotal++;if(p===1&&a===1)routeDone++;
+  }
+  paths+=bp/variants.length;alternatives+=ba/variants.length;
+ }
+ const steps=[['תיאור העבודה',filled(e.description)?1:0,10],['מיקום החסימות',location,10],['תאריכים ושעות',schedule,10],['מפת אזור העבודה',polygon,10],['זיהוי קווים מושפעים',analysis/n,15],['תכנון הסטות',paths/n,30],['תחנות חלופיות',alternatives/n,15]];
+ const score=Math.round(steps.reduce((sum,x)=>sum+x[1]*x[2],0));return {score,steps,routeTotal,routeDone};
+}
+function renderPresentationProgress(info,e){
+ const p=presentationProgress(e),wrap=tag(info,'div','event-ppt-progress');
+ const head=tag(wrap,'div','event-ppt-progress-head');txt(tag(head,'strong'),'הכנת מצגת');txt(tag(head,'strong'),p.score+'%');
+ const bar=tag(wrap,'div','event-ppt-progress-track');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','הכנת מצגת');bar.setAttribute('aria-valuenow',p.score);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');const fill=tag(bar,'div','event-ppt-progress-fill');fill.style.width=p.score+'%';if(p.score===100)fill.style.background='#20834c';
+ const detail=tag(wrap,'details');txt(tag(detail,'summary'), 'פירוט התקדמות'+(p.routeTotal?' · גרסאות קווים: '+p.routeDone+' מתוך '+p.routeTotal:''));for(const [label,value,weight] of p.steps)txt(tag(detail,'div'),(value===1?'✓ ':value===0?'○ ':'◐ ')+label+' · '+Math.round(value*weight)+'/'+weight+'%');
+}
 function render(){
  const firstDay=selectedEventWeek==='next'?nextStart:currentStart;
  const targetWeek=weekNumber(firstDay);
@@ -1511,6 +1544,7 @@ function render(){
   const done=outputFields.filter(f=>e[f]).length;const savedDeviations=eventBlockages(e).flatMap(b=>b.routeDeviations||[]).filter(d=>d.exitStop&&d.reentryStop||d.path?.length>1);if(savedDeviations.length)txt(tag(info,'div','event-meta'),'הסטות שמורות: '+savedDeviations.length);
   if(e.noTransitImpact===true){if(e.workId)txt(tag(info,'div','event-meta'),'מספר עבודה / בקשה: '+e.workId);txt(tag(info,'div','event-meta'),'ללא השפעה על תח״צ');}else txt(tag(info,'div','event-meta'),(e.workId?'מספר עבודה / בקשה: '+e.workId+' · ':'')+'תוצרים: '+done+' מתוך '+outputFields.length);
   if(e.importSource){txt(tag(info,'div','event-meta'),'מקור: '+e.importSource+(e.sourceWarnings?.length?' · יש לבדוק: '+e.sourceWarnings.join(' · '):''))}
+  if(e.noTransitImpact!==true)renderPresentationProgress(info,e);
   if(e.noTransitImpact!==true){const ppt=tag(row,'button','alt presentation-icon presentation-side');ppt.type='button';ppt.textContent='▣ מצגת';ppt.title='ערוך מצגת';ppt.setAttribute('aria-label','ערוך מצגת: '+name);ppt.onclick=()=>location.href='/presentation-editor.html?event='+encodeURIComponent(e.id);}const actions=tag(row,'div','actions');const edit=tag(actions,'button','alt');edit.textContent='פרטים';edit.onclick=()=>inspectEvent(e.id);const del=tag(actions,'button','danger');del.textContent='מחק';del.onclick=()=>deleteEvent(e.id);if(activeInline&&e.id===editing)mountEditor(row);else if(inspectedEvent===e.id)renderEventDetails(row,e);
  }
  if(activeInline&&!$('formPanel').closest('.event-card')){ $('formPanel').hidden=true;editing=null;clearExtraBlockages(); }
