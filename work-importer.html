@@ -62,7 +62,10 @@ function extractWorkIdentifiers(r){
  const plans=labelled.length?labelled:floating.filter(n=>n!==explicitRequest||n===planCell);
  const arrangements=[...new Set([...remaining.matchAll(/\(\s*(\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)*)\s*\)/g)].map(m=>m[1].replace(/\s+/g,'')))];
  const labelledArrangement=[...new Set([...remaining.matchAll(/(?:מספר|מס[׳']?)\s*הסדר\s*[:\-]?\s*(\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)*)/g)].map(m=>m[1].replace(/\s+/g,'')))];
- const order=[...new Set([...arrangements,...labelledArrangement])];
+ // Some managers label both the four-digit plan and its arrangement as מספר תוכנית.
+ const repeatedPlanLabels=[...remaining.matchAll(/(?:מספר|מס[׳']?)\s*ת(?:ו?כ)נית\s*[:\-]?\s*(\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)*)/g)];
+ const shortPlanLabel=repeatedPlanLabels.length>=2&&labelled.length===1?repeatedPlanLabels.filter(m=>m.index>repeatedPlanLabels.find(x=>x[1]===labelled[0])?.index&&/^\d{1,2}(?:\.\d+)?(?:\s*\+\s*\d{1,2}(?:\.\d+)?)*$/.test(m[1])).map(m=>m[1].replace(/\s+/g,'')):[];
+ const order=[...new Set([...arrangements,...labelledArrangement,...shortPlanLabel])];
  const issues=[];if(requests.length>1)issues.push('מספרי בקשה מרובים');if(plans.length>1)issues.push('מספרי תכנית מרובים');if(order.length>1)issues.push('מספרי הסדר מרובים');
  return {request:requests.length===1?requests[0]:requests.length?'':explicitRequest,plan:plans.length===1?plans[0]:'',arrangement:order.length===1?order[0]:'',issues};
 }
