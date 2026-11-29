@@ -61,20 +61,9 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 
 #signHorizontalScroll{position:fixed;bottom:0;z-index:1000;height:20px;overflow-x:scroll;overflow-y:hidden;background:#e5edf7;border:1px solid #9aacc2;direction:rtl;box-shadow:0 -2px 8px #0002}#signHorizontalScroll[hidden]{display:none}#signHorizontalScroll>div{height:1px}@media print{#signHorizontalScroll{display:none!important}}
 
-/* Explicit editor column widths prevent alternative-stop fields from collapsing. */
-.editor-table{table-layout:fixed;width:1790px;min-width:1790px}
-.editor-table th:nth-child(1),.editor-table td:nth-child(1){width:170px;min-width:170px}
-.editor-table th:nth-child(2),.editor-table td:nth-child(2){width:115px;min-width:115px}
-.editor-table th:nth-child(3),.editor-table td:nth-child(3){width:240px;min-width:240px}
-.editor-table th:nth-child(4),.editor-table td:nth-child(4){width:190px;min-width:190px}
-.editor-table th:nth-child(5),.editor-table td:nth-child(5){width:220px;min-width:220px}
-.editor-table th:nth-child(6),.editor-table td:nth-child(6){width:110px;min-width:110px}
-.editor-table th:nth-child(7),.editor-table td:nth-child(7){width:110px;min-width:110px}
-.editor-table th:nth-child(8),.editor-table td:nth-child(8){width:110px;min-width:110px}
-.editor-table th:nth-child(9),.editor-table td:nth-child(9){width:240px;min-width:240px}
-.editor-table th:nth-child(10),.editor-table td:nth-child(10){width:220px;min-width:220px}
-.editor-table th:nth-child(11),.editor-table td:nth-child(11){width:65px;min-width:65px}
-.editor-table td input,.editor-table td textarea{width:100%;min-width:0;box-sizing:border-box}.editor-table td textarea{min-height:64px;resize:vertical}.editor-table td:first-child{overflow-wrap:anywhere}
+
+/* Signage editor: explicit column grid and accessible horizontal navigation. */
+@media screen{main{max-width:1800px}.tablewrap{max-width:100%;overflow-x:auto}.editor-table{table-layout:fixed;width:1925px;min-width:1925px}.editor-table th,.editor-table td{min-width:0}.editor-table td input{font-size:14px}.editor-table td textarea[data-field="detail"]{min-height:88px!important;line-height:1.45;font-size:14px}.editor-table .source-cell{max-width:none}.editor-table .event-table-header td{width:auto;min-width:0}#signHorizontalScroll{height:44px;display:flex;align-items:center;gap:10px;padding:4px 10px;overflow:visible;direction:ltr}#signHorizontalScroll[hidden]{display:none}#signHorizontalScroll input{flex:1;min-width:0;width:auto;padding:0;cursor:ew-resize;accent-color:#2864e2}#signHorizontalScroll button{padding:5px 14px;font-size:18px;line-height:1.2}body:has(#signHorizontalScroll:not([hidden])){padding-bottom:48px}}
 </style></head><body>
 <header><strong>Elia CoPilot</strong><p>מחולל שלטים אוטומטי — PDF → A3 אופקי</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
 <nav aria-label="כלי Elia CoPilot"><a href="./events.html" style="font-weight:700;color:#245bb4;text-decoration:none;background:#fff;border-radius:8px;padding:9px 13px">📅 אירועים</a><a href="./segments.html" style="font-weight:700;color:#245bb4;text-decoration:none;background:#fff;border-radius:8px;padding:9px 13px">🛣️ מקטעים</a><a href="./mail-generator.html">✉️ מחולל מייל</a><a href="./word-generator.html">📄 מחולל Word</a><a href="./contacts.html">👥 קבוצות נמענים</a><a href="./sign-generator.html" aria-current="page">🪧 מחולל שלטים</a><a href="./notice-template.html" style="font-weight:700;color:#245bb4;text-decoration:none;background:#fff;border-radius:8px;padding:9px 13px">📢 הודעה על רקע קבוע</a><a href="./work-importer.html" style="font-weight:700;color:#245bb4;text-decoration:none;background:#fff;border-radius:8px;padding:9px 13px">📊 ייבוא עבודות</a><a href="./data-status.html" style="font-weight:700;color:#245bb4;text-decoration:none;background:#fff;border-radius:8px;padding:9px 13px">🗂️ מצב הנתונים</a></nav>
@@ -88,7 +77,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 </section>
 <section class="card controls"><h2>2. בדיקה ותיקון של התחנות <span class="stats" id="count"></span></h2>
 <div class="warning">חשוב: טבלאות ומצגות PDF עלולות לאבד את סדר העמודות בחילוץ טקסט. בדקו לכל תחנה את הקווים, התחנה החלופית ושיוך הקווים אליה. ״כל הקווים״ נשאר כך עד שתזינו קווים מפורשים; המחולל אינו מנחש.</div>
-<div class="actions"><button id="autoLookup" class="alt" type="button">חפש שמות תחנות אוטומטית</button></div><p id="lookupStatus" class="muted" role="status">השמות יחופשו אוטומטית אחרי קריאת PDF באמצעות API תחבורה ציבורית, ללא Octobus. נדרש חיבור אינטרנט.</p><div class="tablewrap"><table class="editor-table"><thead><tr><th>אירוע / קובץ מקור</th><th>קוד תחנה</th><th>שם תחנה מבוטלת / בדיקת קו-נב</th><th>קווים מבוטלים</th><th>תאריכים לתחנה (ריק = ברירת המחדל)</th><th>החל משעה</th><th>עד שעה</th><th>קוד חלופית</th><th>שם חלופית / בדיקת קו-נב</th><th>קווים לחלופית / הערה</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p class="muted">לצד שם התחנה יש קישור ישיר לקו-נב. בדקו את השם באתר, העתיקו אותו לשדה ושמרו אותו מקומית לשימוש בשלטים הבאים.</p>
+<div class="actions"><button id="autoLookup" class="alt" type="button">חפש שמות תחנות אוטומטית</button></div><p id="lookupStatus" class="muted" role="status">השמות יחופשו אוטומטית אחרי קריאת PDF באמצעות API תחבורה ציבורית, ללא Octobus. נדרש חיבור אינטרנט.</p><div class="tablewrap"><table class="editor-table"><colgroup><col style="width:180px"><col style="width:110px"><col style="width:260px"><col style="width:170px"><col style="width:190px"><col style="width:110px"><col style="width:110px"><col style="width:110px"><col style="width:270px"><col style="width:340px"><col style="width:75px"></colgroup><thead><tr><th>אירוע / קובץ מקור</th><th>קוד תחנה</th><th>שם תחנה מבוטלת / בדיקת קו-נב</th><th>קווים מבוטלים</th><th>תאריכים לתחנה (ריק = ברירת המחדל)</th><th>החל משעה</th><th>עד שעה</th><th>קוד חלופית</th><th>שם חלופית / בדיקת קו-נב</th><th>קווים לחלופית / הערה</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p class="muted">לצד שם התחנה יש קישור ישיר לקו-נב. בדקו את השם באתר, העתיקו אותו לשדה ושמרו אותו מקומית לשימוש בשלטים הבאים.</p>
 <div class="actions"><button id="make">צור תצוגה מקדימה</button><button id="print">הדפס / שמור PDF A3 אופקי</button><button id="batchZip">הורד ZIP — PDF נפרד לכל אירוע</button><button id="exportJson" class="alt">הורד נתוני עריכה</button><label style="display:inline-block;padding:9px;background:#eaf0fa;border-radius:8px;cursor:pointer">טען נתונים שמורים<input id="importJson" type="file" accept=".json" hidden></label></div>
 <p id="batchStatus" class="muted" role="status">בהעלאת מספר קבצים, כל אירוע יישמר כ-PDF נפרד בתוך ZIP. התצוגה והדפסה הרגילות נשארות ללא שינוי.</p><p class="muted">אם לכל תחנה יש כמה תחנות חלופיות, רשמו את כולן בשדה ״קווים לחלופית / הערה״, כל אחת בשורה נפרדת בנוסח: תחנה חלופית לקווים 18, 61: פרישמן/דב הוז — 20664. שדה זה גובר על שדות החלופית הבודדת.</p>
 </section>
@@ -580,12 +569,15 @@ $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{co
 <script>
 (function(){
  const wrap=document.querySelector('.tablewrap'); if(!wrap)return;
- const bar=document.createElement('div');bar.id='signHorizontalScroll';bar.hidden=true;bar.setAttribute('aria-label','גלילה אופקית של טבלת התחנות');bar.tabIndex=0;
- const track=document.createElement('div');bar.appendChild(track);document.body.appendChild(bar);
- bar.style.direction=getComputedStyle(wrap).direction;
- function refresh(){const r=wrap.getBoundingClientRect();const left=Math.max(0,r.left),right=Math.min(innerWidth,r.right);const visible=right>left&&r.top<innerHeight-20&&r.bottom>0&&wrap.scrollWidth>wrap.clientWidth+1;bar.hidden=!visible;if(!visible)return;bar.style.left=left+'px';bar.style.width=(right-left)+'px';track.style.width=(wrap.scrollWidth-wrap.clientWidth+bar.clientWidth)+'px';if(bar.scrollLeft!==wrap.scrollLeft)bar.scrollLeft=wrap.scrollLeft;}
- wrap.addEventListener('scroll',()=>{if(!bar.hidden&&bar.scrollLeft!==wrap.scrollLeft)bar.scrollLeft=wrap.scrollLeft;},{passive:true});
- bar.addEventListener('scroll',()=>{if(!bar.hidden&&wrap.scrollLeft!==bar.scrollLeft)wrap.scrollLeft=bar.scrollLeft;},{passive:true});
+ const bar=document.createElement('div');bar.id='signHorizontalScroll';bar.hidden=true;bar.setAttribute('aria-label','גלילה אופקית של טבלת התחנות');
+ const slider=document.createElement('input');slider.type='range';slider.min='0';slider.step='1';slider.setAttribute('aria-label','מיקום אופקי בטבלת התחנות');slider.dir='ltr';
+ function move(delta){wrap.scrollLeft+=delta;}
+ function arrow(label,delta,title){const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.onclick=()=>move(delta);return b;}
+ bar.append(arrow('←',-240,'גלול שמאלה'),slider,arrow('→',240,'גלול ימינה'));document.body.appendChild(bar);
+ function sync(){const max=Math.max(0,wrap.scrollWidth-wrap.clientWidth);slider.max=String(max);slider.value=String(Math.round(max+wrap.scrollLeft));}
+ function refresh(){const r=wrap.getBoundingClientRect();const left=Math.max(0,r.left),right=Math.min(innerWidth,r.right);bar.hidden=!(right>left&&r.top<innerHeight&&r.bottom>0&&wrap.scrollWidth>wrap.clientWidth+1);if(bar.hidden)return;bar.style.left=left+'px';bar.style.width=(right-left)+'px';sync();}
+ slider.addEventListener('input',()=>{wrap.scrollLeft=Number(slider.value)-Number(slider.max);});
+ wrap.addEventListener('scroll',sync,{passive:true});
  window.addEventListener('scroll',refresh,{passive:true});window.addEventListener('resize',refresh);const observer=new ResizeObserver(refresh);observer.observe(wrap);const table=wrap.querySelector('table');if(table)observer.observe(table);new MutationObserver(refresh).observe(wrap,{childList:true,subtree:true});refresh();
 })();
 </script>
