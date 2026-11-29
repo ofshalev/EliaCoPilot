@@ -77,7 +77,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
  <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול עריכה</button></div>
  <div class="toolbar">
   <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, פרוייקט או מקטע"></div>
-  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
+  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div><div class="filter"><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter"></select></div><div class="filter"><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter"></select></div>
  </div>
  <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>מייל</th><th>שיוך</th><th>פרוייקט</th><th>מקטע</th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
 </section>
@@ -92,7 +92,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
    <label for="groupName">שם הקבוצה</label><input id="groupName" placeholder="שם קבוצה">
    <div class="actions"><button id="saveGroup" type="button">שמור שם</button><button id="deleteGroup" type="button" class="danger">מחק קבוצה</button></div>
    <p class="help">בחרו לכל אדם אם הוא נמען ראשי (אל), בעותק (עותק), בשניהם או באף אחד. אפשר לשלב אנשים משיוכים שונים.</p>
-   <div class="toolbar"><div class="filter"><label for="memberSearch">חפש נמען בקבוצה</label><input id="memberSearch" placeholder="שם או מייל"></div><div class="filter"><label for="memberAffiliation">סנן שיוך</label><select id="memberAffiliation"></select></div></div>
+   <div class="toolbar"><div class="filter"><label for="memberSearch">חפש נמען בקבוצה</label><input id="memberSearch" placeholder="שם או מייל"></div><div class="filter"><label for="memberAffiliation">סנן שיוך</label><select id="memberAffiliation"></select></div><div class="filter"><label for="memberProjectFilter">פרוייקט</label><select id="memberProjectFilter"></select></div><div class="filter"><label for="memberSegmentFilter">מקטע</label><select id="memberSegmentFilter"></select></div></div>
    <div class="member-row member-head"><div>נמען / שיוך</div><div>אל</div><div>עותק</div></div>
    <div id="memberRows"></div>
    <div class="actions"><button id="useGroup" type="button">השתמש במחולל מייל</button><button id="copyTo" type="button" class="alt">העתק אל</button><button id="copyCc" type="button" class="alt">העתק עותק</button></div>
@@ -164,11 +164,23 @@ function drawAffiliations(){
  fillSelect($('affiliationFilter'),data.affiliations,'כל השיוכים');
  fillSelect($('memberAffiliation'),data.affiliations,'כל השיוכים');
 }
+function contactTags(v){return String(v||'').split(';').map(x=>x.trim()).filter(Boolean)}
+function refreshContactFilters(prefix){
+ const projectEl=$(prefix+'ProjectFilter'),segmentEl=$(prefix+'SegmentFilter');
+ const oldProject=projectEl.value,oldSegment=segmentEl.value;
+ const projects=[...new Set(data.people.flatMap(p=>contactTags(p.project)))].sort((a,b)=>a.localeCompare(b,'he'));
+ fillSelect(projectEl,projects,'כל הפרוייקטים');projectEl.add(new Option('ללא פרוייקט','__empty__'));if([...projectEl.options].some(o=>o.value===oldProject))projectEl.value=oldProject;
+ const segments=[...new Set(data.people.filter(p=>tagMatches(p.project,projectEl.value)).flatMap(p=>contactTags(p.segment)))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ fillSelect(segmentEl,segments,'כל המקטעים');segmentEl.add(new Option('ללא מקטע','__empty__'));if([...segmentEl.options].some(o=>o.value===oldSegment))segmentEl.value=oldSegment;
+}
+function tagMatches(v,filter){const tags=contactTags(v);return !filter||(filter==='__empty__'?!tags.length:tags.includes(filter))}
+function contactMatches(p,prefix){return tagMatches(p.project,$(prefix+'ProjectFilter').value)&&tagMatches(p.segment,$(prefix+'SegmentFilter').value)}
 function renderPeople(){
+ refreshContactFilters('people');
  $('peopleCount').textContent='('+data.people.length+')';
  const search=$('personSearch').value.trim().toLowerCase(),aff=$('affiliationFilter').value;
  const table=$('peopleRows');table.replaceChildren();
- const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')).toLowerCase().includes(search)));
+ const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'people')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')).toLowerCase().includes(search)));
  if(!people.length){const row=table.insertRow(),cell=row.insertCell();cell.colSpan=6;cell.className='empty';cell.textContent='לא נמצאו נמענים';return}
  for(const p of people){
   const row=table.insertRow();
@@ -203,9 +215,10 @@ function renderGroups(){
  $('groupName').value=chosenGroup().name;
 }
 function renderMembers(){
+ refreshContactFilters('member');
  const list=$('memberRows');list.replaceChildren();const g=chosenGroup();
  const search=$('memberSearch').value.toLowerCase().trim(),aff=$('memberAffiliation').value;
- const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')).toLowerCase().includes(search)));
+ const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'member')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')).toLowerCase().includes(search)));
  if(!people.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='לא נמצאו נמענים. ניתן להוסיף אותם בלשונית נמענים אישיים.';list.append(empty);return}
  for(const p of people){
   const row=document.createElement('div');row.className='member-row';
@@ -222,6 +235,7 @@ function renderAll(){renderPeople();renderGroups();renderMembers()}
 $('tabPeople').onclick=()=>showPanel('people');
 $('tabGroups').onclick=()=>showPanel('groups');
 function showPanel(which){const people=which==='people';$('peoplePanel').hidden=!people;$('groupsPanel').hidden=people;$('tabPeople').setAttribute('aria-selected',String(people));$('tabGroups').setAttribute('aria-selected',String(!people))}
+for(const [prefix,render] of [['people',renderPeople],['member',renderMembers]]){ $(prefix+'ProjectFilter').onchange=()=>{$(prefix+'SegmentFilter').value='';render()};$(prefix+'SegmentFilter').onchange=render;}
 $('personSearch').oninput=renderPeople;$('affiliationFilter').onchange=renderPeople;
 $('memberSearch').oninput=renderMembers;$('memberAffiliation').onchange=renderMembers;
 $('addGroup').onclick=async()=>{const name=prompt('שם הקבוצה החדשה');if(!name?.trim())return;const g={id:id(),name:name.trim(),to:[],cc:[]};data.groups.push(g);current=g.id;if(!await persist())return;renderAll();message('הקבוצה נוצרה')};
@@ -244,11 +258,11 @@ $('import').onchange=async e=>{
   else throw Error('מבנה קובץ לא נתמך');
   if(!confirm('למזג את הנמענים והקבוצות מהקובץ למאגר הקיים? נמענים עם אותו מייל לא ישוכפלו.'))return;
   const existingEmails=new Map(data.people.map(p=>[emailKey(p.email),p]));
-  const idMap=new Map();let added=0,merged=0;
+  const idMap=new Map();let added=0,merged=0,enriched=0;
   for(const p of imported.people){
    if(!p||!p.email)continue;
    const key=emailKey(p.email),existing=existingEmails.get(key);
-   if(existing){const oldName=String(existing.name||'').trim(),newName=String(p.name||'').trim(),placeholder=n=>!n||emailKey(n)===key||emailKey(n)===key.split('@')[0];if(placeholder(oldName)&&!placeholder(newName))existing.name=newName;if(!String(existing.affiliation||'').trim()&&String(p.affiliation||'').trim())existing.affiliation=String(p.affiliation).trim();for(const field of ['project','segment']){const values=[...new Set([existing[field],p[field]].flatMap(v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean)))];existing[field]=values.join('; ')}idMap.set(p.id,existing.id);merged++;continue}
+   if(existing){const oldName=String(existing.name||'').trim(),newName=String(p.name||'').trim(),placeholder=n=>!n||emailKey(n)===key||emailKey(n)===key.split('@')[0];if(placeholder(oldName)&&!placeholder(newName))existing.name=newName;if(!String(existing.affiliation||'').trim()&&String(p.affiliation||'').trim())existing.affiliation=String(p.affiliation).trim();const beforeTags=[existing.project||'',existing.segment||''].join('|');for(const field of ['project','segment']){const values=[...new Set([existing[field],p[field]].flatMap(v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean)))];existing[field]=values.join('; ')}if(beforeTags!==[existing.project||'',existing.segment||''].join('|'))enriched++;idMap.set(p.id,existing.id);merged++;continue}
    const newPerson={id:id(),name:String(p.name||key.split('@')[0]),email:key,affiliation:String(p.affiliation||''),project:String(p.project||''),segment:String(p.segment||'')};
    data.people.push(newPerson);existingEmails.set(key,newPerson);idMap.set(p.id,newPerson.id);added++;
   }
@@ -261,7 +275,7 @@ $('import').onchange=async e=>{
   }
   data.affiliations=[...new Set([...AFFILIATIONS,...(data.affiliations||[]),...(imported.affiliations||[])])];
   if(!data.groups.length)data.groups=initial().groups;
-  resetForm();drawAffiliations();if(!await persist())return;renderAll();message('הייבוא הושלם: '+added+' נמענים חדשים, '+merged+' כתובות קיימות שזוהו');
+  resetForm();drawAffiliations();if(!await persist())return;renderAll();message('הייבוא הושלם: '+added+' נמענים חדשים, '+merged+' כתובות קיימות שזוהו, '+enriched+' נמענים קיימים עודכנו בפרוייקט/מקטע');
  }catch(err){message('שגיאה בטעינת הקובץ: '+err.message)}
  e.target.value='';
 };
