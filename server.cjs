@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
-app.use((req,res,next)=>req.path==='/api/presentation/pdf'?next():express.json({limit:'8mb'})(req,res,next));
+app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native'].includes(req.path)?next():express.json({limit:'8mb'})(req,res,next));
 app.use(express.urlencoded({extended:false,limit:'8kb'}));
 const origin='https://elia-copilot.onrender.com';
 app.use((req,res,next)=>{if(req.method==='POST' && req.get('origin')!==origin)return res.sendStatus(403);next();});
@@ -45,6 +45,30 @@ app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
   res.set('Content-Disposition','attachment; filename="Elia_Presentation.pdf"');res.type('application/pdf').send(Buffer.from(pdf));
  }catch(e){console.error('Presentation PDF failed',e.message);res.status(500).json({error:'PDF generation failed'})}
  finally{if(browser)await browser.close().catch(()=>{});pdfBusy=false}
+});
+
+
+let nativeBusy=false;
+app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ if(nativeBusy||pdfBusy)return res.status(429).json({error:'export busy'});
+ const d=req.body;
+ const str=(v,n=4000)=>typeof v==='string'&&v.length<=n;
+ const image=v=>str(v,8000000)&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+ if(!d||!['purple','brown','green'].includes(d.project)||!['pptx','pdf'].includes(d.format)||!['month','title','details','days','dates','hours'].every(k=>str(d[k]))||!Array.isArray(d.closures)||!Array.isArray(d.routes)||d.closures.length+d.routes.length>60||!d.closures.every(c=>c&&image(c.image)&&str(c.description)&&str(c.routes))||!d.routes.every(r=>r&&image(r.image)&&str(r.title)&&str(r.description)&&Array.isArray(r.rows)&&r.rows.length<=100&&r.rows.every(row=>Array.isArray(row)&&row.length===4&&row.every(v=>str(v,500)))))return res.sendStatus(400);
+ const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),run=promisify(execFile);
+ let tmp;nativeBusy=true;
+ try{
+  tmp=await fs.mkdtemp(path.join(os.tmpdir(),'elia-native-'));
+  const input=path.join(tmp,'data.json'),ppt=path.join(tmp,'presentation.pptx');
+  await fs.writeFile(input,JSON.stringify(d));
+  await run('python',[path.join(__dirname,'native-presentation.py'),input,ppt],{timeout:60000,maxBuffer:1024*1024});
+  if(d.format==='pdf')await run('libreoffice',['-env:UserInstallation=file://'+path.join(tmp,'profile'),'--headless','--convert-to','pdf','--outdir',tmp,ppt],{timeout:90000,maxBuffer:1024*1024});
+  const file=path.join(tmp,'presentation.'+d.format),bytes=await fs.readFile(file);
+  res.set('Content-Disposition','attachment; filename="Elia_Presentation.'+d.format+'"');
+  res.type(d.format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.presentationml.presentation').send(bytes);
+ }catch(e){console.error('Native presentation failed',e.stderr||e.message);res.status(500).json({error:'Native presentation generation failed'})}
+ finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});nativeBusy=false}
 });
 
 app.get('/health',(req,res)=>res.json({status:'ok'}));
