@@ -171,7 +171,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 </section>
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
-<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; שקופיות PowerPoint נשמרות כתמונות באיכות גבוהה.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
+<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. בייצוא PDF בחרו שמירה כ־PDF בחלון ההדפסה.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
 <div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
@@ -672,17 +672,42 @@ function deviationArrows(map,group,points){
   await exportFrame();
   if(mapEl)await waitForMapTiles(mapEl);
   if(document.fonts?.ready)await document.fonts.ready;
-  const el=$('slide');
-  const canvas=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1920/el.clientWidth)),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
-   doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup,.closure-description-item.active').forEach(n=>{if(n.classList.contains('closure-description-item'))n.style.background='transparent';else n.style.display='none'});
-  }});
-  return canvas.toDataURL('image/png');
+  const el=$('slide'),r=el.getBoundingClientRect(),fields=[];
+  // Keep the basemap, polygons, symbols, and design as graphics; extract slide text as native objects.
+  const selector='.slide-project,.slide-section,.slide-kicker,.slide-title,.slide-subtitle,.slide-bottom>span:not(.project-mark),.details-day-dates,.details-hours,.closure-slide-header,.closure-description-item,.closure-legend>div,.closure-slide-footer>span,.route-slide-head,.route-slide-meta,.route-slide-footer';
+  const nodes=[...el.querySelectorAll(selector)].filter(n=>n.getClientRects().length&&n.innerText.trim());
+  for(const n of nodes){
+   const c=getComputedStyle(n),q=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);
+   const rr=range.getBoundingClientRect();const isFlex=c.display==='flex';
+   const left=isFlex?Math.min(q.right,rr.left):q.left+parseFloat(c.paddingLeft||0);
+   const right=isFlex?Math.max(left,rr.right):q.right-parseFloat(c.paddingRight||0);
+   const top=isFlex?rr.top:q.top+parseFloat(c.paddingTop||0);
+   const bottom=isFlex?rr.bottom:q.bottom-parseFloat(c.paddingBottom||0);
+   fields.push({text:n.innerText.trim(),x:(left-r.left)/r.width,y:(top-r.top)/r.height,w:Math.max(.02,(right-left)/r.width),h:Math.max(.02,(bottom-top)/r.height),size:parseFloat(c.fontSize)/r.width*960,color:c.color,bold:Number(c.fontWeight)>=600,align:c.textAlign==='center'?'center':c.textAlign==='left'||c.textAlign==='start'&&c.direction==='ltr'?'left':'right',direction:c.direction,leading:parseFloat(c.lineHeight)/parseFloat(c.fontSize)||1.2});
+   n.dataset.exportText='true';
+  }
+  try{
+   const canvas=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1920/el.clientWidth)),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
+    doc.querySelectorAll('[data-export-text]').forEach(n=>{n.style.setProperty('color','transparent','important');n.style.setProperty('text-shadow','none','important');n.querySelectorAll('*').forEach(c=>{c.style.setProperty('color','transparent','important');c.style.setProperty('text-shadow','none','important')})});
+    doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup,.closure-description-item.active').forEach(n=>{if(n.classList.contains('closure-description-item'))n.style.background='transparent';else n.style.display='none'});
+   }});
+   return {image:canvas.toDataURL('image/png'),fields};
+  }finally{nodes.forEach(n=>delete n.dataset.exportText)}
  }
+ function printNativePdf(win,pages,name){
+  const doc=win.document;doc.title=name;doc.documentElement.lang='he';
+  const style=doc.createElement('style');style.textContent='@page{size:13.333333in 7.5in;margin:0}*{box-sizing:border-box}body{margin:0;background:white;font-family:Arial,sans-serif}.print-slide{width:13.333333in;height:7.5in;position:relative;overflow:hidden;break-after:page;page-break-after:always}.print-slide:last-child{break-after:auto;page-break-after:auto}.print-bg{position:absolute;inset:0;width:100%;height:100%}.print-text{position:absolute;white-space:pre-wrap;overflow-wrap:break-word;unicode-bidi:plaintext;line-height:1.2}';doc.head.append(style);doc.body.replaceChildren();
+  for(const page of pages){const slide=doc.createElement('section');slide.className='print-slide';const img=doc.createElement('img');img.className='print-bg';img.src=page.image;slide.append(img);
+   for(const f of page.fields){const el=doc.createElement('div');el.className='print-text';el.textContent=f.text;el.dir=f.direction;Object.assign(el.style,{left:f.x*100+'%',top:f.y*100+'%',width:f.w*100+'%',minHeight:f.h*100+'%',fontSize:f.size+'pt',color:f.color,fontWeight:f.bold?'700':'400',textAlign:f.align,lineHeight:String(f.leading)});slide.append(el)}doc.body.append(slide)}
+  return Promise.all([...doc.images].map(img=>img.decode().catch(()=>{}))).then(()=>{win.focus();win.print()});
+ }
+ function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
  async function exportPresentation(format){
   if(exporting)return;
-  if(!window.html2canvas||(format==='pdf'?!window.jspdf?.jsPDF:!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
+  if(!window.html2canvas||(format==='pptx'&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
   if(routeLoading){$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}
+  const printWin=format==='pdf'?window.open('','_blank'):null;if(format==='pdf'&&!printWin){$('exportStatus').textContent='אפשרו חלונות קופצים כדי ליצור PDF.';return}if(printWin){printWin.document.body.textContent='מכין מצגת להדפסה…';}
   exporting=true;
   const previousSlide=document.querySelector('[data-slide].active')?.dataset.slide||'1',previousBlock=selectedBlock,previousRoute=routeSelected,previousPattern=patternIndex;
   const buttons=[$('exportPptx'),$('exportPdf')];buttons.forEach(b=>b.disabled=true);
@@ -725,14 +750,14 @@ function deviationArrows(map,group,points){
    const name=('Elia_'+section+'_'+(first||'')).replace(/[^a-zA-Z0-9_.-]/g,'_');
    status.textContent='יוצר קובץ · '+images.length+' שקופיות';
    if(format==='pdf'){
-    const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:[960,540],compress:true});
-    images.forEach((img,i)=>{if(i)pdf.addPage([960,540],'landscape');pdf.addImage(img,'PNG',0,0,960,540,undefined,'FAST')});pdf.save(name+'.pdf');
+    await printNativePdf(printWin,images,name);
    }else{
     const pptx=new window.PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=location||section;pptx.subject=project;
-    images.forEach(img=>{const slide=pptx.addSlide();slide.addImage({data:img,x:0,y:0,w:13.333333,h:7.5})});await pptx.writeFile({fileName:name+'.pptx'});
+    for(const page of images){const slide=pptx.addSlide();slide.addImage({data:page.image,x:0,y:0,w:13.333333,h:7.5});for(const f of page.fields){slide.addText(f.text,{x:f.x*13.333333,y:f.y*7.5,w:f.w*13.333333,h:Math.max(f.h*7.5,f.size/72*1.25),fontFace:'Arial',fontSize:f.size,bold:f.bold,color:pptColor(f.color),align:f.align,rtlMode:f.direction==='rtl',lang:'he-IL',margin:0,breakLine:false, valign:'top',wrap:true});}}
+    await pptx.writeFile({fileName:name+'.pptx'});
    }
    status.textContent='הקובץ הוכן · '+images.length+' שקופיות';
-  }catch(err){status.textContent='הייצוא נכשל: '+err.message}
+  }catch(err){if(printWin&&!printWin.closed)printWin.close();status.textContent='הייצוא נכשל: '+err.message}
   finally{
    exportPlan=null;exporting=false;panel.style.pointerEvents='';buttons.forEach(b=>b.disabled=false);
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
