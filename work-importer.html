@@ -41,7 +41,16 @@ function parseDate(v){
  return '';
 }
 function validDate(y,m,d){if(y<2000||y>2100||m<1||m>12||d<1||d>31)return '';const test=new Date(Date.UTC(y,m-1,d));if(test.getUTCFullYear()!==y||test.getUTCMonth()!==m-1||test.getUTCDate()!==d)return '';return [y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-')}
-function datesInCell(v){const s=value(v);const found=[];const re=/(?:20\d{2}[-.\/][01]?\d[-.\/][0-3]?\d|[0-3]?\d[.\/-][01]?\d[.\/-]\d{2,4})/g;for(const m of s.matchAll(re)){const d=parseDate(m[0]);if(d)found.push(d)}return found}
+function datesInCell(v){
+ if(v instanceof Date||typeof v==='number'){const d=parseDate(v);return d?[d]:[]}
+ const s=value(v).replace(/[–—־]/g,'-');
+ if(/(?:19|20)\d{2}-\d{4,5}-\d{1,3}-\d{1,3}/.test(s))return [];
+ // A compact day range such as 06-10.12.2026 shares its month and year.
+ const compact=s.match(/(?:^|[^\d./-])(\d{1,2})\s*-\s*(\d{1,2})[./](\d{1,2})[./]((?:19|20)\d{2})(?!\d)/);
+ if(compact){const a=validDate(+compact[4],+compact[3],+compact[1]),b=validDate(+compact[4],+compact[3],+compact[2]);if(a&&b&&a<=b)return [a,b];return []}
+ const found=[];const re=/(?:20\d{2}[-.\/][01]?\d[-.\/][0-3]?\d|[0-3]?\d[.\/-][01]?\d[.\/-](?:\d{4}|\d{2}))(?![\d./])/g;
+ for(const m of s.matchAll(re)){const d=parseDate(m[0]);if(d)found.push(d)}return found
+}
 function displayDate(s){if(!s)return '';const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:s}
 function plusDay(s,n){const d=new Date(s+'T12:00:00Z');if(isNaN(d))return '';d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function parseTime(v){if(v===null||v===undefined||v==='')return '';if(typeof v==='number'){if(v>=0&&v<1){const minutes=Math.round(v*1440)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')}if(v>=0&&v<24)return String(Math.floor(v)).padStart(2,'0')+':'+String(Math.round((v%1)*60)).padStart(2,'0')}const s=value(v),m=s.match(/(?:^|\s)(\d{1,2})[:.](\d{2})(?::\d{2})?/);if(m)return String(+m[1]).padStart(2,'0')+':'+m[2];if(/^\d{1,2}$/.test(s))return s.padStart(2,'0')+':00';return ''}
