@@ -71,16 +71,16 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
  <h2>נמענים אישיים <span class="stat" id="peopleCount"></span></h2>
  <form id="personForm" class="entry-grid">
   <div><label for="personName">שם</label><input id="personName" required placeholder="שם מלא"></div>
-  <div><label for="personEmail">מייל</label><input id="personEmail" required type="email" dir="ltr" placeholder="name@example.com"></div>
+  <div><label for="personRole">תפקיד</label><input id="personRole" placeholder="מנהל מקטע / מנהל ביצוע"></div><div><label for="personEmail">מייל</label><input id="personEmail" required type="email" dir="ltr" placeholder="name@example.com"></div>
   <div><label for="personAffiliation">שיוך</label><select id="personAffiliation" required></select></div>
-  <div><label for="personProject">פרוייקט</label><input id="personProject" placeholder="הקו הסגול / הקו הירוק"></div><div><label for="personSegment">מקטע</label><input id="personSegment" placeholder="PLW1.7; PLW1.8"></div><div><label for="personRole">תפקיד</label><input id="personRole" placeholder="מנהל מקטע / מנהל ביצוע"></div><button type="submit" id="personSave">הוסף נמען</button>
+  <div><label for="personProject">פרוייקט</label><input id="personProject" placeholder="הקו הסגול / הקו הירוק"></div><div><label for="personSegment">מקטע</label><input id="personSegment" placeholder="PLW1.7; PLW1.8"></div><button type="submit" id="personSave">הוסף נמען</button>
  </form>
  <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול עריכה</button></div>
  <div class="toolbar">
   <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, פרוייקט, מקטע או תפקיד"></div>
   <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
  </div>
- <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>מייל</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>תפקיד</th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
+ <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>תפקיד</th><th>מייל</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
 </section>
 <section id="groupsPanel" role="tabpanel" class="card" hidden>
  <h2>קבוצות נמענים</h2>
@@ -185,9 +185,9 @@ function renderPeople(){
  if(!people.length){const row=table.insertRow(),cell=row.insertCell();cell.colSpan=7;cell.className='empty';cell.textContent='לא נמצאו נמענים';return}
  for(const p of people){
   const row=table.insertRow();
-  row.insertCell().textContent=p.name;
+  row.insertCell().textContent=p.name;row.insertCell().textContent=p.role||'';
   const email=row.insertCell();email.textContent=p.email;email.dir='ltr';
-  row.insertCell().textContent=p.affiliation||'לא הוגדר';row.insertCell().textContent=p.project||'';row.insertCell().textContent=p.segment||'';row.insertCell().textContent=p.role||'';
+  row.insertCell().textContent=p.affiliation||'לא הוגדר';row.insertCell().textContent=p.project||'';row.insertCell().textContent=p.segment||'';
   const actions=row.insertCell();
   const edit=document.createElement('button');edit.className='alt small-btn';edit.textContent='ערוך';edit.onclick=()=>{editing=p.id;$('personName').value=p.name;$('personEmail').value=p.email;$('personAffiliation').value=p.affiliation;$('personProject').value=p.project||'';$('personSegment').value=p.segment||'';$('personRole').value=p.role||'';$('personSave').textContent='שמור שינויים';$('cancelEdit').hidden=false;$('personName').focus()};
   const del=document.createElement('button');del.className='danger small-btn';del.textContent='מחק';del.onclick=async()=>{if(!confirm('למחוק את '+p.name+' מכל הקבוצות?'))return;data.people=data.people.filter(x=>x.id!==p.id);for(const g of data.groups){g.to=g.to.filter(x=>x!==p.id);g.cc=g.cc.filter(x=>x!==p.id)}if(!await persist())return;renderAll();message('הנמען הוסר')};
