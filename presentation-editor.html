@@ -171,7 +171,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 </section>
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
-<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
+<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><button type="button" id="nativePptx" class="alt">PowerPoint · תבנית מקורית (ניסוי)</button><button type="button" id="nativePdf" class="alt">PDF · תבנית מקורית (ניסוי)</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
 <div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
@@ -711,20 +711,22 @@ function deviationArrows(map,group,points){
   const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }
  function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
- async function exportPresentation(format){
+ async function exportPresentation(format,native=false){
   if(exporting)return;
-  if(!window.html2canvas||(format==='pptx'&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
+  if(!window.html2canvas||(format==='pptx'&&!native&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
   if(routeLoading){$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}
   exporting=true;
   const previousSlide=document.querySelector('[data-slide].active')?.dataset.slide||'1',previousBlock=selectedBlock,previousRoute=routeSelected,previousPattern=patternIndex;
-  const buttons=[$('exportPptx'),$('exportPdf')];buttons.forEach(b=>b.disabled=true);
+  const buttons=[$('exportPptx'),$('exportPdf'),$('nativePptx'),$('nativePdf')];buttons.forEach(b=>b.disabled=true);
   const panel=$('workspace');panel.style.pointerEvents='none';
   const images=[],status=$('exportStatus');
+  const payload={project:projectKey,format,month:$('previewMonth').textContent,title:$('previewCoverTitle').textContent,details:$('previewDetailsTitle').textContent,days:$('previewWeekdays').textContent,dates:$('previewDates').textContent,hours:$('previewTimes').textContent,closures:[],routes:[]};
+  const captureMap=async el=>{await exportFrame();await waitForMapTiles(el);const c=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1600/el.clientWidth)),useCORS:true,backgroundColor:'#fff',logging:false,onclone:doc=>doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')});return c.toDataURL('image/png')};
   const add=async(label,mapEl=null)=>{status.textContent='מכין שקופית '+(images.length+1)+' · '+label;images.push(await captureExportSlide(mapEl))};
   try{
-   displaySlide('1');await add('שער');
-   displaySlide('2');await add('פרטי העבודות');
+   if(!native){displaySlide('1');await add('שער');
+   displaySlide('2');await add('פרטי העבודות');}
    displaySlide('3');
    if(!ensureMap())throw Error('לא ניתן להציג את מפת החסימה');
    for(let i=0;i<blocks.length;i++){
@@ -737,7 +739,7 @@ function deviationArrows(map,group,points){
      if(!(getRecord(i).polygons||[]).length)map.fitBounds(points,{padding:[30,30],maxZoom:17,animate:false});
     }
     const descriptions=$('previewClosureDescription');[...descriptions.children].forEach((n,j)=>n.hidden=j!==i);
-    await add('חסימה '+(i+1),$('closureMap'));
+    if(native){status.textContent='מכין מפת חסימה '+(i+1);payload.closures.push({image:await captureMap($('closureMap')),description:String(getRecord(i).description||''),routes:''});}else await add('חסימה '+(i+1),$('closureMap'));
     [...descriptions.children].forEach(n=>n.hidden=false);
    }
    if(routePairs.size){
@@ -750,27 +752,38 @@ function deviationArrows(map,group,points){
       const saved=blocks.flatMap(b=>(b.routeDeviations||[]).filter(p=>p.routeId===activeRoute().route_id&&!p.needsReview&&p.exitStop&&p.reentryStop&&(p.patternKey||p.key)===patternKey()));
       for(const plan of saved.length?saved:[null]){
        exportPlan=plan;paintRoute(true);
-       await add(routeTitle(activeRoute()),$('routeSlideMap'));
+       if(native){
+        const v=activeRoute(),label=String(v.route_short_name||v.route_id),operator=String(v.agency_name||v.agency_id||'');
+        const rows=(plan?.cancelledStops||[]).map(s=>[stopLabel(s),operator,label,s.alternative?stopLabel(s.alternative):'טרם נקבעה']);
+        status.textContent='מכין מפה · '+routeTitle(v);
+        payload.routes.push({image:await captureMap($('routeSlideMap')),title:routeTitle(v),description:plan?'יציאה: '+stopLabel(plan.exitStop)+' | חזרה: '+stopLabel(plan.reentryStop):'טרם נשמר מסלול חלופי לרצף זה',rows});
+       }else await add(routeTitle(activeRoute()),$('routeSlideMap'));
       }
      }
     }
    }
    const name=('Elia_'+section+'_'+(first||'')).replace(/[^a-zA-Z0-9_.-]/g,'_');
-   status.textContent='יוצר קובץ · '+images.length+' שקופיות';
-   if(format==='pdf'){
+   status.textContent='יוצר קובץ…';
+   if(native){
+    const r=await fetch('/api/presentation/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=name+'_native.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   }else if(format==='pdf'){
     await downloadNativePdf(images,name);
    }else{
     const pptx=new window.PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=location||section;pptx.subject=project;
     for(const page of images){const slide=pptx.addSlide();slide.addImage({data:page.image,x:0,y:0,w:13.333333,h:7.5});for(const f of page.fields){slide.addText(f.text,{x:f.x*13.333333,y:f.y*7.5,w:f.w*13.333333,h:Math.max(f.h*7.5,f.size/72*1.25),fontFace:'Arial',fontSize:f.size,bold:f.bold,color:pptColor(f.color),align:f.align,rtlMode:f.direction==='rtl',lang:'he-IL',margin:0,breakLine:false, valign:'top',wrap:true});}}
     await pptx.writeFile({fileName:name+'.pptx'});
    }
-   status.textContent='הקובץ הוכן · '+images.length+' שקופיות';
+   status.textContent=native?'הקובץ הוכן · תבנית מקורית':'הקובץ הוכן · '+images.length+' שקופיות';
   }catch(err){status.textContent='הייצוא נכשל: '+err.message}
   finally{
    exportPlan=null;exporting=false;panel.style.pointerEvents='';buttons.forEach(b=>b.disabled=false);
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
+ $('nativePptx').onclick=()=>exportPresentation('pptx',true);
+ $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
  $('exportPdf').onclick=()=>exportPresentation('pdf');
  for(const b of document.querySelectorAll('[data-slide]')){
