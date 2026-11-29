@@ -1119,7 +1119,7 @@ function editEvent(id){const ev=events.find(x=>x.id===id);if(!ev)return;editing=
 function deleteEvent(id){const ev=events.find(x=>x.id===id);if(!ev||!confirm('למחוק את האירוע '+ev.eventTitle+'?'))return;events=events.filter(x=>x.id!==id);save();render()}
 function txt(el,str){el.textContent=String(str??'');return el}
 function tag(el,kind,cls){const n=document.createElement(kind);if(cls)n.className=cls;el.append(n);return n}
-function formatDate(s){return s?s.split('-').reverse().join('/'):'—'}
+function formatDate(s){return s?s.split('-').reverse().join('.'):'—'}
 // Compact operation dates: 22-24+26.11.2026 (consecutive days become ranges).
 function compactWorkDates(dates){
  const unique=[...new Set((dates||[]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
@@ -1133,7 +1133,7 @@ function compactWorkDates(dates){
   while(j<group.length){
    let end=j;
    while(end+1<group.length&&dayPlus(group[end],1)===group[end+1])end++;
-   const day=d=>String(Number(d.slice(8,10)));
+   const day=d=>d.slice(8,10);
    parts.push(end===j?day(group[j]):day(group[j])+'-'+day(group[end]));
    j=end+1;
   }
@@ -1145,7 +1145,7 @@ function compactContinuousPeriod(from,to){
  if(!from||!to)return '—';
  if(from===to)return compactWorkDates([from]);
  const sameMonth=from.slice(0,7)===to.slice(0,7);
- return sameMonth?String(Number(from.slice(8,10)))+'-'+String(Number(to.slice(8,10)))+'.'+from.slice(5,7)+'.'+from.slice(0,4)
+ return sameMonth?from.slice(8,10)+'-'+to.slice(8,10)+'.'+from.slice(5,7)+'.'+from.slice(0,4)
   :compactWorkDates([from])+' – '+compactWorkDates([to]);
 }
 function cardPeriod(e){
@@ -1309,7 +1309,7 @@ $('importEvents').onchange=async e=>{const file=e.target.files?.[0];if(!file)ret
 
 const SITE_PENDING_KEY='elia_copilot_pending_site_events_v1';
 let pendingSiteImport=null;
-function displaySiteDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(8)+'/'+date.slice(5,7)+'/'+date.slice(0,4):String(date||'')}
+function displaySiteDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(8)+'.'+date.slice(5,7)+'.'+date.slice(0,4):String(date||'')}
 function initSiteImport(){
  try{const candidate=JSON.parse(localStorage.getItem(SITE_PENDING_KEY)||'null');if(candidate&&Array.isArray(candidate.proposals)&&candidate.proposals.length)pendingSiteImport=candidate}catch(e){}
  const panel=$('siteImportPanel');if(!pendingSiteImport){panel.hidden=true;return}
