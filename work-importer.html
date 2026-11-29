@@ -158,6 +158,10 @@ const importerStreetOptions={
  'B3':['לוי אשכול','רבין','ההסתדרות'],'B5':['רוטשילד'],'B7':['ירושלים'],'BE_2.3':["ז'בוטינסקי"],'G2-6':['שנקר']};
 function eventCity(segment){if(/^PLW1\./.test(segment))return 'תל אביב';if(/^PLW2\.[123]$/.test(segment))return 'רמת גן';if(/^PLW2\.[567]$/.test(segment))return 'גבעת שמואל';if(segment==='PLE2.2')return 'אור יהודה';if(segment==='PLE2.3')return 'יהוד';if(/^B\d/.test(segment))return 'ראשון לציון';if(/^BE/.test(segment))return 'באר יעקב';if(/^G[12]/.test(segment))return 'חולון';if(/^G5/.test(segment))return 'הרצליה';return ''}
 function inferEventLocation(segment,description){
+ // Site-manager shorthand for the PLW1.4 Arlozorov closure (user-confirmed bounds).
+ if(segment==='PLW1.4'&&/בין\s+סוקולוב\s+ל\s*דיזנגוף/.test(description)){
+  return {locationType:'רחוב',street:'ארלוזורוב',fromStreet:'בן יהודה',toStreet:'דיזנגוף',crossStreets:[],bothDirections:/שני הכיוונים/.test(description),warning:''};
+ }
  const options=importerStreetOptions[segment]||[];
  const matching=options.filter(street=>description.includes(street));
  const street=matching.length===1?matching[0]:options.length===1?options[0]:'';
