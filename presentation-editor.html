@@ -65,7 +65,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 .slide #detailsSlide .details-body{display:block;position:relative}
 .slide #detailsSlide .slide-title{text-align:center;white-space:pre-line;overflow-wrap:anywhere}
 .slide #detailsSlide .details-day-dates{text-align:center;display:flex;direction:rtl;gap:0.35em;justify-content:center;align-items:center;flex-wrap:wrap;color:#284e51;font-size:clamp(16px,3.1cqw,29px);font-weight:500}
-.slide #detailsSlide .details-hours{text-align:center;color:#34585a;font-size:clamp(14px,2.3cqw,22px);font-weight:400;direction:ltr;unicode-bidi:isolate}
+.slide #detailsSlide .details-hours{text-align:center;color:#34585a;font-size:clamp(14px,2.3cqw,22px);font-weight:400;direction:rtl;unicode-bidi:isolate}
 .slide.branded #detailsSlide{position:relative}
 .slide.branded #detailsSlide .details-body{position:absolute;inset:0;padding:0;display:block}
 .slide.branded #detailsSlide .slide-title{position:absolute;top:8%;right:11%;left:11%;text-align:center;line-height:1.23;color:#21454a;font-size:clamp(20px,4.6cqw,45px);font-weight:800;white-space:pre-line}
@@ -229,7 +229,7 @@ if(!event){$('missing').hidden=false}else{
    const chunks=[];let j=0;
    while(j<group.length){
     let k=j;while(k+1<group.length&&plusDate(group[k],1)===group[k+1])k++;
-    const day=q=>Number(group[q].slice(-2));
+    const day=q=>group[q].slice(-2);
     chunks.push(j===k?String(day(j)):day(j)+'-'+day(k));j=k+1;
    }
    parts.push(chunks.join('+')+'.'+month.slice(5)+'.'+month.slice(0,4));
@@ -239,7 +239,7 @@ if(!event){$('missing').hidden=false}else{
  function dateRange(a,b){
   if(!a)return '—';
   if(!b||a===b)return shortDates([a]);
-  if(a.slice(0,7)===b.slice(0,7))return Number(a.slice(-2))+'-'+Number(b.slice(-2))+'.'+a.slice(5,7)+'.'+a.slice(0,4);
+  if(a.slice(0,7)===b.slice(0,7))return a.slice(-2)+'-'+b.slice(-2)+'.'+a.slice(5,7)+'.'+a.slice(0,4);
   return shortDates([a])+' – '+shortDates([b]);
  }
  const dates=[],hours=[],types=[];let rangeStart='',rangeEnd='',continuous=false;
@@ -289,7 +289,7 @@ if(!event){$('missing').hidden=false}else{
  const fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  const begins=valid.map(h=>mins(h.from));
  const ends=valid.map(h=>mins(h.to)+(mins(h.to)<=mins(h.from)?1440:0));
- const timesText=valid.length?fmt(Math.min(...begins))+'–'+fmt(Math.max(...ends)):'—';
+ const timesText=valid.length?'מ-'+fmt(Math.min(...begins))+' עד '+fmt(Math.max(...ends))+(continuous?'':Math.max(...ends)>=1440?' למחרת':''):'—';
  const project=event.railLine||'פרויקט לא הוגדר',section=event.segment||'—',city=event.city||'—';
  const typeSet=[...new Set(types.filter(t=>t&&t!=='עבודות מרובות'))];
  const typeText=typeSet.length===1?typeSet[0]:typeSet.length?'עבודות יום ולילה':'עבודות';
