@@ -52,6 +52,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 .help{color:#60758c;font-size:13px;line-height:1.6}
 @media(max-width:760px){.entry-grid{grid-template-columns:1fr 1fr}.group-layout{grid-template-columns:1fr}}
 @media(max-width:480px){.entry-grid{grid-template-columns:1fr}.member-row{grid-template-columns:minmax(0,1fr) 45px 45px}}
+.contacts-table th label{display:block;margin:0 0 5px;font-weight:700}.contacts-table th select{width:100%;min-width:105px;max-width:220px;font-size:12px;padding:5px 7px;background:#fff;color:#294968;border:1px solid #b8c9dd;border-radius:5px}
 </style></head><body>
 <header><strong>Elia CoPilot</strong><p>ניהול נמענים לפי פרויקט / סוג עבודה</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
 <nav aria-label="כלי Elia CoPilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 בקשות</a><a href="/segments.html">🛣️ מקטעים</a><a href="/contacts.html" aria-current="page">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
@@ -77,9 +78,9 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
  <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול עריכה</button></div>
  <div class="toolbar">
   <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, פרוייקט או מקטע"></div>
-  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div><div class="filter"><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter"></select></div><div class="filter"><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter"></select></div>
+  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
  </div>
- <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>מייל</th><th>שיוך</th><th>פרוייקט</th><th>מקטע</th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
+ <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>מייל</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
 </section>
 <section id="groupsPanel" role="tabpanel" class="card" hidden>
  <h2>קבוצות נמענים</h2>
