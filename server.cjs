@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
-app.use(express.json({limit:'8mb'}));
+app.use((req,res,next)=>req.path==='/api/presentation/pdf'?next():express.json({limit:'8mb'})(req,res,next));
 app.use(express.urlencoded({extended:false,limit:'8kb'}));
 const origin='https://elia-copilot.onrender.com';
 app.use((req,res,next)=>{if(req.method==='POST' && req.get('origin')!==origin)return res.sendStatus(403);next();});
@@ -20,6 +20,33 @@ const page=(body)=>'<!doctype html><html lang="he" dir="rtl"><meta charset="utf-
 const login=(error='')=>page('<h2>כניסה למערכת</h2>'+error+'<form method="post" action="/login"><label>שם משתמש<input name="username" autocomplete="username" required maxlength="32" dir="ltr"></label><label>סיסמה<input type="password" name="password" autocomplete="current-password" required maxlength="128" dir="ltr"></label><button>כניסה</button></form>');
 const token=req=>(req.headers.cookie||'').match(/(?:^|;\s*)elia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function user(req){const t=token(req);if(!t)return null;return (await pool.query('SELECT u.username,u.role FROM cloud_sessions s JOIN cloud_users u USING(username) WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active',[auth.digest(t)])).rows[0];}
+
+let pdfBusy=false;
+app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ if(req.get('origin')!==origin)return res.sendStatus(403);
+ if(pdfBusy)return res.status(429).json({error:'PDF export busy'});
+ const pages=req.body?.pages;
+ if(!Array.isArray(pages)||!pages.length||pages.length>80)return res.sendStatus(400);
+ const validField=f=>f&&typeof f.text==='string'&&f.text.length<=12000&&['x','y','w','h','size','leading'].every(k=>typeof f[k]==='number'&&Number.isFinite(f[k]))&&f.x>=-0.1&&f.x<=1&&f.y>=-0.1&&f.y<=1&&f.w>0&&f.w<=1.2&&f.h>0&&f.h<=1.2&&f.size>0&&f.size<=150&&f.leading>=0.5&&f.leading<=4&&/^rgba?\([\d.,\s]+\)$/.test(f.color)&&['rtl','ltr'].includes(f.direction)&&['left','center','right'].includes(f.align);
+ if(!pages.every(p=>p&&typeof p.image==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(p.image)&&Array.isArray(p.fields)&&p.fields.length<=100&&p.fields.every(validField)))return res.sendStatus(400);
+ const escape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const html='<!doctype html><html lang="he"><meta charset="utf-8"><style>@page{size:13.333333in 7.5in;margin:0}*{box-sizing:border-box}body{margin:0;background:white;font-family:Arial,"Noto Sans Hebrew",sans-serif}.slide{width:13.333333in;height:7.5in;position:relative;overflow:hidden;break-after:page}.slide:last-child{break-after:auto}.bg{position:absolute;inset:0;width:100%;height:100%}.txt{position:absolute;white-space:pre-wrap;overflow-wrap:break-word;unicode-bidi:plaintext}</style><body>'+pages.map(p=>'<section class="slide"><img class="bg" src="'+p.image+'">'+p.fields.map(f=>'<div class="txt" dir="'+f.direction+'" style="left:'+f.x*100+'%;top:'+f.y*100+'%;width:'+Math.min(1-f.x,f.w+0.012)*100+'%;min-height:'+f.h*100+'%;font-size:'+f.size+'pt;color:'+f.color+';font-weight:'+(f.bold?'700':'400')+';text-align:'+f.align+';line-height:'+f.leading+'">'+escape(f.text)+'</div>').join('')+'</section>').join('')+'</body></html>';
+ let browser;pdfBusy=true;
+ try{
+  const chromium=require('@sparticuz/chromium'),puppeteer=require('puppeteer-core');
+  browser=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true,timeout:30000});
+  const page=await browser.newPage();
+  await page.setRequestInterception(true);
+  page.on('request',r=>{if(r.url().startsWith('data:')||r.url()==='about:blank')r.continue();else r.abort()});
+  await page.setContent(html,{waitUntil:'load',timeout:30000});
+  await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()))});
+  const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:30000});
+  res.set('Content-Disposition','attachment; filename="Elia_Presentation.pdf"');res.type('application/pdf').send(Buffer.from(pdf));
+ }catch(e){console.error('Presentation PDF failed',e.message);res.status(500).json({error:'PDF generation failed'})}
+ finally{if(browser)await browser.close().catch(()=>{});pdfBusy=false}
+});
+
 app.get('/health',(req,res)=>res.json({status:'ok'}));
 app.get('/ready',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ready'});}catch{res.status(503).json({status:'not_ready'});}});
 app.get('/',async(req,res)=>{if(await user(req))return res.redirect('/events.html');return res.send(login());});
