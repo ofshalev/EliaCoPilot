@@ -263,6 +263,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 @media(max-width:850px){.schedule-layout{flex-wrap:wrap}.schedule-dates{flex:1 1 100%}.schedule-hours{flex:0 1 295px;max-width:100%}}
 
 .event-inspection{grid-column:1/-1;flex-basis:100%;width:100%;background:#f9fbfe;border:1px solid #d4dfeb;border-radius:10px;padding:16px;margin-top:8px;box-sizing:border-box;min-width:0}.inspection-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.inspection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}.inspection-field{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.inspection-field>span{font-size:12px;color:#64748b}.inspection-block{border-top:1px solid #d4dfeb;margin-top:12px;padding-top:10px}.event-inspection h4{margin:8px 0}.inspection-dates{display:flex;flex-wrap:wrap;gap:6px}.inspection-dates span{background:#e9eff7;padding:5px 8px;border-radius:5px;font-size:13px}.inspection-dates .inspection-ready{background:#e2f4e8;color:#176638}.inspection-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.event-plan-viewer{position:fixed;left:12px;top:12px;bottom:12px;width:min(49vw,920px);min-width:300px;max-width:calc(100vw - 24px);z-index:5000;background:white;border:1px solid #9aacc4;border-radius:12px;box-shadow:0 8px 38px #14283f55;display:flex;flex-direction:column;overflow:hidden;resize:horizontal;direction:rtl}.event-plan-viewer.viewer-wide{width:min(90vw,1500px)}.plan-viewer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#e8eef7;padding:9px 12px;flex-wrap:wrap}.plan-viewer-info,.plan-viewer-controls{padding:8px 12px}.plan-viewer-controls select{width:100%;margin-bottom:5px}.plan-viewer-download{display:inline-block;padding:5px 0}.plan-viewer-content{flex:1;min-height:0;overflow:auto;background:#e7ebf0}.plan-viewer-content iframe{width:100%;height:100%;border:0}.plan-viewer-content img{display:block;max-width:100%;height:auto;margin:auto}@media(max-width:680px){.event-plan-viewer{width:calc(100vw - 24px);min-width:0;top:20vh;resize:none}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>
 .movement-panel{border-top:1px solid #dce5f1;margin-top:14px;padding-top:12px}.movement-map{height:340px;direction:ltr;background:#e6edf4;border:1px solid #cbd8e8;border-radius:9px;z-index:0}.movement-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.movement-list{display:grid;gap:5px;margin-top:9px}.movement-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border:1px solid #e1e8f2;padding:6px 9px;border-radius:6px;font-size:13px}.movement-status{font-size:12px;color:#52677d;margin:7px 0}.movement-gray{filter:grayscale(100%) brightness(1.06) contrast(.78)}.movement-map .leaflet-tooltip{direction:rtl;font-family:Arial,sans-serif}
@@ -315,7 +316,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
   </div>
  </div>
  </div></div><div class="full extra-blockages"><div id="additionalBlockages"></div><button type="button" class="alt" id="addBlockage">+ הוסף חסימה נוספת</button></div>
- <div><label for="workId">מספר עבודה / בקשה</label><input id="workId" placeholder="לדוגמה: 2182" dir="ltr"></div>
+ <div><label for="workId">מספר עבודה / בקשה</label><input id="workId" placeholder="לדוגמה: 2182" dir="ltr"><button type="button" class="alt" id="viewEventPlan" style="margin-top:6px">▣ הצג תוכנית / שרטוט</button></div>
  <div class="full schedule-layout" id="blockageScheduleEditor">
  <div class="schedule-dates" id="scheduleDatesWrap"><label id="calendarTitle">תאריכי עבודה בשבוע הבא *</label><p class="hint" id="calendarHelp">בחרו את ימי העבודה בנפרד. בעבודות לילה כל תאריך מייצג את תחילת הלילה, גם אם העבודה מסתיימת בבוקר למחרת.</p>
  <div class="calendar-shell"><div class="calendar-month"><button type="button" class="calendar-nav alt" id="calendarPrev" hidden aria-label="חודש קודם">‹</button><span id="calendarMonth"></span><button type="button" class="calendar-nav alt" id="calendarNext" hidden aria-label="חודש הבא">›</button></div><div class="calendar-weekdays" aria-hidden="true"><span>א׳</span><span>ב׳</span><span>ג׳</span><span>ד׳</span><span>ה׳</span><span>ו׳</span><span>ש׳</span></div><div id="datesPanel" class="dates-panel" role="group" aria-label="בחירת תאריכי עבודה"></div><div class="calendar-legend" id="calendarLegend">רק ימי א׳–ה׳ של השבוע הבא זמינים לבחירה</div></div>
@@ -1268,10 +1269,43 @@ $('eventForm').onsubmit=async e=>{
 };
 
 let inspectedEvent=null;
+
+let planViewerSequence=0;
+function closePlanViewer(){planViewerSequence++;document.getElementById('eventPlanViewer')?.remove()}
+function openEventPlanViewer(event){
+ closePlanViewer();const seq=planViewerSequence;
+ const panel=tag(document.body,'aside','event-plan-viewer');panel.id='eventPlanViewer';panel.setAttribute('aria-label','תצוגת תוכניות ושרטוטים');
+ const header=tag(panel,'div','plan-viewer-head');txt(tag(header,'strong'),'תוכניות ושרטוטים');const buttons=tag(header,'div','actions');const expand=tag(buttons,'button','alt');expand.type='button';expand.textContent='הגדל';expand.onclick=()=>{const wide=panel.classList.toggle('viewer-wide');expand.textContent=wide?'הקטן':'הגדל'};const close=tag(buttons,'button','alt');close.type='button';close.textContent='✕ סגור';close.onclick=closePlanViewer;
+ const info=tag(panel,'div','plan-viewer-info');txt(info,[event.railLine,event.segment,event.requestNumber||event.workId,event.planNumber].filter(Boolean).join(' · '));
+ const controls=tag(panel,'div','plan-viewer-controls');const status=tag(controls,'p','note');txt(status,'טוען מסמכים...');
+ const viewer=tag(panel,'div','plan-viewer-content');
+ const request=String(event.requestNumber||'').trim(),plan=String(event.planNumber||'').trim(),legacy=String(event.workId||'').trim();
+ (async()=>{try{
+ if(!event.railLine||!event.segment||!(request||plan||legacy)){txt(status,'יש לבחור פרויקט, מקטע ומספר בקשה או תוכנית.');return}
+ const res=await fetch('/api/requests',{cache:'no-store'});if(!res.ok)throw Error('טעינת מסמכים נכשלה');const data=await res.json();if(seq!==planViewerSequence)return;
+ const norm=x=>String(x||'').trim().toUpperCase();
+ const scoped=data.requests.filter(r=>r.project===event.railLine&&r.segment===event.segment);
+ let matched=scoped.filter(r=>norm(r.number)===norm(request||legacy)&&!!(request||legacy));
+ if(!matched.length&&!request){const ids=new Set(data.plans.filter(p=>norm(p.number)===norm(plan||legacy)).map(p=>p.request_id));matched=scoped.filter(r=>ids.has(r.id))}
+ if(!matched.length){txt(status,'לא נמצאה בקשה תואמת במאגר בקשות.');return}
+ const docs=[];
+ for(const r of matched){
+ for(const s of (data.sketches||[]).filter(s=>s.request_id===r.id))docs.push({label:'בקשה '+r.number+' · שרטוט · '+s.filename,url:'/api/requests/sketches/'+encodeURIComponent(s.id),mime:s.mime});
+ const plans=data.plans.filter(p=>p.request_id===r.id).sort((a,b)=>Number(norm(b.number)===norm(plan))-Number(norm(a.number)===norm(plan)));
+ for(const p of plans)for(const file of data.files.filter(f=>f.plan_id===p.id))docs.push({label:'בקשה '+r.number+' · תוכנית '+p.number+' · '+file.filename,url:'/api/requests/files/'+encodeURIComponent(file.id),mime:file.mime});
+ }
+ if(!docs.length){txt(status,'חסרה תוכנית — טרם הועלו מסמכים לבקשה.');return}
+ controls.replaceChildren();const select=tag(controls,'select');select.setAttribute('aria-label','בחר מסמך');docs.forEach((doc,i)=>{const option=tag(select,'option');option.value=String(i);option.textContent=doc.label});
+ const download=tag(controls,'a');download.textContent='הורד קובץ';download.className='plan-viewer-download';
+ function show(){const doc=docs[Number(select.value)];download.href=doc.url;viewer.replaceChildren();if(doc.mime==='application/pdf'){const frame=tag(viewer,'iframe');frame.title=doc.label;frame.src=doc.url+'?preview=1'}else{const image=tag(viewer,'img');image.alt=doc.label;image.src=doc.url+'?preview=1'}}
+ select.onchange=show;show();
+ }catch(e){if(seq===planViewerSequence)txt(status,e.message)}})();
+}
+$('viewEventPlan').onclick=()=>{const old=events.find(e=>e.id===editing)||{},workId=$('workId').value.trim(),same=workId===String(old.workId||'')&&$('railLine').value===old.railLine&&$('segment').value===old.segment;openEventPlanViewer({railLine:$('railLine').value,segment:$('segment').value,workId,requestNumber:same?old.requestNumber:'',planNumber:same?old.planNumber:''})};
 function renderEventDetails(row,e){
  const panel=tag(row,'section','event-inspection');panel.setAttribute('aria-label','פרטי האירוע');
  const head=tag(panel,'div','inspection-head');txt(tag(head,'strong'),'פרטי האירוע');const actions=tag(head,'div','actions');
- const edit=tag(actions,'button','alt');edit.type='button';edit.textContent='ערוך';edit.onclick=()=>editEvent(e.id);
+ const edit=tag(actions,'button','alt');edit.type='button';edit.textContent='ערוך';edit.onclick=()=>editEvent(e.id);const view=tag(actions,'button','alt');view.type='button';view.textContent='▣ הצג תוכנית / שרטוט';view.onclick=()=>openEventPlanViewer(e);
  const close=tag(actions,'button','alt');close.type='button';close.textContent='סגור';close.onclick=()=>{inspectedEvent=null;panel.remove()};
  const grid=tag(panel,'div','inspection-grid');
  const field=(parent,label,value)=>{const cell=tag(parent,'div','inspection-field');txt(tag(cell,'span'),label);txt(tag(cell,'strong'),value||'—')};
