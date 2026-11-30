@@ -285,7 +285,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 <iframe hidden title="עיבוד קובץ עבודות" id="workImportFrame"></iframe><section class="card" id="siteImportPanel" hidden>
  <h2>טיוטות אירועים מטבלת מנהל עבודה</h2>
  <p class="note" id="siteImportInfo"></p>
- <p class="note" style="margin:8px 0">פעילות אחת = כרטיס אחד עם כל לילות העבודה שלה. בדקו מיקום, מקטע, תיאור ותאריכים. לא ייווצרו כרטיסים לפני אישורכם.</p>
+ <p class="note" style="margin:8px 0">פעילות אחת = כרטיס אחד עם כל לילות העבודה שלה. בדקו מיקום, מקטע, תיאור ותאריכים. לא ייווצרו כרטיסים לפני אישורכם. שימו לב: ברירת המחדל ברשימת האירועים היא השבוע הבא; כרטיסים משבוע אחר עשויים להיות מוסתרים.</p>
  <label><input type="checkbox" id="selectAllSiteEvents"> בחר הכל (ללא כפילויות)</label><div id="siteImportCards" style="display:grid;gap:9px;margin-top:12px"></div>
  <div class="actions">
   <button type="button" id="approveSiteEvents">צור כרטיסים מסומנים</button>
@@ -1671,7 +1671,7 @@ function initSiteImport(){
  $('siteImportInfo').textContent='קובץ: '+(pendingSiteImport.source||'לא צוין')+' · '+proposals.length+' פעילויות מוצעות';
  const container=$('siteImportCards');container.replaceChildren();
  proposals.forEach((p,i)=>{
-  const duplicate=events.some(x=>importDuplicate(x,p))||proposals.slice(0,i).some(x=>importDuplicate(x,p));const possibleUpdate=events.some(x=>importPossibleUpdate(x,p));
+  const existing=events.find(x=>importDuplicate(x,p));const duplicate=!!existing||proposals.slice(0,i).some(x=>importDuplicate(x,p));const possibleUpdate=events.some(x=>importPossibleUpdate(x,p));
   const card=document.createElement('div');card.style.cssText='border:1px solid #cbd9e9;border-radius:9px;padding:12px;background:#f8fbff';
   const label=document.createElement('label');label.style.cssText='display:flex;gap:9px;align-items:center;cursor:pointer';
   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.proposalIndex=String(i);checkbox.checked=!duplicate&&!possibleUpdate&&!p.importIssues?.length;checkbox.disabled=duplicate;
@@ -1679,8 +1679,27 @@ function initSiteImport(){
   label.append(checkbox,heading);card.append(label);
   const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+' · '+(p.street||'רחוב לא זוהה');card.append(details);
   const warning=document.createElement('p');warning.className='note';warning.style.margin='5px 0';warning.style.color=duplicate?'#426883':'#8a5700';
-  warning.textContent=duplicate?'כבר קיים אירוע ממקור זה — יידלג':possibleUpdate?'בקשה קיימת עם פרטים שונים — בדקו לפני יצירה':p.importIssues?.length?'לבדיקה: '+p.importIssues.join(' · '):'מוכן ליצירת כרטיס';
-  card.append(warning);container.append(card);
+  warning.textContent=duplicate?(existing?'כבר קיים אירוע במערכת — לא ייווצר כרטיס כפול.':'פעילות כפולה באותו קובץ — תיובא פעם אחת בלבד'):possibleUpdate?'בקשה קיימת עם פרטים שונים — בדקו לפני יצירה':p.importIssues?.length?'לבדיקה: '+p.importIssues.join(' · '):'מוכן ליצירת כרטיס';
+  card.append(warning);
+  if(existing){
+   const current=isEventInWeek(existing,currentStart),next=isEventInWeek(existing,nextStart);
+   const active=selectedEventWeek==='next'?next:current;
+   const weeks=[current?'שבוע נוכחי ('+weekNumber(currentStart)+')':'',next?'שבוע הבא ('+weekNumber(nextStart)+')':''].filter(Boolean);
+   const dates=[...new Set(eventWorkStartDates(existing))].sort();
+   const note=document.createElement('p');note.className='note';note.style.cssText='margin:6px 0;color:#8a5700';
+   note.textContent='הכרטיס נמצא ב'+(weeks.length?weeks.join(' / '):'שבוע אחר'+(dates.length?' ('+dates.map(displaySiteDate).join(', ')+')':''))+'. '+(!active?'רשימת האירועים מציגה כרגע שבוע אחר ולכן הכרטיס אינו מופיע.':'ייתכן שסינון הפרויקט, הסטטוס או החיפוש מסתיר את הכרטיס.');
+   card.append(note);
+   if(current||next){const btn=document.createElement('button');btn.type='button';btn.className='alt';btn.textContent='הצג את הכרטיס הקיים';btn.onclick=()=>{
+    if(!$('formPanel').hidden){if(!confirm('לסגור את העריכה? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}
+    $('search').value='';$('projectFilter').value='';$('statusFilter').value='';if(existing.noTransitImpact===true)$('showNoTransitImpact').checked=true;
+    setSelectedEventWeek(active?selectedEventWeek:current?'current':'next');
+    const row=[...$('eventsList').children].find(x=>x.dataset.eventId===existing.id);
+    if(row){row.scrollIntoView({block:'center',behavior:'smooth'});row.animate?.([{outline:'3px solid #2563eb'},{outline:'3px solid transparent'}],{duration:2000});}else $('workImportMessage').textContent='הכרטיס קיים אך אינו מופיע ברשימה לאחר הסרת הסינונים.';
+   };card.append(btn)}
+  }else if(!isEventInWeek(p,selectedEventWeek==='next'?nextStart:currentStart)){
+   const note=document.createElement('p');note.className='note';note.style.color='#8a5700';note.textContent='שימו לב: תאריכי הפעילות אינם בשבוע המוצג. לאחר הייבוא יש לעבור לשבוע המתאים כדי לראות את הכרטיס.';card.append(note);
+  }
+  container.append(card);
  });
  $('selectAllSiteEvents').checked=false;$('selectAllSiteEvents').onchange=e=>{for(const c of container.querySelectorAll('input[type=checkbox]:not(:disabled)'))c.checked=e.target.checked};
  $('approveSiteEvents').onclick=async()=>{if(saving||revision===null)return;
