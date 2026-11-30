@@ -102,7 +102,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 #closureSlide .closure-slide-footer{height:9%;display:flex;justify-content:space-between;align-items:center;gap:5px;color:#35626b;font-size:clamp(9px,1.1cqw,12px);padding:0 5%;border-top:1px solid #dfece7}
 #closureSlide .leaflet-control-attribution{font-size:8px}
 #closureSlide .leaflet-control-zoom a{width:25px;height:25px;line-height:25px}
-#closureSlide .leaflet-container{font-family:Arial,sans-serif}
+#closureSlide .leaflet-container{font-family:Arial,sans-serif;position:relative;isolation:isolate;overflow:hidden}#closureMap .leaflet-pane{left:0;right:auto;top:0}#closureMap .leaflet-control-container{direction:ltr}
 #closureSlide .closure-sign{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:white;color:#b31d26;border:3px solid #eb151c;border-radius:50%;box-shadow:0 1px 5px #243c5077;cursor:pointer}
 #closureSlide .closure-sign.no-left,#closureSlide .closure-sign.no-right{position:relative}
 #closureSlide .closure-sign.work{background:#ffde52;border-color:#272727;color:#252525;border-radius:5px}
@@ -145,7 +145,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <label>שעות (טווח מרבי)</label><div class="readonly" id="timesField"></div>
 </div>
 <div id="closureTools" hidden>
-<h2>שקופית 3 · כל החסימות באירוע</h2><button type="button" class="alt" id="fitBlockages">הצג את כל החסימות</button>
+<h2>שקופית 3 · כל החסימות באירוע</h2><button type="button" class="alt" id="fitBlockages">הצג את כל החסימות</button><p class="small" id="polygonSummary" role="status"></p>
 <label for="blockageSelect">חסימה לעריכה</label><select id="blockageSelect"></select>
 <label for="closureDescription">תיאור החסימה בשקופית</label>
 <textarea id="closureDescription" rows="3" placeholder="תיאור החסימה שיופיע מתחת לכותרת"></textarea>
@@ -442,10 +442,10 @@ if(!event){$('missing').hidden=false}else{
    tiles=L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token='+encodeURIComponent(token),{
     crossOrigin:'anonymous',maxZoom:20,attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © OpenStreetMap'
    });
-   tiles.on('tileerror',()=>{$('mapToolStatus').textContent='שגיאה בטעינת Mapbox. בדקו את מפתח הגישה או השתמשו ברקע ברירת המחדל.'});
+   const primary=tiles;let failed=false;primary.on('tileerror',()=>{if(failed||tiles!==primary)return;failed=true;map.removeLayer(primary);tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{crossOrigin:'anonymous',maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);});
   }else{
-   tiles=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-    subdomains:'abcd',crossOrigin:'anonymous',maxZoom:20,attribution:'© OpenStreetMap © CARTO'
+   tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    crossOrigin:'anonymous',maxZoom:19,attribution:'© OpenStreetMap contributors'
    });
   }
   tiles.addTo(map);
@@ -466,11 +466,12 @@ if(!event){$('missing').hidden=false}else{
  function renderAnnotations(){
   if(!layerGroup)return;
   layerGroup.clearLayers();
+  let drawn=0;
   blocks.forEach((block,i)=>{
    const ring=block.sitePolygon?.coordinates?.[0];
    if(Array.isArray(ring)&&ring.length>=4&&ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))){
     const polygon=L.polygon(ring.map(p=>[p[1],p[0]]),{color:'#dc2626',weight:2,fillColor:'#ef4444',fillOpacity:.4,interactive:false}).addTo(layerGroup);
-    polygon.bindTooltip('חסימה '+(i+1),{permanent:false});
+    drawn++;polygon.bringToFront();
    }
    // Preserve previously saved sign annotations, but do not use browser-local polygons as event data.
    const r=getRecord(i);
@@ -479,6 +480,7 @@ if(!event){$('missing').hidden=false}else{
     L.marker(sign.point,{icon:signIcon(sign.type),interactive:false}).addTo(layerGroup);
    }
   });
+  $('polygonSummary').textContent='פוליגונים שמורים: '+drawn+' מתוך '+blocks.length+(drawn<blocks.length?' · לחסימות ללא פוליגון יש לחזור לעריכת האירוע ולשמור את השרטוט.':'');
  }
  function fitAllBlockages(){
   if(!map||!layerGroup)return;
@@ -587,7 +589,7 @@ if(!event){$('missing').hidden=false}else{
  for(const b of blocks)for(const m of b.forbiddenMovements||[])if(m?.fromStopId&&m?.toStopId)routePairs.set(movementKey(m),m);
  function routeIdentity(v){const parts=String(v.route_desc||'').match(/^(\d{5})-([123])-(.+)$/);return {direction:parts?.[2]||'לא ידוע',alternative:parts?.[3]||'לא ידועה'}}
  function routeTitle(v){return (v.agency_name||v.agency_id||'מפעיל לא ידוע')+' · קו '+(v.route_short_name||v.route_id)+' · כיוון '+v.direction+' · חלופה '+v.alternative}
- function ensureRouteMap(){if(routeMap)return true;if(!window.L)return false;routeMap=L.map('routeSlideMap',{zoomControl:true,attributionControl:true}).setView(fallbackCenter,14);const token=localStorage.getItem(MAPBOX_KEY)||'';const fallback=()=>L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{crossOrigin:'anonymous',maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(routeMap);if(token.startsWith('pk.')){const tiles=L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token='+encodeURIComponent(token),{crossOrigin:'anonymous',maxZoom:19,attribution:'© Mapbox © OpenStreetMap'}).addTo(routeMap);let failed=false;tiles.on('tileerror',()=>{if(!failed){failed=true;routeMap.removeLayer(tiles);fallback()}})}else fallback();routeLayer=L.layerGroup().addTo(routeMap);routeMap.on('zoomend',()=>paintRoute(false));routeResize=new ResizeObserver(()=>{if(!$('routeSlide').hidden&&$('routeSlideMap').clientWidth&&$('routeSlideMap').clientHeight)routeMap.invalidateSize({pan:false})});routeResize.observe($('routeSlideMap'));return true}
+ function ensureRouteMap(){if(routeMap)return true;if(!window.L)return false;routeMap=L.map('routeSlideMap',{zoomControl:true,attributionControl:true}).setView(fallbackCenter,14);const token=localStorage.getItem(MAPBOX_KEY)||'';const fallback=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{crossOrigin:'anonymous',maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(routeMap);if(token.startsWith('pk.')){const tiles=L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token='+encodeURIComponent(token),{crossOrigin:'anonymous',maxZoom:19,attribution:'© Mapbox © OpenStreetMap'}).addTo(routeMap);let failed=false;tiles.on('tileerror',()=>{if(!failed){failed=true;routeMap.removeLayer(tiles);fallback()}})}else fallback();routeLayer=L.layerGroup().addTo(routeMap);routeMap.on('zoomend',()=>paintRoute(false));routeResize=new ResizeObserver(()=>{if(!$('routeSlide').hidden&&$('routeSlideMap').clientWidth&&$('routeSlideMap').clientHeight)routeMap.invalidateSize({pan:false})});routeResize.observe($('routeSlideMap'));return true}
  function buildRouteNav(){const nav=$('routeNav');nav.replaceChildren();routeSlides.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='alt'+(i===routeSelected?' active':'');b.textContent=(i+4)+' · '+routeTitle(v);b.setAttribute('aria-pressed',String(i===routeSelected));b.onclick=()=>{routeSelected=i;buildRouteNav();drawRouteSlide()};nav.append(b)})}
  async function loadRouteSlides(skipDraw=false){if(routeLoading)return;const seq=++routeLoadSeq;routeLoading=true;routeDrawSeq++;$('refreshRoutes').disabled=true;$('routeStatus').textContent='מאתר קווים מושפעים לפי התנועות השמורות באירוע…';try{const pairs=[...routePairs.values()].map(m=>({fromStopId:m.fromStopId,toStopId:m.toStopId}));if(!pairs.length){routeSlides=[];routeLoaded=true;$('routeStatus').textContent='אין תנועות אסורות שמורות באירוע. יש לשמור את האירוע תחילה.';return}const response=await fetch('/api/gtfs/affected-routes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({movements:pairs})});if(!response.ok)throw Error('HTTP');const data=await response.json();if(seq!==routeLoadSeq)return;if(data.status!=='ready')throw Error('GTFS');const grouped=new Map();for(const v of data.variants||[]){if(!grouped.has(v.route_id))grouped.set(v.route_id,{...v,...routeIdentity(v),shapeIds:new Set(),matched:new Map()});const g=grouped.get(v.route_id);if(v.shape_id)g.shapeIds.add(v.shape_id);for(const m of v.movements||[]){const saved=routePairs.get(movementKey(m));if(saved)g.matched.set(movementKey(m),saved)}}routeSlides=[...grouped.values()].sort((a,b)=>String(a.agency_name||'').localeCompare(String(b.agency_name||''),'he')||String(a.route_short_name||'').localeCompare(String(b.route_short_name||''),'he',{numeric:true})||a.direction.localeCompare(b.direction)||a.alternative.localeCompare(b.alternative));routeSelected=0;routeLoaded=true;$('routeStatus').textContent=routeSlides.length?'נוצרו '+routeSlides.length+' שקופיות קו · ניתוח פוטנציאלי':'לא נמצאו קווים מושפעים.';}catch{$('routeStatus').textContent='טעינת הקווים נכשלה. נסו שוב.';routeSlides=[];routeLoaded=false}finally{if(seq===routeLoadSeq){routeLoading=false;$('refreshRoutes').disabled=false;buildRouteNav();if(!skipDraw&&!$('routeSlide').hidden)drawRouteSlide()}}}
  function activeRoute(){return routeSlides[routeSelected]}
