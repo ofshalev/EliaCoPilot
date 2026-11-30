@@ -11,7 +11,8 @@ function eventChanges(old,next){
  const changes=[];const add=(label,before,after)=>changes.push({label,...(before!==undefined?{before}:{}),...(after!==undefined?{after}:{})});
  for(const [k,label] of Object.entries(fields)){if(!eq(old[k]??null,next[k]??null)){const format=k==='noTransitImpact'?v=>v===true?'לא':'כן':short;add(label,format(old[k]),format(next[k]))}}
  if(!eq(schedule(old),schedule(next)))add('תאריכים ושעות',scheduleText(old),scheduleText(next));
- if(!eq(blockList(old).map(b=>pick(b,locationKeys)),blockList(next).map(b=>pick(b,locationKeys))))add('מיקום / פרטי חסימות');
+ const locationText=e=>blockList(e).map((b,i)=>'חסימה '+(i+1)+': '+[b.locationType,b.street,b.fromStreet?'מ'+b.fromStreet:'',b.toStreet?'עד '+b.toStreet:'',...(b.crossStreets||[]),b.bothDirections?'שני הכיוונים':b.direction].filter(Boolean).join(' · ')).join('\n').slice(0,2500);
+ if(!eq(blockList(old).map(b=>pick(b,locationKeys)),blockList(next).map(b=>pick(b,locationKeys))))add('מיקום / פרטי חסימות',locationText(old),locationText(next));
  for(const [key,label] of [['sitePolygon','מצולעי חסימה'],['forbiddenMovements','תנועות אסורות'],['shapeMovements','מסלולים חוצים'],['routeDeviations','הסטות ותחנות חלופיות'],['affectedRouteAnalysis','זיהוי קווים בחסימות']])if(!eq(blockList(old).map(b=>b[key]??null),blockList(next).map(b=>b[key]??null)))add(label);
  if(!eq(old.eventImpactAnalysis??null,next.eventImpactAnalysis??null))add('זיהוי קווים באירוע');
  const exclusions=e=>[...new Set((Array.isArray(e.presentationExcludedRouteIds)?e.presentationExcludedRouteIds:[]).map(String))].sort();
@@ -39,7 +40,7 @@ function register(app,pool,user){
   const {rows}=await pool.query('SELECT revision::text,events FROM cloud_event_state WHERE id=1');
   res.json(rows[0]);
  });
- app.get('/api/event-log',async(req,res)=>{if(!await user(req))return res.sendStatus(401);const id=req.query.event;if(id!==undefined&&(typeof id!=='string'||id.length>300||!id))return res.sendStatus(400);const before=req.query.before;if(before!==undefined&&(typeof before!=='string'||!/^\d{1,18}$/.test(before)))return res.sendStatus(400);const {rows}=await pool.query('SELECT id::text,event_id,event_title,segment,actor,action,changes,recorded_at FROM cloud_event_audit WHERE ($1::text IS NULL OR event_id=$1) AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 101',[id||null,before||null]);res.json({entries:rows.slice(0,100),next:rows.length>100?rows[99].id:null})});
+ app.get('/api/event-log',async(req,res)=>{if(!await user(req))return res.sendStatus(401);const id=req.query.event;if(id!==undefined&&(typeof id!=='string'||id.length>300||!id))return res.sendStatus(400);const before=req.query.before;if(before!==undefined&&(typeof before!=='string'||!/^\d{1,18}$/.test(before)))return res.sendStatus(400);const {rows}=await pool.query('SELECT id::text,event_id,event_title,segment,actor,action,changes,recorded_at FROM cloud_event_audit WHERE ($1::text IS NULL OR event_id=$1) AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 101',[id||null,before||null]);const creation=id?(await pool.query("SELECT actor,recorded_at FROM cloud_event_audit WHERE event_id=$1 AND action='created' ORDER BY id ASC LIMIT 1",[id])).rows[0]||null:null;res.json({entries:rows.slice(0,100),next:rows.length>100?rows[99].id:null,creation})});
  app.put('/api/events',async(req,res)=>{
   const u=await user(req);if(!u)return res.sendStatus(401);
   if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
