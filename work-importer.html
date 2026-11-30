@@ -218,7 +218,7 @@ function stageEventProposals(){
  dateFrom:dates[0],dateTo,selectedDates:dates,dailyHours:g.dailyHours,blockages:[blockage],eventStatus:'ממתין לאישור',
  importSource:sourceFile,importKey:sourceKey,importIssues:issues,sourceRows:[...g.sourceRows]})}
  if(!proposals.length){status('לא זוהו פעילויות עם תאריכים תקינים');return}
- try{localStorage.setItem(EVENT_QUEUE_KEY,JSON.stringify({version:1,source:sourceFile,createdAt:new Date().toISOString(),proposals}));
+ try{const payload={version:1,source:sourceFile,createdAt:new Date().toISOString(),proposals};if(window.parent!==window&&new URLSearchParams(location.search).has('embedded')){parent.postMessage({type:'elia-import-proposals',payload},location.origin);return true}localStorage.setItem(EVENT_QUEUE_KEY,JSON.stringify(payload));
  $('eventDraftStatus').textContent='הוכנו '+proposals.length+' כרטיסי אירועים לבדיקה ('+proposals.filter(p=>p.importIssues.length).length+' דורשים השלמת נתונים). מעבר למסך אירועים…';
  window.top.location.href='./events.html?reviewSiteImport=1';return true}catch(err){$('eventDraftStatus').textContent='לא ניתן להעביר טיוטות לאירועים: '+err.message}
 }
