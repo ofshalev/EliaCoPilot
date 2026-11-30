@@ -1611,7 +1611,7 @@ function render(){
   txt(tag(heading,'span','segment-label'),e.segment||'מקטע לא הוגדר');
   txt(tag(heading,'span','pill'),e.eventStatus||'מתוכנן');
   const name=eventBlockages(e).length>1?multiBlockageTitle(eventBlockages(e))
-   :(e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
+   :(e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
   txt(tag(info,'strong','event-title'),name);
   txt(tag(info,'div','event-meta'),e.city||'');
   const whenEl=tag(info,'div','event-meta');
