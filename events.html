@@ -1657,15 +1657,15 @@ function importDuplicate(a,b){
 }
 function importPossibleUpdate(a,b){return !!(a.workId&&b.workId&&importNorm(a.workId)===importNorm(b.workId)&&importNorm(a.segment)===importNorm(b.segment))}
 
-let importBusy=false;
-function submitWorkFile(file){if(!file||importBusy)return;if(!/\.(xlsx?|xlsm)$/i.test(file.name)){ $('workImportMessage').textContent='יש לבחור קובץ Excel';return}importBusy=true;$('workImportMessage').textContent='מעבד '+file.name+'...';const frame=$('workImportFrame');frame.onload=()=>frame.contentWindow.postMessage({type:'elia-import-file',file},location.origin);frame.src='/work-importer.html?embedded=1';}
+let importBusy=false,importTimer=null;
+function submitWorkFile(file){if(!file||importBusy)return;if(!/\.(xlsx?|xlsm)$/i.test(file.name)){ $('workImportMessage').textContent='יש לבחור קובץ Excel';return}importBusy=true;clearTimeout(importTimer);importTimer=setTimeout(()=>{importBusy=false;$('workImportMessage').textContent='לא התקבלה תשובה מהייבוא. נסו שוב או פתחו את מחולל Excel.';},90000);$('workImportMessage').textContent='מעבד '+file.name+'...';const frame=$('workImportFrame');frame.onload=()=>frame.contentWindow.postMessage({type:'elia-import-file',file},location.origin);frame.src='/work-importer.html?embedded=1';}
 $('workDrop').onclick=()=>$('workFile').click();
 $('workFile').onchange=e=>{submitWorkFile(e.target.files[0]);e.target.value=''};
 $('workDrop').ondragover=e=>e.preventDefault();
 $('workDrop').ondrop=e=>{e.preventDefault();submitWorkFile(e.dataTransfer.files[0])};
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('workImportFrame').contentWindow||!['elia-import-error','elia-import-received'].includes(e.data?.type))return;importBusy=false;$('workImportMessage').textContent=e.data.message;});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('workImportFrame').contentWindow||!['elia-import-error','elia-import-received','elia-import-proposals'].includes(e.data?.type))return;clearTimeout(importTimer);importBusy=false;if(e.data.type==='elia-import-proposals'){const payload=e.data.payload;if(!payload||!Array.isArray(payload.proposals)||!payload.proposals.length){$('workImportMessage').textContent='לא זוהו פעילויות ליצירת כרטיסים.';return}pendingSiteImport=payload;try{localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(payload))}catch{}initSiteImport();$('workImportMessage').textContent='הוכנו '+payload.proposals.length+' טיוטות. סמנו ואשרו יצירת כרטיסים.';$('siteImportPanel').scrollIntoView({block:'start',behavior:'smooth'});}else $('workImportMessage').textContent=e.data.message;});
 function initSiteImport(){
- try{const candidate=JSON.parse(localStorage.getItem(SITE_PENDING_KEY)||'null');if(candidate&&Array.isArray(candidate.proposals)&&candidate.proposals.length)pendingSiteImport=candidate}catch(e){}
+ try{const candidate=pendingSiteImport||JSON.parse(localStorage.getItem(SITE_PENDING_KEY)||'null');if(candidate&&Array.isArray(candidate.proposals)&&candidate.proposals.length)pendingSiteImport=candidate}catch(e){}
  const panel=$('siteImportPanel');if(!pendingSiteImport){panel.hidden=true;return}
  panel.hidden=false;const proposals=pendingSiteImport.proposals;
  $('siteImportInfo').textContent='קובץ: '+(pendingSiteImport.source||'לא צוין')+' · '+proposals.length+' פעילויות מוצעות';
@@ -1688,16 +1688,16 @@ function initSiteImport(){
   const uncertain=selected.filter(p=>(p.importIssues||[]).length);
   const warning=uncertain.length?' '+uncertain.length+' מהכרטיסים כוללים פרטים לא ודאיים וידרשו עריכה.':'';
   if(!confirm('ליצור '+selected.length+' כרטיסי אירועים בסטטוס ממתין לאישור?'+warning))return;
-  let added=0;for(const p of selected){
+  let added=0;const created=[];for(const p of selected){
    if(events.some(x=>importDuplicate(x,p)))continue;
    const stamp=new Date().toISOString(),id=(crypto.randomUUID?crypto.randomUUID():'site-event-'+Date.now()+'-'+added);
    const {importIssues,...rest}=p;
-   events.push({...rest,...(noRequestSection(rest.segment)?{requestNumber:''}:{}),id,eventStatus:'ממתין לאישור',sourceWarnings:importIssues||[],createdAt:stamp,updatedAt:stamp});added++;
+   events.push({...rest,...(noRequestSection(rest.segment)?{requestNumber:''}:{}),id,eventStatus:'ממתין לאישור',sourceWarnings:importIssues||[],createdAt:stamp,updatedAt:stamp});created.push(events.at(-1));added++;
   }
   try{await save()}catch(err){$('siteImportStatus').textContent='שגיאה בשמירת האירועים: '+err.message;return}
   const completedKeys=new Set(selected.map(p=>p.importKey));const remaining=proposals.filter(p=>!completedKeys.has(p.importKey)&&!events.some(x=>importDuplicate(x,p)));
   if(remaining.length){pendingSiteImport={...pendingSiteImport,proposals:remaining};localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(pendingSiteImport));}else{localStorage.removeItem(SITE_PENDING_KEY);pendingSiteImport=null;panel.hidden=true;}
-  $('statusFilter').value='';$('projectFilter').value='';render();$('siteImportStatus').textContent='נוצרו '+added+' כרטיסים';if(remaining.length)initSiteImport();
+  $('statusFilter').value='';$('projectFilter').value='';$('search').value='';if(created.length&&!created.some(e=>isEventInWeek(e,nextStart))&&created.some(e=>isEventInWeek(e,currentStart)))$('selectCurrentWeek').click();render();const visibleWeek=selectedEventWeek==='next'?nextStart:currentStart;const outside=created.filter(e=>!isEventInWeek(e,visibleWeek)).length;$('workImportMessage').textContent='נוצרו '+added+' כרטיסים'+(outside?' · '+outside+' מחוץ לשבוע המוצג.':'');$('siteImportStatus').textContent=$('workImportMessage').textContent;if(remaining.length)initSiteImport();
  };
  $('discardSiteEvents').onclick=()=>{if(!confirm('לבטל את טיוטות הייבוא?'))return;localStorage.removeItem(SITE_PENDING_KEY);pendingSiteImport=null;panel.hidden=true};
  if(location.search.includes('reviewSiteImport=1'))panel.scrollIntoView({block:'start'});
