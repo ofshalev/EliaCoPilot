@@ -94,6 +94,7 @@ app.post('/admin/users/password',adminOnly,(req,res)=>changeAccount(req,res,fals
 app.post('/admin/users/disable',adminOnly,(req,res)=>changeAccount(req,res,true));
 require('./cloud-shape-movements.cjs').register(app,pool,user);
 cloudEvents.register(app,pool,user);
+require('./cloud-meeting-background.cjs').register(app,pool,user);
 cloudContacts.register(app,pool,user);
 cloudTasks.register(app,pool,user);
 cloudRequests.register(app,pool,user);
@@ -243,4 +244,4 @@ app.get(['/events.html','/municipality-meeting.html','/segments.html','/contacts
  res.sendFile(path.join(__dirname,req.path.slice(1)));
 });
 app.use((err,req,res,next)=>{console.error('Request failed');res.status(500).send('Service error');});
-auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
+auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>require('./cloud-meeting-background.cjs').initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
