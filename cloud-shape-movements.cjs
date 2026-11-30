@@ -11,6 +11,13 @@ function geometry(ring){
  return {clips};
 }
 function register(app,pool,user){
+ let boundsCache=null,boundsPromise=null;
+ async function getBounds(snapshot,client){
+  if(boundsCache?.snapshot===snapshot)return boundsCache.rows;
+  if(boundsPromise?.snapshot===snapshot)return boundsPromise.promise;
+  const promise=client.query({text:'SELECT shape_id,min(shape_pt_lon) AS west,max(shape_pt_lon) AS east,min(shape_pt_lat) AS south,max(shape_pt_lat) AS north FROM elia_gtfs.shapes GROUP BY shape_id',query_timeout:60000}).then(r=>{boundsCache={snapshot,rows:r.rows};return r.rows});
+  boundsPromise={snapshot,promise};try{return await promise}finally{if(boundsPromise?.promise===promise)boundsPromise=null}
+ }
  app.post('/api/gtfs/polygon-shapes',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const ring=req.body?.ring;
@@ -18,12 +25,15 @@ function register(app,pool,user){
  const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
  if(bounds[2]-bounds[0]>.03||bounds[3]-bounds[1]>.03)return res.status(422).json({error:'polygon_too_large'});
  const client=await pool.connect();try{
- await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');await client.query("SET LOCAL statement_timeout='25s'");
+ await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');await client.query("SET LOCAL statement_timeout='55s'");
  const found=await client.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");if(!found.rows[0].name){await client.query('COMMIT');return res.json({status:'not_imported'})}
- const candidates=await client.query(`WITH segments AS (SELECT shape_id,shape_pt_lon x,shape_pt_lat y,lead(shape_pt_lon) OVER w nx,lead(shape_pt_lat) OVER w ny FROM elia_gtfs.shapes WINDOW w AS(PARTITION BY shape_id ORDER BY shape_pt_sequence)) SELECT DISTINCT shape_id FROM segments WHERE least(x,nx)<=$3 AND greatest(x,nx)>=$1 AND least(y,ny)<=$4 AND greatest(y,ny)>=$2 AND nx IS NOT NULL AND ny IS NOT NULL LIMIT 1501`,bounds);
- if(candidates.rows.length>1500){await client.query('ROLLBACK');return res.status(422).json({error:'too_many_shapes'})}
- const ids=candidates.rows.map(x=>x.shape_id);
- const rows=await client.query("SELECT shape_id,shape_pt_lon x,shape_pt_lat y FROM elia_gtfs.shapes WHERE shape_id=ANY($1::text[]) ORDER BY shape_id,shape_pt_sequence LIMIT 400001",[ids]);
+ const snapshot=await client.query("SELECT sha256,imported_at FROM elia_gtfs.snapshot WHERE singleton=true");
+ if(!snapshot.rows.length){await client.query('COMMIT');return res.json({status:'not_imported'})}
+ const key=String(snapshot.rows[0].sha256)+'/'+String(snapshot.rows[0].imported_at);
+ const boxes=await getBounds(key,client);
+ const ids=boxes.filter(r=>Number(r.west)<=bounds[2]&&Number(r.east)>=bounds[0]&&Number(r.south)<=bounds[3]&&Number(r.north)>=bounds[1]).map(r=>r.shape_id);
+ if(ids.length>1500){await client.query('ROLLBACK');return res.status(422).json({error:'too_many_shapes'})}
+ const rows=await client.query({text:"SELECT shape_id,shape_pt_lon x,shape_pt_lat y FROM elia_gtfs.shapes WHERE shape_id=ANY($1::text[]) ORDER BY shape_id,shape_pt_sequence LIMIT 400001",values:[ids],query_timeout:60000});
  await client.query('COMMIT');if(rows.rows.length>400000)return res.status(422).json({error:'too_many_points'});
  const shapes=new Map();for(const r of rows.rows){if(!shapes.has(r.shape_id))shapes.set(r.shape_id,[]);if(r.x!=null&&r.y!=null)shapes.get(r.shape_id).push([Number(r.x),Number(r.y)])}
  const geo=geometry(ring),groups=[];
