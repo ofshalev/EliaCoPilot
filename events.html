@@ -288,7 +288,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <p class="note" style="margin:8px 0">פעילות אחת = כרטיס אחד עם כל לילות העבודה שלה. בדקו מיקום, מקטע, תיאור ותאריכים. לא ייווצרו כרטיסים לפני אישורכם. שימו לב: ברירת המחדל ברשימת האירועים היא השבוע הבא; כרטיסים משבוע אחר עשויים להיות מוסתרים.</p>
  <label><input type="checkbox" id="selectAllSiteEvents"> בחר הכל (ללא כפילויות)</label><div id="siteImportCards" style="display:grid;gap:9px;margin-top:12px"></div>
  <div class="actions">
-  <button type="button" id="approveSiteEvents">צור כרטיסים מסומנים</button>
+  <button type="button" class="alt" id="updateImportedImpact" hidden>עדכן השפעת תח״צ בכרטיסים קיימים</button><button type="button" id="approveSiteEvents">צור כרטיסים מסומנים</button>
   <button type="button" id="discardSiteEvents" class="alt">בטל טיוטות</button>
  </div>
  <p id="siteImportStatus" role="status" class="note"></p>
@@ -1670,6 +1670,8 @@ function initSiteImport(){
  panel.hidden=false;const proposals=pendingSiteImport.proposals;
  $('siteImportInfo').textContent='קובץ: '+(pendingSiteImport.source||'לא צוין')+' · '+proposals.length+' פעילויות מוצעות';
  const container=$('siteImportCards');container.replaceChildren();
+ const changes=proposals.filter(p=>p.importImpactConfirmed===true&&p.importKey).map(p=>({p,e:events.find(e=>e.importKey===p.importKey)})).filter(({p,e})=>e&&(e.noTransitImpact===true)!==(p.noTransitImpact===true));
+ const updateButton=$('updateImportedImpact');updateButton.hidden=!changes.length;updateButton.textContent='עדכן השפעת תח״צ ב-'+changes.length+' כרטיסים קיימים';updateButton.onclick=async()=>{if(saving||revision===null||!changes.length)return;if(!confirm('לעדכן רק את סימון השפעת התחבורה הציבורית ב-'+changes.length+' כרטיסים קיימים לפי הקובץ? יתר הפרטים יישמרו.'))return;for(const {p,e} of changes){e.noTransitImpact=p.noTransitImpact===true;e.updatedAt=new Date().toISOString();}if(await safeSave()){render();initSiteImport();$('workImportMessage').textContent='עודכן סימון השפעת תח״צ ב-'+changes.length+' כרטיסים קיימים.';}};
  proposals.forEach((p,i)=>{
   const existing=events.find(x=>importDuplicate(x,p));const duplicate=!!existing||proposals.slice(0,i).some(x=>importDuplicate(x,p));const possibleUpdate=events.some(x=>importPossibleUpdate(x,p));
   const card=document.createElement('div');card.style.cssText='border:1px solid #cbd9e9;border-radius:9px;padding:12px;background:#f8fbff';
@@ -1680,7 +1682,7 @@ function initSiteImport(){
   const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+'\u2066'+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+'\u2069 · '+(p.street||'רחוב לא זוהה')+(p.fromStreet?' מ'+p.fromStreet:'')+(p.toStreet?' עד '+p.toStreet:'');card.append(details);if(p.description&&p.description!==p.eventTitle){const source=document.createElement('div');source.className='note';source.style.cssText='white-space:pre-wrap;line-height:1.5;margin:6px 0';source.textContent=p.description;card.append(source)}
   const warning=document.createElement('p');warning.className='note';warning.style.margin='5px 0';warning.style.color=duplicate?'#426883':'#8a5700';
   warning.textContent=duplicate?(existing?'כבר קיים אירוע במערכת — לא ייווצר כרטיס כפול.':'פעילות כפולה באותו קובץ — תיובא פעם אחת בלבד'):possibleUpdate?'בקשה קיימת עם פרטים שונים — בדקו לפני יצירה':p.importIssues?.length?'לבדיקה: '+p.importIssues.join(' · '):'מוכן ליצירת כרטיס';
-  card.append(warning);
+  card.append(warning);const impactNote=document.createElement('p');impactNote.className='note';impactNote.style.margin='5px 0';impactNote.textContent=p.noTransitImpact===true?'השפעה על תח״צ: לא':p.importImpactConfirmed?'השפעה על תח״צ: כן':'השפעה על תח״צ: טרם אומתה';card.append(impactNote);if(existing&&changes.some(c=>c.p===p)){const correction=document.createElement('p');correction.className='note';correction.style.color='#8a5700';correction.textContent='סימון ההשפעה בכרטיס הקיים שונה מהקובץ. ניתן לעדכן באמצעות הכפתור בתחתית.';card.append(correction)}
   if(existing){
    const current=isEventInWeek(existing,currentStart),next=isEventInWeek(existing,nextStart);
    const active=selectedEventWeek==='next'?next:current;
