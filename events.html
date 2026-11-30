@@ -1433,6 +1433,7 @@ function renderEventDetails(row,e){
  });
  if(e.noTransitImpact!==true){txt(tag(panel,'h4'),'תוצרים');const out=tag(panel,'div','inspection-dates');for(const [key,label] of [['hasPpt','מצגת'],['hasTable','טבלה'],['hasWord','Word'],['hasSigns','שלטים'],['hasEmail','מייל']])txt(tag(out,'span',e[key]?'inspection-ready':''),(e[key]?'✓ ':'○ ')+label)}
  if(e.importSource)field(panel,'מקור',e.importSource);
+ const distribution=tag(panel,'div','inspection-block');txt(tag(distribution,'h4'),'הפצה ועדכון אירועים');const history=Array.isArray(e.distributionHistory)?e.distributionHistory:[],initial=history.find(x=>x.kind==='initial');txt(tag(distribution,'p','note'),initial?'הפצה ראשונית תועדה · '+history.length+' הודעות במאגר':'טרם תועדה הפצה ראשונית');const links=tag(distribution,'div','actions');for(const [kind,label] of (initial?[['update','הכן עדכון אירוע'],['cancel','הכן הודעת ביטול']]:[['initial','תעד הפצה ראשונית']])){const a=tag(links,'a','alt');a.href='/mail-generator.html?event='+encodeURIComponent(e.id)+'&kind='+kind;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;padding:9px 12px;border-radius:8px;background:#e9f0fb;color:#24476b;text-decoration:none;font-weight:bold';txt(a,label)}
  showLinkedBackground(tag(panel,'section','linked-background-panel'),e.id);
 }
 function movementLabelForInspection(m){return [m.fromStopName||m.fromStop?.name||m.fromStop?.stop_name||m.fromStopCode||m.fromStopId,m.toStopName||m.toStop?.name||m.toStop?.stop_name||m.toStopCode||m.toStopId].filter(Boolean).join(' ← ')}
