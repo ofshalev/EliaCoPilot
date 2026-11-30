@@ -869,7 +869,7 @@ function buildCompactSchedule(block){
    timeArea.append(card);
   }
  }
- let calendarOffset=0,rangeStartPending=false;
+ let calendarOffset=0,rangeStartPending=false;const initialCalendarAnchor=compactCalendarAnchor(schedule);
  function renderDates(){
   datesArea.replaceChildren();
   const continuous=schedule.workType==='עבודות רצופות';
@@ -878,8 +878,8 @@ function buildCompactSchedule(block){
   const next=document.createElement('button');next.type='button';next.className='alt compact-calendar-nav';next.textContent='›';next.setAttribute('aria-label','חודש הבא');
   const monthName=document.createElement('strong');
   heading.append(previous,monthName,next);datesArea.append(heading);
-  previous.hidden=!continuous;next.hidden=!continuous;
-  const base=new Date(nextStart+'T12:00:00');
+  previous.hidden=false;next.hidden=false;
+  const base=new Date(initialCalendarAnchor+'T12:00:00');
   const month=new Date(base.getFullYear(),base.getMonth()+calendarOffset,1,12);
   monthName.textContent=new Intl.DateTimeFormat('he-IL',{month:'long',year:'numeric'}).format(month);
   previous.onclick=()=>{calendarOffset--;renderDates()};
@@ -893,12 +893,13 @@ function buildCompactSchedule(block){
   const first=new Date(month);first.setDate(1-first.getDay());
   const monthLast=new Date(month.getFullYear(),month.getMonth()+1,0,12);
   const monthDays=Math.ceil((monthLast.getDate()+month.getDay())/7)*7;
-  const nextWeekLast=nextWeekDates.at(-1).date;
-  const nextWeekFits=new Date(nextWeekLast+'T12:00:00');
-  const extended=!continuous?Math.ceil((Math.max(0,(nextWeekFits-first)/86400000)+1)/7)*7:0;
+  const allowed=new Set([...selectableWorkDates().map(d=>d.date),...schedule.selectedDates]);
+  const weekEnd=dayPlus(scheduleCalendarStart(),4);
+  const nextWeekFits=new Date(weekEnd+'T12:00:00');
+  const extended=!continuous&&calendarOffset===0&&weekEnd>=localISO(first)&&weekEnd<=dayPlus(localISO(monthLast),7)?Math.ceil((Math.max(0,(nextWeekFits-first)/86400000)+1)/7)*7:0;
   for(let i=0;i<Math.max(monthDays,extended);i++){
    const cursor=new Date(first);cursor.setDate(first.getDate()+i);
-   const date=localISO(cursor),valid=continuous||nextWeekDates.some(d=>d.date===date);
+   const date=localISO(cursor),valid=continuous||allowed.has(date);
    const selected=continuous?!!(schedule.dateFrom&&date>=schedule.dateFrom&&date<=(schedule.dateTo||schedule.dateFrom)):schedule.selectedDates.includes(date);
    const endpoint=continuous&&(date===schedule.dateFrom||date===schedule.dateTo);
    if(selected)weekdays.children[i%7].classList.add('selected-weekday');
@@ -939,7 +940,7 @@ function buildCompactSchedule(block){
   schedule.timeFrom=defaults[0];schedule.timeTo=defaults[1];
   schedule.dailyHours={};
   if(kind.value==='עבודות רצופות'){
-   schedule.dateFrom=schedule.dateFrom||schedule.selectedDates[0]||nextStart;
+   schedule.dateFrom=schedule.dateFrom||schedule.selectedDates[0]||scheduleCalendarStart();
    schedule.dateTo=schedule.dateTo||dayPlus(schedule.dateFrom,1);
   }
   renderDates();renderTimes();
@@ -1090,10 +1091,12 @@ $('segment').onchange=()=>{
 function updateLocationType(){if($('locationType').value==='צומת'&&!$('crossStreetList').children.length)resetCrossStreets()}
 $('locationType').addEventListener('change',()=>{updateLocationType();updateStreetChoices(true)});
 const DATE_LABELS=['יום ראשון','יום שני','יום שלישי','יום רביעי','יום חמישי'];
-const nextWeekDates=DATE_LABELS.map((label,i)=>({label,date:dayPlus(nextStart,i)}));
+function scheduleCalendarStart(){return selectedEventWeek==='current'?currentStart:nextStart}
+function selectableWorkDates(){return [currentStart,nextStart].flatMap(start=>DATE_LABELS.map((label,i)=>({label,date:dayPlus(start,i)})))}
+function compactCalendarAnchor(schedule){return schedule.workType==='עבודות רצופות'?(schedule.dateFrom||scheduleCalendarStart()):(schedule.selectedDates?.[0]||scheduleCalendarStart())}
 let continuousStart='',continuousEnd='',calendarMonthOffset=0;
 function calendarAnchor(){
- const base=new Date(nextStart+'T12:00:00');
+ const base=new Date(scheduleCalendarStart()+'T12:00:00');
  return new Date(base.getFullYear(),base.getMonth()+calendarMonthOffset,1,12);
 }
 function selectedDates(){return [...$('datesPanel').querySelectorAll('input[type="checkbox"]:checked')].map(input=>input.value).sort()}
@@ -1108,7 +1111,7 @@ function updateDatesSummary(){
  }
  const selected=isContinuous()?(continuousStart?[continuousStart,continuousEnd].filter(Boolean):[]):list;
  document.querySelectorAll('.calendar-weekdays span').forEach((heading,index)=>{
-  heading.classList.toggle('selected-weekday',!isContinuous()&&selected.includes(dayPlus(nextStart,index)));
+  heading.classList.toggle('selected-weekday',!isContinuous()&&selected.includes(dayPlus(scheduleCalendarStart(),index)));
  });
 }
 function chooseContinuousDate(date){
@@ -1120,14 +1123,14 @@ function chooseContinuousDate(date){
 function renderDates(checked){
  const panel=$('datesPanel');panel.replaceChildren();
  const continuous=isContinuous();
- const monthAnchor=continuous?calendarAnchor():new Date(nextStart+'T12:00:00');
+ const monthAnchor=continuous?calendarAnchor():new Date(scheduleCalendarStart()+'T12:00:00');
  $('calendarMonth').textContent=new Intl.DateTimeFormat('he-IL',{month:'long',year:'numeric'}).format(monthAnchor);
  $('calendarPrev').hidden=!continuous;$('calendarNext').hidden=!continuous;
  const monthStart=new Date(monthAnchor.getFullYear(),monthAnchor.getMonth(),1,12);
  const gridStart=new Date(monthStart);gridStart.setDate(monthStart.getDate()-monthStart.getDay());
- const valid=new Map(nextWeekDates.map(x=>[x.date,x.label]));
+ const valid=new Map(selectableWorkDates().map(x=>[x.date,x.label]));
  const days=Math.ceil((new Date(monthAnchor.getFullYear(),monthAnchor.getMonth()+1,0).getDate()+monthStart.getDay())/7)*7;
- const required=continuous?0:Math.ceil(((new Date(nextStart+'T12:00:00').getTime()-gridStart.getTime())/86400000+5)/7)*7;
+ const required=continuous?0:Math.ceil(((new Date(scheduleCalendarStart()+'T12:00:00').getTime()-gridStart.getTime())/86400000+5)/7)*7;
  const checkedDates=Array.isArray(checked)?checked:selectedDates();
  for(let i=0;i<Math.max(days,required);i++){
   const cursor=new Date(gridStart);cursor.setDate(gridStart.getDate()+i);
@@ -1178,11 +1181,11 @@ function toggleWorkTypeFields(){
  $('clockPanel').hidden=continuous;
  $('continuousPanel').hidden=!continuous;
  $('scheduleDatesWrap').hidden=false;
- $('calendarTitle').textContent=continuous?'טווח תאריכים לעבודה רצופה *':'תאריכי עבודה בשבוע הבא *';
+ $('calendarTitle').textContent=continuous?'טווח תאריכים לעבודה רצופה *':'תאריכי עבודה *';
  $('calendarHelp').textContent=continuous
   ?'בחרו בלוח תאריך התחלה ולאחריו תאריך סיום. ניתן לדפדף בין חודשים.'
   :'בחרו את ימי העבודה בנפרד. בעבודות לילה כל תאריך מייצג את תחילת הלילה, גם אם העבודה מסתיימת בבוקר למחרת.';
- $('calendarLegend').textContent=continuous?'הטווח הכחול הוא תקופת העבודה הרצופה':'רק ימי א׳–ה׳ של השבוע הבא זמינים לבחירה';
+ $('calendarLegend').textContent=continuous?'הטווח הכחול הוא תקופת העבודה הרצופה':'ימי א׳–ה׳ בשבוע הנוכחי ובשבוע הבא זמינים לבחירה';
  if(continuous){
   if(!$('continuousStartHour').value)$('continuousStartHour').value='05:00';
   if(!$('continuousEndHour').value)$('continuousEndHour').value='05:00';
@@ -1327,7 +1330,7 @@ function putForm(record){
  if(isContinuous()){
   continuousStart=record.dateFrom||'';
   continuousEnd=record.dateTo||'';
-  const anchor=new Date((continuousStart||nextStart)+'T12:00:00'),base=new Date(nextStart+'T12:00:00');
+  const anchor=new Date((continuousStart||scheduleCalendarStart())+'T12:00:00'),base=new Date(scheduleCalendarStart()+'T12:00:00');
   calendarMonthOffset=(anchor.getFullYear()-base.getFullYear())*12+anchor.getMonth()-base.getMonth();
   $('continuousStartHour').value=record.timeFrom||'05:00';
   $('continuousEndHour').value=record.timeTo||'05:00';
@@ -1349,7 +1352,7 @@ function putForm(record){
  for(const f of outputFields)$(f).checked=!!record[f];
  const dates=Array.isArray(record.selectedDates)?record.selectedDates:(record.dateFrom?[record.dateFrom]:[]);
  renderDates(isContinuous()?undefined:dates);
- if(!isContinuous()&&dates.some(d=>!nextWeekDates.some(x=>x.date===d)))$('formStatus').textContent='האירוע כולל תאריך מחוץ לשבוע הבא. כדי לשמור שינויים, בחרו תאריכים מתוך הלוח החדש.';
+
 }
 $('eventForm').onsubmit=async e=>{
  e.preventDefault();if(saving||revision===null)return;if([...movementViews.values()].some(v=>v.isDrawing?.())){$('formStatus').textContent='יש לסיים או לבטל את שרטוט הפוליגון לפני השמירה.';return}if(!$('noTransitImpact').checked&&[...movementViews.values()].some(v=>v.isAutoPending?.())){$('formStatus').textContent='יש להשלים את בדיקת התחנות בפוליגונים לפני השמירה.';return}const record=getForm();
@@ -1366,10 +1369,10 @@ $('eventForm').onsubmit=async e=>{
  if(record.locationType==='צומת'&&!record.crossStreets.length){$('formStatus').textContent='יש להזין לפחות רחוב חוצה אחד';return}
  if(record.locationType==='צומת'&&crossStreetValues().some(x=>!x)){$('formStatus').textContent='יש למלא או להסיר שדה רחוב חוצה ריק';return}
  for(let i=1;i<record.blockages.length;i++){const b=record.blockages[i];if(!b.street){$('formStatus').textContent='יש לבחור רחוב לחסימה '+(i+1);return}if(b.locationType==='צומת'&&(!b.crossStreets.length||b.crossStreets.some(x=>!x))){$('formStatus').textContent='יש למלא את הרחובות החוצים בחסימה '+(i+1);return}}
- const stamp=new Date().toISOString();
+ const stamp=new Date().toISOString(),savedId=editing||(crypto.randomUUID?crypto.randomUUID():'event-'+Date.now());
  if(editing){const idx=events.findIndex(x=>x.id===editing);if(idx>=0)events[idx]={...events[idx],...record,updatedAt:stamp}}
- else events.push({id:crypto.randomUUID?crypto.randomUUID():'event-'+Date.now(),eventStatus:'מתוכנן',...record,createdAt:stamp,updatedAt:stamp});
- if(!await safeSave())return;const savedId=editing;closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
+ else events.push({id:savedId,eventStatus:'מתוכנן',...record,createdAt:stamp,updatedAt:stamp});
+ if(!await safeSave())return;const savedEvent=events.find(x=>x.id===savedId);closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';$('search').value='';if(savedEvent?.noTransitImpact===true)$('showNoTransitImpact').checked=true;const shown=selectedEventWeek==='current'?currentStart:nextStart;if(savedEvent&&!isEventInWeek(savedEvent,shown)&&isEventInWeek(savedEvent,selectedEventWeek==='current'?nextStart:currentStart)){setSelectedEventWeek(selectedEventWeek==='current'?'next':'current')}else render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
 };
 
 let inspectedEvent=null;
