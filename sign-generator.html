@@ -95,7 +95,7 @@ main{max-width:2100px}
 <div class="notice">המחולל קורא את טבלת ״תחנות מושפעות״ בסוף המצגת, יוצר שורה לכל תחנה מבוטלת ומכין שלט A3 אופקי לכל תחנה. יש לבדוק את השיוכים לפני הפקת השלטים. אין העלאת קבצים לשרת.</div>
 <div class="grid"><div><label for="pdf">קובצי PDF (אפשר כמה)</label><input id="pdf" type="file" accept=".pdf,application/pdf" multiple></div><div><label for="date">תאריכי האירוע — יחיד, רציף או לא רציף</label><input id="date" type="text" value="" placeholder="16.11.2026 / 15–19.11.2026 / 15+17+19.11.2026" dir="ltr"></div></div>
 <div class="grid"><div><label for="startTime">תחילת חסימה</label><input id="startTime" type="time" value="22:00"></div><div><label for="endTime">סיום חסימה (למחרת במקרה הצורך)</label><input id="endTime" type="time" value="05:00"></div></div>
-<div class="actions"><button id="read">קרא PDF וחלץ תחנות</button><button id="sample" class="alt">טען דוגמה: בן יהודה / טרומפלדור</button><button id="emptyRow" class="alt">+ הוסף תחנה</button></div>
+<div id="eventSignPanel" hidden><strong id="eventSignTitle"></strong><p id="eventSignStatus" role="status"></p><button type="button" id="reloadEventSigns" class="alt">טען מחדש מהאירוע השמור</button></div><div class="actions"><button id="read">קרא PDF וחלץ תחנות</button><button id="sample" class="alt">טען דוגמה: בן יהודה / טרומפלדור</button><button id="emptyRow" class="alt">+ הוסף תחנה</button></div>
 <div class="muted" id="status" role="status">לא הועלה PDF. לניתוח קובץ דרוש חיבור אינטרנט לטעינת ספריית קריאת PDF.</div>
 </section>
 <section class="card controls"><h2>2. בדיקה ותיקון של התחנות <span class="stats" id="count"></span></h2>
@@ -122,10 +122,11 @@ const STOP_NAMES_KEY='elia_copilot_stop_names_v1';
 function savedStopNames(){try{return JSON.parse(localStorage.getItem(STOP_NAMES_KEY))||{}}catch{return {}}}
 function lookupStopName(code){return savedStopNames()[String(code||'').trim()]||stopNames[String(code||'').trim()]||''}
 function storeStopName(code,name){code=String(code||'').trim();name=String(name||'').trim();if(!/^\d{4,5}$/.test(code)||!name)return;try{const names=savedStopNames();names[code]=name;localStorage.setItem(STOP_NAMES_KEY,JSON.stringify(names))}catch(e){}}
+function routeTokens(value){return [...new Set([...String(value||'').matchAll(/(?<![\d])\d{1,3}(?:[א-תa-zA-Z](?![א-תa-zA-Z]))?(?!\d)/g)].map(m=>m[0]))]}
 function normalizeRouteNumbers(value){
  const raw=String(value||'');
  if(/כל\s*הקווים/.test(raw))return raw;
- return [...new Set([...raw.matchAll(/(?<!\d)\d{1,3}(?!\d)/g)].map(m=>m[0]))].join(', ');
+ return routeTokens(raw).join(', ');
 }
 function normalizeAlternativeDetails(value){
  return String(value||'').split('\n').map(line=>
@@ -419,9 +420,54 @@ function eventLabel(name){
  return String(name||'אירוע ללא שם').replace(/\.pdf$/i,'').trim()||'אירוע ללא שם';
 }
 function drawRows(){const tbody=$('rows');tbody.replaceChildren();for(const group of editorGroups()){const groupRow=document.createElement('tr');groupRow.className='event-table-header';const groupCell=document.createElement('td');groupCell.colSpan=11;const title=document.createElement('span');title.textContent=eventLabel(group.name);const meta=document.createElement('span');meta.className='event-meta';meta.textContent=group.indices.length+' תחנות';groupCell.append(title,meta);groupRow.append(groupCell);tbody.append(groupRow);for(const i of group.indices){const r=entries[i];const tr=document.createElement('tr');tr.id='station-editor-'+i;const sourceTd=document.createElement('td');sourceTd.className='source-cell';sourceTd.textContent=r.sourceName||'ידני';tr.append(sourceTd);const fields=[['code','text'],['name','text'],['routes','text'],['dates','text'],['start','text'],['end','text'],['alt','text'],['altName','text'],['detail','text']];for(const [key,type] of fields){const td=document.createElement('td');td.dataset.label=({code:'קוד תחנה',name:'שם תחנה מבוטלת',routes:'קווים מבוטלים',dates:'תאריכים לתחנה',start:'החל משעה',end:'עד שעה',alt:'קוד חלופית',altName:'שם חלופית',detail:'קווים לחלופית / הערה'})[key];const el=key==='detail'?document.createElement('textarea'):document.createElement('input');if(key!=='detail')el.type='text';el.value=r[key]||'';el.dataset.i=i;el.dataset.field=key;if(key==='detail')el.style.minHeight='48px';if(['code','alt','routes','dates','start','end'].includes(key))el.dir='ltr';if(['dates','start','end'].includes(key))el.placeholder='ברירת המחדל';if(key==='routes'||key==='detail')el.addEventListener('blur',()=>{const normalized=key==='routes'?normalizeRouteNumbers(el.value):normalizeAlternativeDetails(el.value);if(normalized!==el.value){el.value=normalized;entries[i][key]=normalized;preview()}});el.addEventListener('input',()=>{entries[i][key]=el.value;if(key==='code'){entries[i].name=lookupStopName(el.value);tr.querySelector('[data-field="name"]').value=entries[i].name}else if(key==='alt'){entries[i].altName=lookupStopName(el.value);tr.querySelector('[data-field="altName"]').value=entries[i].altName}if(key==='name')storeStopName(entries[i].code,el.value);if(key==='altName')storeStopName(entries[i].alt,el.value);if(key==='code'||key==='alt'){const sibling=tr.querySelector('[data-field="'+(key==='code'?'name':'altName')+'"]');const lookup=sibling?.parentElement?.querySelector('.lookup-link');if(lookup){const v=String(el.value||'').trim();lookup.hidden=!/^\d{5}$/.test(v);lookup.href=lookup.hidden?'#':'https://kavnav.com/stop/'+encodeURIComponent(v)}}preview()});td.append(el);if(key==='name'||key==='altName'){const codeKey=key==='name'?'code':'alt';const link=document.createElement('a');link.className='lookup-link';link.target='_blank';link.rel='noopener noreferrer';link.textContent='בדוק בקו-נב ↗';link.title='פתח כרטיס תחנה בקו-נב ואמת את שם התחנה';const stopCode=String(entries[i][codeKey]||'').trim();link.hidden=!/^\d{5}$/.test(stopCode);link.href=link.hidden?'#':'https://kavnav.com/stop/'+encodeURIComponent(stopCode);td.append(link)}tr.append(td)}const td=document.createElement('td'),b=document.createElement('button');b.className='danger';b.textContent='הסר';b.onclick=()=>{entries.splice(i,1);drawRows();preview()};td.append(b);tr.append(td);tbody.append(tr)}}$('count').textContent='('+entries.length+' תחנות, '+editorGroups().length+' אירועים)'}
+const linkedEventId=new URLSearchParams(location.search).get('event');
+let eventSignWarnings=[],eventSignsLoaded=false;
+function eventSignRows(event){
+ const groups=new Map(),warnings=new Set(),excluded=new Set((event.presentationExcludedRouteIds||[]).map(String)),blocks=event.blockages?.length?event.blockages:[event];
+ const src=[event.segment,event.eventTitle].filter(Boolean).join(' · ')||'אירוע';
+ const dateLabel=d=>d.split('-').reverse().join('.');
+ for(const [index,b] of blocks.entries()){
+  const candidates=b.affectedRouteAnalysis?.data?.variants||[],summaries=event.eventImpactAnalysis?.routes||[],plans=b.routeDeviations||[];
+  const info=new Map([...summaries,...candidates].map(v=>[String(v.route_id),v]));
+  const dates=[...new Set(b.selectedDates||event.selectedDates||[])].sort();
+  const continuous=(b.workType||event.workType)==='עבודות רצופות';
+  if(continuous){warnings.add('חסימה '+(index+1)+': עבודות ברצף דורשות בדיקה והזנה ידנית של תקופת השילוט.');continue}
+  const usable=plans.filter(d=>!excluded.has(String(d.routeId)));
+  const expected=[...new Set([...candidates.map(v=>String(v.route_id)),...summaries.filter(v=>v.blockages?.includes(index+1)).map(v=>String(v.route_id))])].filter(id=>!excluded.has(id));
+  if(!expected.length&&!usable.length)warnings.add('חסימה '+(index+1)+': אין זיהוי קווים או הסטות שמורות.');
+  for(const id of expected){const matching=usable.filter(d=>String(d.routeId)===id&&!d.needsReview&&d.exitStop&&d.reentryStop&&d.path?.length>1&&Array.isArray(d.cancelledStops));if(!dates.length||!dates.every(day=>matching.some(d=>d.planDates==null||d.planDates.includes(day))))warnings.add('חסימה '+(index+1)+': חסרה הסטה מלאה למזהה קו '+id+' בחלק מהימים.')}
+  for(const d of usable){
+   const route=String(info.get(String(d.routeId))?.route_short_name||d.routeShortName||d.route_short_name||'').trim();
+   if(!route||!/^\d{1,3}[א-תa-zA-Z]?$/.test(route)){warnings.add('מזהה קו '+d.routeId+': חסר מספר קו תקין.');continue}
+   if(d.needsReview||!d.exitStop||!d.reentryStop||!(d.path?.length>1)||!Array.isArray(d.cancelledStops)){warnings.add('קו '+route+': הסטה לא מלאה או דורשת בדיקה.');continue}
+   for(const day of dates.filter(day=>d.planDates==null||d.planDates.includes(day))){
+    const h=b.dailyHours?.[day]||b,start=h.timeFrom||event.timeFrom,end=h.timeTo||event.timeTo;
+    if(!/^\d{2}:\d{2}$/.test(start||'')||!/^\d{2}:\d{2}$/.test(end||'')){warnings.add('קו '+route+': חסרות שעות.');continue}
+    for(const stop of d.cancelledStops){const code=String(stop.stop_code||'').trim(),alt=stop.alternative;
+     if(!/^\d{4,5}$/.test(code)){warnings.add('קו '+route+': חסר קוד תחנה מבוטלת.');continue}
+     if(!alt||(!alt.none&&!/^\d{4,5}$/.test(String(alt.stop_code||'')))){warnings.add('תחנה '+code+' · קו '+route+': לא הוגדרה חלופה או אין חלופה.');continue}
+     const altCode=alt.none?'none':String(alt.stop_code),key=JSON.stringify([code,day,start,end]);
+     if(!groups.has(key))groups.set(key,{code,name:stop.stop_name||'',day,start,end,mappings:new Map()});
+     const g=groups.get(key);if(!g.mappings.has(altCode))g.mappings.set(altCode,{name:alt.stop_name||'',routes:new Set()});g.mappings.get(altCode).routes.add(route);
+    }
+   }
+  }
+ }
+ const merged=new Map();
+ for(const g of groups.values()){const mappings=[...g.mappings.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([code,x])=>({code,name:x.name,routes:[...x.routes].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))}));
+  const routes=[...new Set(mappings.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));if(routes.some(route=>mappings.filter(m=>m.routes.includes(route)).length>1))warnings.add('תחנה '+g.code+': לקו אחד יש כמה חלופות באותו חלון זמן. יש לבדוק.');
+  if(mappings.length>2)warnings.add('תחנה '+g.code+': יותר משתי חלופות בחלון זמן אחד. יש לפצל או לערוך לפני הפקה.');
+  const k=JSON.stringify([g.code,g.start,g.end,mappings]);if(!merged.has(k)){const only=mappings.length===1?mappings[0]:null;merged.set(k,{code:g.code,name:g.name,routes:routes.join(', '),alt:only&&only.code!=='none'?only.code:'',altName:only&&only.code!=='none'?only.name:'',detail:only?(only.code==='none'?'אין תחנה חלופית':''):mappings.map(m=>m.code==='none'?'אין תחנה חלופית '+rowList(m.routes.join(', ')):'תחנה חלופית '+rowList(m.routes.join(', '))+' — '+(m.name?m.name+' — ':'')+m.code).join('\n'),start:g.start,end:g.end,sourceId:'event-'+event.id,sourceName:src,days:[]})}merged.get(k).days.push(g.day)
+ }
+ const rows=[...merged.values()].map(({days,...row})=>({...row,dates:[...new Set(days)].sort().map(dateLabel).join(' + ')}));
+ return {rows,warnings:[...warnings]};
+}
+async function loadEventSigns(){if(!linkedEventId)return;const panel=$('eventSignPanel'),status=$('eventSignStatus'),button=$('reloadEventSigns');panel.hidden=false;button.disabled=true;eventSignsLoaded=false;status.textContent='טוען את פרטי האירוע השמורים…';try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw Error('טעינת האירועים נכשלה');const data=await r.json(),event=data.events.find(e=>e.id===linkedEventId);if(!event)throw Error('האירוע לא נמצא');$('eventSignTitle').textContent=[event.segment,event.eventTitle].filter(Boolean).join(' · ');const result=eventSignRows(event);eventSignWarnings=result.warnings;setRows(result.rows);eventSignsLoaded=true;status.textContent='נטענו '+result.rows.length+' שלטים מנתוני האירוע השמורים. '+(result.warnings.length?'נדרשת השלמה / בדיקה: '+result.warnings.join(' | '):'יש לבדוק את השלטים לפני הפצה.');$('status').textContent='מקור הנתונים: האירוע השמור (ללא קריאת PDF).';}catch(e){status.textContent=e.message;setRows([])}finally{button.disabled=false}}
+function eventExportCheck(){if(!linkedEventId)return true;if(!eventSignsLoaded){alert('יש לטעון את נתוני האירוע לפני הפקה.');return false}if(!entries.length){alert('אין תחנות מבוטלות להפקה.');return false}if(entries.some(r=>String(r.detail||'').split('\n').filter(Boolean).length>2)){alert('יש לערוך או לפצל שלטים עם יותר משתי חלופות לפני הפקה.');return false}if(eventSignWarnings.length&&!confirm('נתוני האירוע כוללים פרטים הדורשים בדיקה:\n'+eventSignWarnings.join('\n')+'\nהאם בדקת והשלמת את השלטים הדרושים?'))return false;return true}
+$('reloadEventSigns').onclick=()=>{if(confirm('לטעון מחדש מהאירוע השמור ולהחליף את השלטים המוצגים?'))loadEventSigns()};
 function setRows(rows){entries=rows.map(hydrateNames);drawRows();preview()}
 function text(tag,value,className){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value;return el}
-function rowList(v){const x=String(v||'').trim();if(!x)return '';if(/כל\s*הקווים/.test(x))return 'לכל הקווים';const a=[...x.matchAll(/(?<!\d)\d{1,3}(?!\d)/g)].map(m=>m[0]);return (a.length===1?'לקו ':'לקווים ')+[...new Set(a)].join(', ')}
+function rowList(v){const x=String(v||'').trim();if(!x)return '';if(/כל\s*הקווים/.test(x))return 'לכל הקווים';const a=routeTokens(x);return (a.length===1?'לקו ':'לקווים ')+[...new Set(a)].join(', ')}
 function createDateNode(raw){
  const formatted=formatSchedule(raw);
  const node=document.createElement('div');
@@ -469,7 +515,7 @@ function missingStopNames(){return entries.filter(r=>r.code.trim()&&!((r.name||l
 function missingAlternativeNames(){const missing=new Set();for(const r of entries){if(r.alt&&!(r.altName||lookupStopName(r.alt)).trim())missing.add(r.alt);for(const c of alternativeCodesInDetail(r.detail))if(!lookupStopName(c))missing.add(c)}return [...missing]}
 function missingNamesAlert(){const stops=missingStopNames().map(r=>r.code);const alts=missingAlternativeNames();return [...(stops.length?['חסרים שמות לתחנות מבוטלות: '+[...new Set(stops)].join(', ')]:[]),...(alts.length?['חסרים שמות לתחנות חלופיות: '+alts.join(', ')]:[])].join('\n')}
 $('autoLookup').onclick=autoFillStopNames;
-$('make').onclick=preview;$('print').onclick=()=>{preview();const warning=missingNamesAlert();if(warning&&!confirm(warning+'\nלהדפיס בכל זאת?'))return;window.print()};
+$('make').onclick=preview;$('print').onclick=()=>{if(!eventExportCheck())return;preview();const warning=missingNamesAlert();if(warning&&!confirm(warning+'\nלהדפיס בכל זאת?'))return;window.print()};
 $('emptyRow').onclick=()=>{entries.push({code:'',name:'',routes:'',dates:'',start:'',end:'',alt:'',altName:'',detail:'',sourceId:'manual',sourceName:'ידני'});drawRows();preview()};
 $('sample').onclick=async()=>{$('date').value='16.11.2026';$('startTime').value='22:00';$('endTime').value='05:00';setRows(sample.map(r=>({...r,sourceId:'sample',sourceName:'דוגמה — בן יהודה טרומפלדור'})));await autoFillStopNames();$('status').textContent='נטענה דוגמת בן יהודה/טרומפלדור (7 שלטים). זו דוגמת ביקורת, לא תוצאה של קריאה אוטומטית.'};
 $('read').onclick=async()=>{
@@ -524,7 +570,7 @@ function saveBlob(blob,filename){
  setTimeout(()=>URL.revokeObjectURL(url),120000);
 }
 $('batchZip').onclick=async()=>{
- const button=$('batchZip'),status=$('batchStatus');
+ const button=$('batchZip'),status=$('batchStatus');if(!eventExportCheck())return;
  const groups=batchGroups();
  if(!groups.length){status.textContent='אין שלטים להפקה. יש לטעון PDF או להזין תחנות.';return}
  const warning=missingNamesAlert();
@@ -567,7 +613,7 @@ $('batchZip').onclick=async()=>{
     pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,420,297,undefined,'FAST');
     totalSigns++;
    }
-   zip.file(cleanBatchFileName(group.name,groupIndex),pdf.output('arraybuffer'));
+   if(linkedEventId&&groups.length===1){saveBlob(pdf.output('blob'),cleanBatchFileName(group.name,groupIndex));status.textContent='הופק PDF עם '+totalSigns+' שלטי A3.';return}zip.file(cleanBatchFileName(group.name,groupIndex),pdf.output('arraybuffer'));
   }
   if(!totalSigns)throw new Error('לא נוצרו שלטים');
   status.textContent='אורז '+groups.length+' קובצי PDF לקובץ ZIP...';
@@ -580,6 +626,7 @@ $('batchZip').onclick=async()=>{
 
 $('exportJson').onclick=()=>{const data={version:2,eventDate:$('date').value,startTime:$('startTime').value,endTime:$('endTime').value,entries};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='EliaCoPilot_Sign_Draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.entries))throw Error('קובץ לא תקין');$('date').value=d.eventDate||'';$('startTime').value=d.startTime||'22:00';$('endTime').value=d.endTime||'05:00';setRows(d.entries.filter(x=>x&&typeof x.code==='string').map(x=>({code:x.code,name:x.name||'',routes:x.routes||'',alt:x.alt||'',altName:x.altName||'',detail:x.detail||'',dates:x.dates||'',start:x.start||'',end:x.end||'',sourceId:x.sourceId||'manual',sourceName:x.sourceName||'ידני'})));$('status').textContent='טיוטה נטענה בהצלחה'}catch(err){$('status').textContent='שגיאה בטעינת JSON: '+err.message}};
+if(linkedEventId){$('batchZip').textContent='הורד PDF שלטים';loadEventSigns()}
 </script><script>
 /* ISO 8601 week numbers, calculated for Israel's local calendar date. */
 (function(){
