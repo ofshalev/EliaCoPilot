@@ -151,6 +151,9 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
  if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
  const pairs=req.body?.movements;
  const shapeIds=req.body?.shapeIds||[];
+ const serviceDates=req.body?.serviceDates??null;
+ const validServiceDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+ if(serviceDates!==null&&(!Array.isArray(serviceDates)||!serviceDates.length||serviceDates.length>93||!serviceDates.every(validServiceDate)))return res.sendStatus(400);
  if(!Array.isArray(shapeIds)||shapeIds.length>2000||shapeIds.some(x=>typeof x!=='string'||!x||x.length>200))return res.sendStatus(400);
  if(!Array.isArray(pairs)||pairs.length>2000||pairs.some(p=>!p||typeof p.fromStopId!=='string'||typeof p.toStopId!=='string'||!p.fromStopId||!p.toStopId||p.fromStopId.length>200||p.toStopId.length>200||p.fromStopId===p.toStopId))return res.sendStatus(400);
  if(!pairs.length&&!shapeIds.length)return res.json({status:'ready',variants:[],tripCount:0});
@@ -162,13 +165,25 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
   if(!found.rows[0].name){await client.query('COMMIT');return res.json({status:'not_imported',variants:[]})}
   const snap=await client.query("SELECT imported_at,sha256 FROM elia_gtfs.snapshot WHERE singleton=true");
   if(!snap.rows.length){await client.query('COMMIT');return res.json({status:'not_imported',variants:[]})}
+  let calendarFiltered=false,calendarWarning=null;
+  if(serviceDates){const coverage=(await client.query("SELECT min(first_date) AS first_date,max(last_date) AS last_date FROM (SELECT min(start_date) AS first_date,max(end_date) AS last_date FROM elia_gtfs.calendar UNION ALL SELECT min(date),max(date) FROM elia_gtfs.calendar_dates) c")).rows[0];const dates=serviceDates.map(d=>d.replace(/-/g,'')).sort();const preceding=new Date(serviceDates.slice().sort()[0]+'T12:00:00Z');preceding.setUTCDate(preceding.getUTCDate()-1);const earliest=preceding.toISOString().slice(0,10).replace(/-/g,'');calendarFiltered=!!(coverage?.first_date&&coverage?.last_date&&earliest>=coverage.first_date&&dates.at(-1)<=coverage.last_date);if(!calendarFiltered)calendarWarning='outside_calendar_coverage'}
   const result=await client.query(`
    WITH pairs AS (SELECT DISTINCT x.from_id,x.to_id FROM jsonb_to_recordset($1::jsonb) AS x(from_id text,to_id text)),
    hits AS MATERIALIZED (
     SELECT DISTINCT a.trip_id,p.from_id,p.to_id
     FROM pairs p JOIN elia_gtfs.stop_times a ON a.stop_id=p.from_id
     JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence>a.stop_sequence ORDER BY b.stop_sequence LIMIT 1) n ON n.stop_id=p.to_id
-   ), all_hits AS (SELECT trip_id,from_id,to_id FROM hits UNION ALL SELECT trip_id,NULL::text,NULL::text FROM elia_gtfs.trips WHERE shape_id=ANY($2::text[])), grouped AS (
+   ), spatial_hits AS (SELECT trip_id,from_id,to_id FROM hits UNION ALL SELECT trip_id,NULL::text,NULL::text FROM elia_gtfs.trips WHERE shape_id=ANY($2::text[])),
+   days AS (SELECT DISTINCT d::date AS service_date,false AS carryover FROM unnest($3::text[]) d UNION SELECT DISTINCT d::date-1,true FROM unnest($3::text[]) d),
+   active_services AS (
+    SELECT DISTINCT c.service_id,d.carryover FROM days d JOIN elia_gtfs.calendar c ON to_char(d.service_date,'YYYYMMDD') BETWEEN c.start_date AND c.end_date
+    WHERE (CASE EXTRACT(ISODOW FROM d.service_date)::int WHEN 1 THEN c.monday WHEN 2 THEN c.tuesday WHEN 3 THEN c.wednesday WHEN 4 THEN c.thursday WHEN 5 THEN c.friday WHEN 6 THEN c.saturday WHEN 7 THEN c.sunday END)='1'
+    AND NOT EXISTS(SELECT 1 FROM elia_gtfs.calendar_dates x WHERE x.service_id=c.service_id AND x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=2)
+    UNION SELECT x.service_id,d.carryover FROM days d JOIN elia_gtfs.calendar_dates x ON x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=1
+   ), all_hits AS (
+    SELECT h.* FROM spatial_hits h JOIN elia_gtfs.trips t USING(trip_id)
+    WHERE NOT $4::boolean OR EXISTS(SELECT 1 FROM active_services a WHERE a.service_id=t.service_id AND (NOT a.carryover OR EXISTS(SELECT 1 FROM elia_gtfs.stop_times st WHERE st.trip_id=t.trip_id AND (CASE WHEN st.arrival_time~'^[0-9]{1,4}:[0-9]{2}:[0-9]{2}$' THEN split_part(st.arrival_time,':',1)::int ELSE -1 END>=24 OR CASE WHEN st.departure_time~'^[0-9]{1,4}:[0-9]{2}:[0-9]{2}$' THEN split_part(st.departure_time,':',1)::int ELSE -1 END>=24))))
+   ), grouped AS (
     SELECT t.route_id,t.direction_id,t.shape_id,
      count(DISTINCT h.trip_id)::integer AS trip_count,
      COALESCE(jsonb_agg(DISTINCT jsonb_build_object('fromStopId',h.from_id,'toStopId',h.to_id)) FILTER (WHERE h.from_id IS NOT NULL),'[]'::jsonb) AS movements
@@ -179,9 +194,9 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
     (SELECT count(DISTINCT trip_id)::integer FROM all_hits) AS total_trip_count
    FROM grouped g JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id)
    ORDER BY a.agency_name,r.route_short_name,g.route_id,g.direction_id,g.shape_id
-  `,[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId}))),shapeIds]);
+  `,[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId}))),shapeIds,serviceDates||[],calendarFiltered]);
   await client.query('COMMIT');
-  return res.json({status:'ready',snapshot:snap.rows[0],tripCount:result.rows[0]?.total_trip_count||0,variants:result.rows.map(({total_trip_count,...row})=>row)});
+  return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],tripCount:result.rows[0]?.total_trip_count||0,variants:result.rows.map(({total_trip_count,...row})=>row)});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('GTFS affected routes',e.code||e.message);return res.status(503).json({status:'error'})}finally{client.release()}
 });
 app.get('/api/gtfs/route-patterns',async(req,res)=>{
