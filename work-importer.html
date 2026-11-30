@@ -114,7 +114,8 @@ $('upload').addEventListener('change',e=>loadWorkFile(e.target.files[0]));
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==='elia-import-file')loadWorkFile(e.data.file,true)});
 $('sheet').onchange=sheetData;$('headerRow').onchange=configure;
 function field(r,key){const v=$('map-'+key).value;return v===''?'':r[+v]}
-function impactByLocation(desc,src){const s=value(desc).replace(/[״"']/g,'').replace(/\s+/g,' ');const explicit=value(src);if(/^(1|כן|yes|true)$/i.test(explicit)||/השפעת תח|השפעה על תח/.test(explicit)&&!/ללא השפעה|אין השפעה/.test(explicit))return '1';if(/^(0|לא|no|false)$/i.test(explicit)||/ללא השפעה|אין השפעה/.test(explicit))return '0';if(/אלנבי/.test(s)&&((/הירקון/.test(s)&&/פינסקר/.test(s))||(/יהודה הלוי/.test(s)&&/(דרך יפו|מנחם בגין|העלייה)/.test(s))))return '1';if(/בן יהודה/.test(s)&&/בן גוריון/.test(s))return '1';if(/בן יהודה/.test(s)&&/ארלוזורוב/.test(s))return '1';return $('impactDefault').value}
+function notesImpactConvention(){return headers[11]?.trim()==='הערות'&&/שם האתר\s*\+\s*מיקום מדויק/.test(headers[1]||'')&&/סוג חסימה/.test(headers[4]||'')&&$('map-impact').value==='11'&&raw.slice(+$('headerRow').value+1).some(r=>/השפעת תח|השפעה על תח/.test(value(r[11])));}
+function impactByLocation(desc,src){const s=value(desc).replace(/[״"']/g,'').replace(/\s+/g,' ');const explicit=value(src);if(/^(1|כן|yes|true)$/i.test(explicit)||/השפעת תח|השפעה על תח/.test(explicit)&&!/ללא השפעה|אין השפעה/.test(explicit))return '1';if(/^(0|לא|no|false)$/i.test(explicit)||/ללא השפעה|אין השפעה/.test(explicit))return '0';if(notesImpactConvention()&&!explicit)return '0';if(/אלנבי/.test(s)&&((/הירקון/.test(s)&&/פינסקר/.test(s))||(/יהודה הלוי/.test(s)&&/(דרך יפו|מנחם בגין|העלייה)/.test(s))))return '1';if(/בן יהודה/.test(s)&&/בן גוריון/.test(s))return '1';if(/בן יהודה/.test(s)&&/ארלוזורוב/.test(s))return '1';return $('impactDefault').value}
 function excluded(s){return $('exclude').checked&&/(מדרכה|שביל אופניים|נתיב אופניים)/.test(s)&&!/(כביש|נתיב נסיעה|נתיב תחבורה|צומת|חסימת רחוב|חסימת כביש|נתיבי נסיעה)/.test(s)}
 // PLW1.1–PLW1.14 includes subdivisions such as PLW1.9.2 but not PLW1.15.
 function isTelAvivSection(s){const m=value(s).match(/PLW\s*1\s*[.\-]\s*(\d{1,2})(?!\d)/i);return !!m&&+m[1]>=1&&+m[1]<=14}
@@ -209,8 +210,8 @@ function eventISO(v){const m=String(v||'').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-
 function stageEventProposals(){
  if(!rows.length){status('אין שורות להפקת אירועים');return}
  const groups=new Map();for(const row of rows){const a=row.arr,segment=value(a[2]),desc=value(row.sourceDescription||a[3]),plan=value(a[5]);const requestNumber=value(a[4]),planNumber=value(a[5]);const groupKey=[segment,requestNumber,planNumber,plan,desc].join('|');
-  if(!groups.has(groupKey))groups.set(groupKey,{segment,desc,plan,requestNumber,planNumber,dates:new Set(),dailyHours:{},sourceRows:new Set(),workNature:row.workNature,sourceNotes:row.sourceNotes});
-  const g=groups.get(groupKey),d=eventISO(a[10]);if(d){g.dates.add(d);g.dailyHours[d]={timeFrom:value(a[12]),timeTo:value(a[13])}}g.sourceRows.add(row.index+1)}
+  if(!groups.has(groupKey))groups.set(groupKey,{segment,desc,plan,requestNumber,planNumber,dates:new Set(),dailyHours:{},sourceRows:new Set(),workNature:row.workNature,sourceNotes:row.sourceNotes,impacts:new Set(),notesConvention:notesImpactConvention()});
+  const g=groups.get(groupKey),d=eventISO(a[10]);g.impacts.add(value(a[14]));if(d){g.dates.add(d);g.dailyHours[d]={timeFrom:value(a[12]),timeTo:value(a[13])}}g.sourceRows.add(row.index+1)}
  const proposals=[];for(const [key,g] of groups){const dates=[...g.dates].sort();if(!dates.length)continue;const first=g.dailyHours[dates[0]]||{};
  const segment=g.segment,location=inferEventLocation(segment,g.desc),city=eventCity(segment);
  const issues=[];if(!segment)issues.push('מקטע חסר');if(!city)issues.push('עיר לא זוהתה');if(location.warning)issues.push(location.warning);
@@ -223,7 +224,7 @@ function stageEventProposals(){
  workId:g.plan,requestNumber:g.requestNumber,planNumber:g.planNumber,street:location.street,fromStreet:location.fromStreet,toStreet:location.toStreet,crossStreets:location.crossStreets,
  bothDirections:location.bothDirections,description:[g.desc,g.workNature?'מהות העבודה: '+g.workNature:'',g.sourceNotes?'הערות מקור: '+g.sourceNotes:''].filter(Boolean).join('\n'),workType:blockage.workType,timeFrom:first.timeFrom,timeTo:first.timeTo,
  dateFrom:dates[0],dateTo,selectedDates:dates,dailyHours:g.dailyHours,blockages:[blockage],eventStatus:'ממתין לאישור',
- importSource:sourceFile,importKey:sourceKey,importIssues:issues,sourceRows:[...g.sourceRows]})}
+ noTransitImpact:g.impacts.size===1&&g.impacts.has('0'),importImpactConfirmed:g.notesConvention&&g.impacts.size===1&&(g.impacts.has('0')||g.impacts.has('1')),importSource:sourceFile,importKey:sourceKey,importIssues:issues,sourceRows:[...g.sourceRows]})}
  if(!proposals.length){status('לא זוהו פעילויות עם תאריכים תקינים');return}
  try{const payload={version:1,source:sourceFile,createdAt:new Date().toISOString(),proposals};if(window.parent!==window&&new URLSearchParams(location.search).has('embedded')){parent.postMessage({type:'elia-import-proposals',payload},location.origin);return true}localStorage.setItem(EVENT_QUEUE_KEY,JSON.stringify(payload));
  $('eventDraftStatus').textContent='הוכנו '+proposals.length+' כרטיסי אירועים לבדיקה ('+proposals.filter(p=>p.importIssues.length).length+' דורשים השלמת נתונים). מעבר למסך אירועים…';
