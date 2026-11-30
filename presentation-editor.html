@@ -145,7 +145,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <label>שעות (טווח מרבי)</label><div class="readonly" id="timesField"></div>
 </div>
 <div id="closureTools" hidden>
-<h2>שקופית 3 · ארגז כלים</h2>
+<h2>שקופית 3 · כל החסימות באירוע</h2><button type="button" class="alt" id="fitBlockages">הצג את כל החסימות</button>
 <label for="blockageSelect">חסימה לעריכה</label><select id="blockageSelect"></select>
 <label for="closureDescription">תיאור החסימה בשקופית</label>
 <textarea id="closureDescription" rows="3" placeholder="תיאור החסימה שיופיע מתחת לכותרת"></textarea>
@@ -157,7 +157,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <p class="small">ללא מפתח מוצגת מפת OpenStreetMap. מפתח Mapbox נשמר בדפדפן בלבד.</p>
 <div class="toolbox" role="group" aria-label="סימון חסימות ותמרורים">
 <button type="button" class="alt" data-tool="pan">✋ הזז מפה</button>
-<button type="button" class="alt" data-tool="polygon">▱ צייר חסימה</button>
+<p class="small">פוליגוני החסימות נלקחים מהאירוע השמור. לשינוי יש לחזור לעריכת האירוע.</p>
 <button type="button" class="alt" data-tool="no-entry">⛔ אין כניסה</button>
 <button type="button" class="alt" data-tool="no-left">↰ אין שמאלה</button>
 <button type="button" class="alt" data-tool="no-right">↱ אין ימינה</button>
@@ -466,29 +466,25 @@ if(!event){$('missing').hidden=false}else{
  function renderAnnotations(){
   if(!layerGroup)return;
   layerGroup.clearLayers();
-  const r=getRecord(selectedBlock);
-  for(const [index,poly] of (r.polygons||[]).entries()){
-   if(!Array.isArray(poly)||poly.length<3)continue;
-   const layer=L.polygon(poly,{color:'#e62b35',weight:2,fillColor:'#ef2e33',fillOpacity:.4}).addTo(layerGroup);
-   layer.bindTooltip('חסימה '+(index+1)+' · לחצו להסרה');
-   layer.on('click',ev=>{
-    L.DomEvent.stopPropagation(ev);
-    if(confirm('להסיר מצולע חסימה זה?')){
-     r.polygons.splice(index,1);storeClosure();renderAnnotations();
-    }
-   });
-  }
-  for(const [index,sign] of (r.signs||[]).entries()){
-   if(!presets[sign.type]||!Array.isArray(sign.point))continue;
-   const marker=L.marker(sign.point,{icon:signIcon(sign.type)}).addTo(layerGroup);
-   marker.bindTooltip(presets[sign.type].label+' · לחצו להסרה');
-   marker.on('click',ev=>{
-    L.DomEvent.stopPropagation(ev);
-    if(confirm('להסיר תמרור זה?')){
-     r.signs.splice(index,1);storeClosure();renderAnnotations();
-    }
-   });
-  }
+  blocks.forEach((block,i)=>{
+   const ring=block.sitePolygon?.coordinates?.[0];
+   if(Array.isArray(ring)&&ring.length>=4&&ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))){
+    const polygon=L.polygon(ring.map(p=>[p[1],p[0]]),{color:'#dc2626',weight:2,fillColor:'#ef4444',fillOpacity:.4,interactive:false}).addTo(layerGroup);
+    polygon.bindTooltip('חסימה '+(i+1),{permanent:false});
+   }
+   // Preserve previously saved sign annotations, but do not use browser-local polygons as event data.
+   const r=getRecord(i);
+   for(const sign of r.signs||[]){
+    if(!presets[sign.type]||!Array.isArray(sign.point))continue;
+    L.marker(sign.point,{icon:signIcon(sign.type),interactive:false}).addTo(layerGroup);
+   }
+  });
+ }
+ function fitAllBlockages(){
+  if(!map||!layerGroup)return;
+  map.invalidateSize({pan:false});
+  const bounds=layerGroup.getBounds();
+  if(bounds.isValid())map.fitBounds(bounds,{padding:[24,24],maxZoom:17,animate:false});
  }
  function selectTool(tool){
   drawMode=tool;vertices=[];drawDraft();
@@ -522,7 +518,7 @@ if(!event){$('missing').hidden=false}else{
   renderAllDescriptions();
   if(map){
    map.setView(Array.isArray(r.center)?r.center:fallbackCenter,Number.isFinite(+r.zoom)?+r.zoom:14);
-   renderAnnotations();
+   renderAnnotations();fitAllBlockages();
   }
   selectTool('pan');
  }
@@ -647,8 +643,8 @@ function deviationArrows(map,group,points){
    const r=getRecord(selectedBlock);
    map.setView(r.center||fallbackCenter,r.zoom||14);
    renderAnnotations();
-   requestAnimationFrame(()=>map.invalidateSize());
-   setTimeout(()=>map.invalidateSize(),240);
+   requestAnimationFrame(fitAllBlockages);
+   setTimeout(fitAllBlockages,240);
   }
   for(const button of document.querySelectorAll('[data-slide]')){
    const active=button.dataset.slide===n;
@@ -657,6 +653,7 @@ function deviationArrows(map,group,points){
   }
  }
 
+ $('fitBlockages').onclick=fitAllBlockages;
  let exporting=false;
  const exportWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const exportFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
