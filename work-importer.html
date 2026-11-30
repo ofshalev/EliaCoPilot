@@ -219,7 +219,7 @@ function stageEventProposals(){
  const blockage={...location,workType:first.timeFrom>=first.timeTo?'עבודות לילה':'עבודות יום',selectedDates:dates,dateFrom:dates[0],dateTo,timeFrom:first.timeFrom,timeTo:first.timeTo,dailyHours:g.dailyHours};
  delete blockage.warning;
  const sourceKey=[sourceFile,segment,g.plan,g.desc,dates.join(',')].join('|');
- proposals.push({id:'',eventTitle:g.desc||'עבודה ללא תיאור',city,railLine:eventLine(segment),segment,locationType:location.locationType,
+ proposals.push({id:'',eventTitle:location.street&&location.fromStreet&&location.toStreet?location.street+' מ'+location.fromStreet+' עד '+location.toStreet+(location.bothDirections?' — שני הכיוונים':''):location.locationType==='צומת'&&location.street&&location.crossStreets.length?'צומת '+[location.street,...location.crossStreets].join(' / '):g.desc||'עבודה ללא תיאור',city,railLine:eventLine(segment),segment,locationType:location.locationType,
  workId:g.plan,requestNumber:g.requestNumber,planNumber:g.planNumber,street:location.street,fromStreet:location.fromStreet,toStreet:location.toStreet,crossStreets:location.crossStreets,
  bothDirections:location.bothDirections,description:[g.desc,g.workNature?'מהות העבודה: '+g.workNature:'',g.sourceNotes?'הערות מקור: '+g.sourceNotes:''].filter(Boolean).join('\n'),workType:blockage.workType,timeFrom:first.timeFrom,timeTo:first.timeTo,
  dateFrom:dates[0],dateTo,selectedDates:dates,dailyHours:g.dailyHours,blockages:[blockage],eventStatus:'ממתין לאישור',
