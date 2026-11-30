@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elia CoPilot — עורך מצגת</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzxZalstIdWl6JWkqBZprrNDt2E=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{font-family:Arial,sans-serif;color:#192f4b;background:#f3f6fb}
 *{box-sizing:border-box}body{margin:0}
@@ -102,7 +102,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 #closureSlide .closure-slide-footer{height:9%;display:flex;justify-content:space-between;align-items:center;gap:5px;color:#35626b;font-size:clamp(9px,1.1cqw,12px);padding:0 5%;border-top:1px solid #dfece7}
 #closureSlide .leaflet-control-attribution{font-size:8px}
 #closureSlide .leaflet-control-zoom a{width:25px;height:25px;line-height:25px}
-#closureSlide .leaflet-container{font-family:Arial,sans-serif;position:relative;isolation:isolate;overflow:hidden}#closureMap .leaflet-pane{left:0;right:auto;top:0}#closureMap .leaflet-control-container{direction:ltr}
+#closureSlide .leaflet-container{font-family:Arial,sans-serif;position:relative;isolation:isolate;overflow:hidden}#closureMap .leaflet-pane{left:0;right:auto;top:0}#closureMap .leaflet-tile,#closureMap .leaflet-marker-icon,#closureMap .leaflet-marker-shadow,#closureMap .leaflet-pane>svg,#closureMap .leaflet-pane>canvas{position:absolute;left:0;top:0;max-width:none!important;max-height:none!important}#closureMap .leaflet-tile{border:0;padding:0;box-sizing:content-box}#closureMap .leaflet-control-container{direction:ltr}
 #closureSlide .closure-sign{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:white;color:#b31d26;border:3px solid #eb151c;border-radius:50%;box-shadow:0 1px 5px #243c5077;cursor:pointer}
 #closureSlide .closure-sign.no-left,#closureSlide .closure-sign.no-right{position:relative}
 #closureSlide .closure-sign.work{background:#ffde52;border-color:#272727;color:#252525;border-radius:5px}
@@ -409,7 +409,7 @@ if(!event){$('missing').hidden=false}else{
    $('mapToolStatus').textContent='ספריית המפה לא נטענה. בדקו את החיבור לאינטרנט ורעננו את הדף.';
    return false;
   }
-  map=L.map('closureMap',{zoomControl:true,scrollWheelZoom:false,attributionControl:true});
+  map=L.map('closureMap',{zoomControl:true,scrollWheelZoom:false,attributionControl:true,preferCanvas:true});
   layerGroup=L.featureGroup().addTo(map);
   map.on('click',ev=>{
    if(drawMode==='polygon'){
@@ -486,7 +486,7 @@ if(!event){$('missing').hidden=false}else{
   if(!map||!layerGroup)return;
   map.invalidateSize({pan:false});
   const bounds=layerGroup.getBounds();
-  if(bounds.isValid())map.fitBounds(bounds,{padding:[24,24],maxZoom:17,animate:false});
+  if(bounds.isValid())map.fitBounds(bounds,{padding:[35,35],maxZoom:18,animate:false});
  }
  function selectTool(tool){
   drawMode=tool;vertices=[];drawDraft();
@@ -645,8 +645,8 @@ function deviationArrows(map,group,points){
    const r=getRecord(selectedBlock);
    map.setView(r.center||fallbackCenter,r.zoom||14);
    renderAnnotations();
-   requestAnimationFrame(fitAllBlockages);
-   setTimeout(fitAllBlockages,240);
+   requestAnimationFrame(()=>requestAnimationFrame(fitAllBlockages));
+   setTimeout(()=>{if(!$('closureSlide').hidden)fitAllBlockages()},350);
   }
   for(const button of document.querySelectorAll('[data-slide]')){
    const active=button.dataset.slide===n;
