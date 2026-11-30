@@ -12,7 +12,7 @@ header h1{margin:0;font-size:24px}header p{margin:5px 0 0;color:#d2e1f0;font-siz
 header a{color:#fff;text-decoration:none;background:#2c4663;padding:10px 13px;border-radius:9px;font-size:13px;font-weight:700}
 main{max-width:1240px;margin:20px auto;padding:0 18px}
 .notice{border-right:4px solid #b78534;background:#fff8eb;padding:11px 16px;border-radius:9px;margin-bottom:16px;font-size:13px;line-height:1.75}
-.workspace{display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:16px;align-items:start}
+.workspace{display:block}.preview-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}.preview-controls .route-nav{display:flex;flex-wrap:wrap;gap:6px}.preview-controls .route-nav button{margin:0}.closure-description-item.active{background:transparent!important}
 .panel{border:1px solid #dde5ef;border-radius:13px;background:#fff;padding:18px;box-shadow:0 6px 18px #1729400a}
 h2{font-size:18px;margin:0 0 16px}
 label{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}
@@ -117,7 +117,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 #routeSlide{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;direction:rtl}#routeSlideMap{position:relative;overflow:hidden;isolation:isolate;contain:paint;direction:ltr;flex:1 1 0;min-height:0;min-width:0;background:#e5eaf0;z-index:0}#routeSlideMap .leaflet-pane{left:0;right:auto;top:0}#routeSlideMap .leaflet-control-container{direction:ltr}.route-slide-head,.route-slide-meta,.route-slide-footer{flex:0 0 auto;position:relative;z-index:1;background:white}.deviation-tools{border-top:1px solid #dbe4ee;margin-top:14px;padding-top:12px}.deviation-tools select{width:100%;padding:7px;border:1px solid #cbd7e6;border-radius:6px;background:white}.deviation-tools button{padding:8px;font-size:12px}.deviation-tools button:disabled{opacity:.45;cursor:default}.deviation-list{display:grid;gap:5px;margin-top:8px;max-height:210px;overflow:auto}.deviation-row{border:1px solid #e2e8f0;padding:7px;border-radius:6px;font-size:12px}.deviation-tools .actions{margin:8px 0}.deviation-tools .active{background:#2864e2;color:white}.route-slide-map .leaflet-tooltip{direction:rtl}
 </style></head>
 <body>
-<header><div><h1>Elia CoPilot — עורך מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><a href="events.html">חזרה לאירועים</a></header>
+<header><div><h1>Elia CoPilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><a href="events.html">חזרה לאירועים</a></header>
 <main>
 <div id="missing" class="panel missing" hidden>
 <h2>לא נמצא אירוע לעריכה</h2>
@@ -125,10 +125,10 @@ button.alt{background:#e9eff8;color:#294a6c}
 <a href="events.html">בחזרה לרשימת האירועים</a>
 </div>
 <div id="workspace" hidden>
-<div class="notice"><strong>שקופיות 1–2 נוצרות אוטומטית.</strong> בשקופית 3 אפשר לתאר את החסימה, להתקרב לאזור העבודה על המפה ולסמן מצולעי חסימה ותמרורים. ההערות נשמרות בנפרד לכל אירוע וחסימה. אפשר להוריד את שקופיות האירוע כ־PowerPoint או PDF.</div>
+<div class="notice">המצגת נוצרת מתוך האירוע השמור. לשינוי פרטי העבודה, החסימות או ההסטות, חזרו לעריכת האירוע.</div>
 <div class="background-setup"><label for="backgroundImport">רקעים מקוריים · ייבוא חד־פעמי</label><input type="file" id="backgroundImport" accept=".json,application/json"><div id="backgroundStatus" role="status">יש לטעון את חבילת הרקעים כדי להציג את העיצוב המקורי.</div></div>
 <div class="workspace">
-<section class="panel">
+<section hidden aria-hidden="true">
 <div id="coverInputs">
 <h2>שקופית 1 · שער המצגת</h2>
 <label>פרויקט ומקטע</label><div class="readonly" id="projectField"></div>
@@ -166,13 +166,13 @@ button.alt{background:#e9eff8;color:#294a6c}
 <div class="actions"><button type="button" id="finishPolygon" hidden>סיים מצולע</button><button type="button" id="cancelPolygon" class="alt" hidden>בטל ציור</button><button type="button" id="undoMap" class="alt">בטל סימון אחרון</button><button type="button" id="clearMap" class="alt">נקה סימונים</button></div>
 <p class="small" id="mapToolStatus" role="status">בחרו כלי, ואז לחצו במפה כדי לסמן.</p>
 </div>
-<div id="routeTools" hidden><h2>שקופיות קווים מושפעים</h2><p class="small">שקופית אחת לכל קו, כיוון וחלופה. הסטות ותחנות חלופיות מוצגות מתוך האירוע השמור; לעריכה חזרו לאירועים. ניתוח פוטנציאלי בלבד.</p><div id="routeStatus" role="status" class="small"></div><button type="button" class="alt" id="refreshRoutes">עדכן קווים מושפעים</button><div id="routeNav" class="route-nav"></div><section class="deviation-tools" id="deviationTools" hidden><strong>הגדרת הסטת מסלול</strong><label for="routePattern">רצף תחנות</label><select id="routePattern"></select><div class="small" id="deviationStatus" role="status"></div><div class="actions"><button type="button" class="alt" id="pickExit">תחנת יציאה</button><button type="button" class="alt" id="pickReentry">תחנת חזרה</button><button type="button" class="alt" id="resetDeviation">אפס בחירה</button></div><div id="deviationEndpoints" class="small"></div><div id="cancelledList" class="deviation-list"></div></section><div class="route-legend"><span>מסלול GTFS</span><span>תנועה אסורה (קו בין תחנות)</span></div></div><p class="small">הנתונים נשמרים לפי אירוע. לשינוי פרטי האירוע הבסיסיים, חזרו לרשימת האירועים.</p>
+<p class="small">הנתונים נשמרים לפי אירוע. לשינוי פרטי האירוע הבסיסיים, חזרו לרשימת האירועים.</p>
 <a class="return-event" href="events.html" id="backToEvents">חזרה לעריכת האירוע</a>
 </section>
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
 <div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><button type="button" id="nativePptx" class="alt">PowerPoint · תבנית מקורית (ניסוי)</button><button type="button" id="nativePdf" class="alt">PDF · תבנית מקורית (ניסוי)</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button></div>
-<div class="preview-shell">
+<div id="routeTools" class="preview-controls" hidden><div id="routeStatus" role="status" class="small"></div><button type="button" class="alt" id="refreshRoutes" hidden>עדכן קווים מושפעים</button><div id="routeNav" class="route-nav"></div><section class="deviation-tools" id="deviationTools" hidden><strong>הגדרת הסטת מסלול</strong><label for="routePattern">רצף תחנות</label><select id="routePattern"></select><div class="small" id="deviationStatus" role="status"></div><div class="actions"><button type="button" class="alt" id="pickExit">תחנת יציאה</button><button type="button" class="alt" id="pickReentry">תחנת חזרה</button><button type="button" class="alt" id="resetDeviation">אפס בחירה</button></div><div id="deviationEndpoints" class="small"></div><div id="cancelledList" class="deviation-list"></div></section><div class="route-legend"><span>מסלול GTFS</span><span>תנועה אסורה (קו בין תחנות)</span></div></div><div id="closurePreviewControls" class="preview-controls" hidden><button type="button" class="alt" id="fitBlockagesPreview">הצג את כל החסימות</button><span class="small" id="polygonSummaryPreview"></span></div><div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
 <div class="slide-head"><div class="slide-project" id="previewProject"></div><div class="slide-section" id="previewSegment"></div></div>
@@ -197,10 +197,10 @@ button.alt{background:#e9eff8;color:#294a6c}
 <div class="closure-map-box"><div id="closureMap" aria-label="מפת אזור העבודה"></div></div>
 <div class="closure-side">
 <div class="closure-text" id="previewClosureDescription"></div>
-<div class="closure-legend"><div>ביטולי פניות / חסימה <span>⛔ &nbsp; ↰ &nbsp; ↱</span></div><div>סימון אזור העבודה <span class="closure-swatch"></span></div><div>קווים מושפעים <span class="routes-placeholder">בהמשך</span></div></div>
+<div class="closure-legend"><div>סימון אזור העבודה <span class="closure-swatch"></span></div><div>קווים מושפעים <span class="routes-placeholder">בהמשך</span></div></div>
 </div>
 </div>
-<div class="closure-slide-footer"><span>מפת עבודה · תצוגת עריכה</span><span id="closureBrand"></span></div>
+<div class="closure-slide-footer"><span>מפת אזור העבודה</span><span id="closureBrand"></span></div>
 </div><div id="routeSlide" class="slide-frame route-slide" hidden><div class="route-slide-head" id="routeSlideTitle">קווים מושפעים</div><div class="route-slide-meta" id="routeSlideMeta"></div><div id="routeSlideMap" class="route-slide-map" aria-label="מפת מסלול הקו"></div><div class="route-slide-footer" id="routeSlideFooter">ניתוח פוטנציאלי · ללא סינון זמנים</div></div>
 </div>
 </div>
@@ -412,10 +412,10 @@ if(!event){$('missing').hidden=false}else{
   map=L.map('closureMap',{zoomControl:true,scrollWheelZoom:false,attributionControl:true,preferCanvas:true});
   layerGroup=L.featureGroup().addTo(map);
   map.on('click',ev=>{
-   if(drawMode==='polygon'){
+   if(false&&drawMode==='polygon'){
     vertices.push([ev.latlng.lat,ev.latlng.lng]);drawDraft();
     $('mapToolStatus').textContent=vertices.length<3?'סמנו לפחות 3 נקודות כדי לסיים מצולע':'לחצו על סיים מצולע, או המשיכו להוסיף נקודות';
-   }else if(presets[drawMode]){
+   }else if(false&&presets[drawMode]){
     getRecord(selectedBlock).signs.push({type:drawMode,point:[ev.latlng.lat,ev.latlng.lng]});
     storeClosure();renderAnnotations();
    }
@@ -473,14 +473,9 @@ if(!event){$('missing').hidden=false}else{
     const polygon=L.polygon(ring.map(p=>[p[1],p[0]]),{color:'#dc2626',weight:2,fillColor:'#ef4444',fillOpacity:.4,interactive:false}).addTo(layerGroup);
     drawn++;polygon.bringToFront();
    }
-   // Preserve previously saved sign annotations, but do not use browser-local polygons as event data.
-   const r=getRecord(i);
-   for(const sign of r.signs||[]){
-    if(!presets[sign.type]||!Array.isArray(sign.point))continue;
-    L.marker(sign.point,{icon:signIcon(sign.type),interactive:false}).addTo(layerGroup);
-   }
+
   });
-  $('polygonSummary').textContent='פוליגונים שמורים: '+drawn+' מתוך '+blocks.length+(drawn<blocks.length?' · לחסימות ללא פוליגון יש לחזור לעריכת האירוע ולשמור את השרטוט.':'');
+  $('polygonSummaryPreview').textContent=$('polygonSummary').textContent='פוליגונים שמורים: '+drawn+' מתוך '+blocks.length+(drawn<blocks.length?' · לחסימות ללא פוליגון יש לחזור לעריכת האירוע ולשמור את השרטוט.':'');
  }
  function fitAllBlockages(){
   if(!map||!layerGroup)return;
@@ -501,10 +496,9 @@ if(!event){$('missing').hidden=false}else{
   container.replaceChildren();
   blocks.forEach((block,i)=>{
    const line=document.createElement('div');
-   line.className='closure-description-item'+(i===selectedBlock?' active':'');
-   line.textContent=getRecord(i).description||'';
-   line.title='עריכת תיאור חסימה '+(i+1);
-   line.onclick=ev=>{ev.stopPropagation();chooseBlock(i)};
+   line.className='closure-description-item';
+   line.textContent=blockText(block)||'';
+
    container.append(line);
   });
  }
@@ -640,7 +634,8 @@ function deviationArrows(map,group,points){
   $('routeSlide').hidden=n!=='routes';$('routeTools').hidden=n!=='routes';if(n==='routes'){if(!skipRouteDraw){if(!routeLoaded)loadRouteSlides();else requestAnimationFrame(drawRouteSlide)}}else routeDrawSeq++;
   $('coverInputs').hidden=n!=='1';
   $('detailsInputs').hidden=n!=='2';
-  $('closureTools').hidden=n!=='3';
+  $('closureTools').hidden=true;
+  $('closurePreviewControls').hidden=n!=='3';
   if(n==='3'&&ensureMap()){
    const r=getRecord(selectedBlock);
    map.setView(r.center||fallbackCenter,r.zoom||14);
@@ -656,6 +651,7 @@ function deviationArrows(map,group,points){
  }
 
  $('fitBlockages').onclick=fitAllBlockages;
+ $('fitBlockagesPreview').onclick=fitAllBlockages;
  let exporting=false;
  const exportWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const exportFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -738,7 +734,7 @@ function deviationArrows(map,group,points){
      if(!(getRecord(i).polygons||[]).length)map.fitBounds(points,{padding:[30,30],maxZoom:17,animate:false});
     }
     const descriptions=$('previewClosureDescription');[...descriptions.children].forEach((n,j)=>n.hidden=j!==i);
-    if(native){status.textContent='מכין מפת חסימה '+(i+1);payload.closures.push({image:await captureMap($('closureMap')),description:String(getRecord(i).description||''),routes:''});}else await add('חסימה '+(i+1),$('closureMap'));
+    if(native){status.textContent='מכין מפת חסימה '+(i+1);payload.closures.push({image:await captureMap($('closureMap')),description:String(blockText(blocks[i])||''),routes:''});}else await add('חסימה '+(i+1),$('closureMap'));
     [...descriptions.children].forEach(n=>n.hidden=false);
    }
    if(routePairs.size){
