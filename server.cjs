@@ -92,6 +92,7 @@ async function changeAccount(req,res,disable){
 }
 app.post('/admin/users/password',adminOnly,(req,res)=>changeAccount(req,res,false));
 app.post('/admin/users/disable',adminOnly,(req,res)=>changeAccount(req,res,true));
+require('./cloud-shape-movements.cjs').register(app,pool,user);
 cloudEvents.register(app,pool,user);
 cloudContacts.register(app,pool,user);
 cloudTasks.register(app,pool,user);
@@ -147,8 +148,10 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
  const pairs=req.body?.movements;
+ const shapeIds=req.body?.shapeIds||[];
+ if(!Array.isArray(shapeIds)||shapeIds.length>2000||shapeIds.some(x=>typeof x!=='string'||!x||x.length>200))return res.sendStatus(400);
  if(!Array.isArray(pairs)||pairs.length>2000||pairs.some(p=>!p||typeof p.fromStopId!=='string'||typeof p.toStopId!=='string'||!p.fromStopId||!p.toStopId||p.fromStopId.length>200||p.toStopId.length>200||p.fromStopId===p.toStopId))return res.sendStatus(400);
- if(!pairs.length)return res.json({status:'ready',variants:[],tripCount:0});
+ if(!pairs.length&&!shapeIds.length)return res.json({status:'ready',variants:[],tripCount:0});
  const client=await pool.connect();
  try{
   await client.query('BEGIN READ ONLY');
@@ -163,18 +166,18 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
     SELECT DISTINCT a.trip_id,p.from_id,p.to_id
     FROM pairs p JOIN elia_gtfs.stop_times a ON a.stop_id=p.from_id
     JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence>a.stop_sequence ORDER BY b.stop_sequence LIMIT 1) n ON n.stop_id=p.to_id
-   ), grouped AS (
+   ), all_hits AS (SELECT trip_id,from_id,to_id FROM hits UNION ALL SELECT trip_id,NULL::text,NULL::text FROM elia_gtfs.trips WHERE shape_id=ANY($2::text[])), grouped AS (
     SELECT t.route_id,t.direction_id,t.shape_id,
      count(DISTINCT h.trip_id)::integer AS trip_count,
-     jsonb_agg(DISTINCT jsonb_build_object('fromStopId',h.from_id,'toStopId',h.to_id)) AS movements
-    FROM hits h JOIN elia_gtfs.trips t USING(trip_id)
+     COALESCE(jsonb_agg(DISTINCT jsonb_build_object('fromStopId',h.from_id,'toStopId',h.to_id)) FILTER (WHERE h.from_id IS NOT NULL),'[]'::jsonb) AS movements
+    FROM all_hits h JOIN elia_gtfs.trips t USING(trip_id)
     GROUP BY t.route_id,t.direction_id,t.shape_id
    )
    SELECT g.*,r.route_short_name,r.route_long_name,r.route_desc,r.route_type,r.agency_id,a.agency_name,
-    (SELECT count(DISTINCT trip_id)::integer FROM hits) AS total_trip_count
+    (SELECT count(DISTINCT trip_id)::integer FROM all_hits) AS total_trip_count
    FROM grouped g JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id)
    ORDER BY a.agency_name,r.route_short_name,g.route_id,g.direction_id,g.shape_id
-  `,[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId})))]);
+  `,[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId}))),shapeIds]);
   await client.query('COMMIT');
   return res.json({status:'ready',snapshot:snap.rows[0],tripCount:result.rows[0]?.total_trip_count||0,variants:result.rows.map(({total_trip_count,...row})=>row)});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('GTFS affected routes',e.code||e.message);return res.status(503).json({status:'error'})}finally{client.release()}
