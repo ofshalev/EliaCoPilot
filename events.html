@@ -286,7 +286,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <h2>טיוטות אירועים מטבלת מנהל עבודה</h2>
  <p class="note" id="siteImportInfo"></p>
  <p class="note" style="margin:8px 0">פעילות אחת = כרטיס אחד עם כל לילות העבודה שלה. בדקו מיקום, מקטע, תיאור ותאריכים. לא ייווצרו כרטיסים לפני אישורכם.</p>
- <div id="siteImportCards" style="display:grid;gap:9px;margin-top:12px"></div>
+ <label><input type="checkbox" id="selectAllSiteEvents"> בחר הכל (ללא כפילויות)</label><div id="siteImportCards" style="display:grid;gap:9px;margin-top:12px"></div>
  <div class="actions">
   <button type="button" id="approveSiteEvents">צור כרטיסים מסומנים</button>
   <button type="button" id="discardSiteEvents" class="alt">בטל טיוטות</button>
@@ -1657,13 +1657,13 @@ function importDuplicate(a,b){
 }
 function importPossibleUpdate(a,b){return !!(a.workId&&b.workId&&importNorm(a.workId)===importNorm(b.workId)&&importNorm(a.segment)===importNorm(b.segment))}
 
-let importBusy=false,importTimer=null;
-function submitWorkFile(file){if(!file||importBusy)return;if(!/\.(xlsx?|xlsm)$/i.test(file.name)){ $('workImportMessage').textContent='יש לבחור קובץ Excel';return}importBusy=true;clearTimeout(importTimer);importTimer=setTimeout(()=>{importBusy=false;$('workImportMessage').textContent='לא התקבלה תשובה מהייבוא. נסו שוב או פתחו את מחולל Excel.';},90000);$('workImportMessage').textContent='מעבד '+file.name+'...';const frame=$('workImportFrame');frame.onload=()=>frame.contentWindow.postMessage({type:'elia-import-file',file},location.origin);frame.src='/work-importer.html?embedded=1';}
+let importBusy=false,importTimer=null,pendingWorkFile=null,importSent=false;
+function submitWorkFile(file){if(!file||importBusy)return;if(!/\.(xlsx?|xlsm)$/i.test(file.name)){ $('workImportMessage').textContent='יש לבחור קובץ Excel';return}importBusy=true;clearTimeout(importTimer);importTimer=setTimeout(()=>{importBusy=false;$('workImportMessage').textContent='לא התקבלה תשובה מהייבוא. נסו שוב או פתחו את מחולל Excel.';},90000);$('workImportMessage').textContent='מעבד '+file.name+'...';const frame=$('workImportFrame');pendingWorkFile=file;importSent=false;frame.onload=()=>{if(!importSent&&pendingWorkFile){importSent=true;frame.contentWindow.postMessage({type:'elia-import-file',file:pendingWorkFile},location.origin)}};frame.src='/work-importer.html?embedded=1&attempt='+Date.now();}
 $('workDrop').onclick=()=>$('workFile').click();
 $('workFile').onchange=e=>{submitWorkFile(e.target.files[0]);e.target.value=''};
 $('workDrop').ondragover=e=>e.preventDefault();
 $('workDrop').ondrop=e=>{e.preventDefault();submitWorkFile(e.dataTransfer.files[0])};
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('workImportFrame').contentWindow||!['elia-import-error','elia-import-received','elia-import-proposals'].includes(e.data?.type))return;clearTimeout(importTimer);importBusy=false;if(e.data.type==='elia-import-proposals'){const payload=e.data.payload;if(!payload||!Array.isArray(payload.proposals)||!payload.proposals.length){$('workImportMessage').textContent='לא זוהו פעילויות ליצירת כרטיסים.';return}pendingSiteImport=payload;try{localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(payload))}catch{}initSiteImport();$('workImportMessage').textContent='הוכנו '+payload.proposals.length+' טיוטות. סמנו ואשרו יצירת כרטיסים.';$('siteImportPanel').scrollIntoView({block:'start',behavior:'smooth'});}else $('workImportMessage').textContent=e.data.message;});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('workImportFrame').contentWindow||!['elia-import-error','elia-import-received','elia-import-proposals','elia-import-ready','elia-import-progress'].includes(e.data?.type))return;if(e.data.type==='elia-import-ready'){if(!importSent&&pendingWorkFile){importSent=true;e.source.postMessage({type:'elia-import-file',file:pendingWorkFile},location.origin)}return}if(e.data.type==='elia-import-progress'){$('workImportMessage').textContent=e.data.message;return}clearTimeout(importTimer);importBusy=false;pendingWorkFile=null;if(e.data.type==='elia-import-proposals'){const payload=e.data.payload;if(!payload||!Array.isArray(payload.proposals)||!payload.proposals.length){$('workImportMessage').textContent='לא זוהו פעילויות ליצירת כרטיסים.';return}pendingSiteImport=payload;try{localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(payload))}catch{}initSiteImport();$('workImportMessage').textContent='הוכנו '+payload.proposals.length+' טיוטות. סמנו ואשרו יצירת כרטיסים.';$('siteImportPanel').scrollIntoView({block:'start',behavior:'smooth'});}else $('workImportMessage').textContent=e.data.message;});
 function initSiteImport(){
  try{const candidate=pendingSiteImport||JSON.parse(localStorage.getItem(SITE_PENDING_KEY)||'null');if(candidate&&Array.isArray(candidate.proposals)&&candidate.proposals.length)pendingSiteImport=candidate}catch(e){}
  const panel=$('siteImportPanel');if(!pendingSiteImport){panel.hidden=true;return}
@@ -1682,6 +1682,7 @@ function initSiteImport(){
   warning.textContent=duplicate?'כבר קיים אירוע ממקור זה — יידלג':possibleUpdate?'בקשה קיימת עם פרטים שונים — בדקו לפני יצירה':p.importIssues?.length?'לבדיקה: '+p.importIssues.join(' · '):'מוכן ליצירת כרטיס';
   card.append(warning);container.append(card);
  });
+ $('selectAllSiteEvents').checked=false;$('selectAllSiteEvents').onchange=e=>{for(const c of container.querySelectorAll('input[type=checkbox]:not(:disabled)'))c.checked=e.target.checked};
  $('approveSiteEvents').onclick=async()=>{if(saving||revision===null)return;
   const selected=[...container.querySelectorAll('input[type=checkbox]:checked')].map(el=>proposals[Number(el.dataset.proposalIndex)]);
   if(!selected.length){$('siteImportStatus').textContent='יש לבחור לפחות פעילות אחת';return}
