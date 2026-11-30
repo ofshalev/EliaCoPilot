@@ -167,22 +167,32 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
   if(!snap.rows.length){await client.query('COMMIT');return res.json({status:'not_imported',variants:[]})}
   let calendarFiltered=false,calendarWarning=null;
   if(serviceDates){const coverage=(await client.query("SELECT min(first_date) AS first_date,max(last_date) AS last_date FROM (SELECT min(start_date) AS first_date,max(end_date) AS last_date FROM elia_gtfs.calendar UNION ALL SELECT min(date),max(date) FROM elia_gtfs.calendar_dates) c")).rows[0];const dates=serviceDates.map(d=>d.replace(/-/g,'')).sort();const preceding=new Date(serviceDates.slice().sort()[0]+'T12:00:00Z');preceding.setUTCDate(preceding.getUTCDate()-1);const earliest=preceding.toISOString().slice(0,10).replace(/-/g,'');calendarFiltered=!!(coverage?.first_date&&coverage?.last_date&&earliest>=coverage.first_date&&dates.at(-1)<=coverage.last_date);if(!calendarFiltered)calendarWarning='outside_calendar_coverage'}
-  const result=await client.query(`
+  const result=await client.query({text:`
    WITH pairs AS (SELECT DISTINCT x.from_id,x.to_id FROM jsonb_to_recordset($1::jsonb) AS x(from_id text,to_id text)),
    hits AS MATERIALIZED (
     SELECT DISTINCT a.trip_id,p.from_id,p.to_id
     FROM pairs p JOIN elia_gtfs.stop_times a ON a.stop_id=p.from_id
     JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence>a.stop_sequence ORDER BY b.stop_sequence LIMIT 1) n ON n.stop_id=p.to_id
-   ), spatial_hits AS (SELECT trip_id,from_id,to_id FROM hits UNION ALL SELECT trip_id,NULL::text,NULL::text FROM elia_gtfs.trips WHERE shape_id=ANY($2::text[])),
+   ), spatial_hits AS MATERIALIZED (SELECT trip_id,from_id,to_id FROM hits UNION ALL SELECT trip_id,NULL::text,NULL::text FROM elia_gtfs.trips WHERE shape_id=ANY($2::text[])),
    days AS (SELECT DISTINCT d::date AS service_date,false AS carryover FROM unnest($3::text[]) d UNION SELECT DISTINCT d::date-1,true FROM unnest($3::text[]) d),
-   active_services AS (
+   active_services AS MATERIALIZED (
     SELECT DISTINCT c.service_id,d.carryover FROM days d JOIN elia_gtfs.calendar c ON to_char(d.service_date,'YYYYMMDD') BETWEEN c.start_date AND c.end_date
     WHERE (CASE EXTRACT(ISODOW FROM d.service_date)::int WHEN 1 THEN c.monday WHEN 2 THEN c.tuesday WHEN 3 THEN c.wednesday WHEN 4 THEN c.thursday WHEN 5 THEN c.friday WHEN 6 THEN c.saturday WHEN 7 THEN c.sunday END)='1'
     AND NOT EXISTS(SELECT 1 FROM elia_gtfs.calendar_dates x WHERE x.service_id=c.service_id AND x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=2)
     UNION SELECT x.service_id,d.carryover FROM days d JOIN elia_gtfs.calendar_dates x ON x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=1
-   ), all_hits AS (
-    SELECT h.* FROM spatial_hits h JOIN elia_gtfs.trips t USING(trip_id)
-    WHERE NOT $4::boolean OR EXISTS(SELECT 1 FROM active_services a WHERE a.service_id=t.service_id AND (NOT a.carryover OR EXISTS(SELECT 1 FROM elia_gtfs.stop_times st WHERE st.trip_id=t.trip_id AND (CASE WHEN st.arrival_time~'^[0-9]{1,4}:[0-9]{2}:[0-9]{2}$' THEN split_part(st.arrival_time,':',1)::int ELSE -1 END>=24 OR CASE WHEN st.departure_time~'^[0-9]{1,4}:[0-9]{2}:[0-9]{2}$' THEN split_part(st.departure_time,':',1)::int ELSE -1 END>=24))))
+   ), service_flags AS MATERIALIZED (
+    SELECT service_id,bool_or(NOT carryover) AS same_day,bool_or(carryover) AS prior_day FROM active_services GROUP BY service_id
+   ), candidate_trips AS MATERIALIZED (
+    SELECT t.trip_id,t.service_id FROM (SELECT DISTINCT trip_id FROM spatial_hits) h JOIN elia_gtfs.trips t USING(trip_id)
+   ), eligible_trips AS MATERIALIZED (
+    SELECT t.trip_id FROM candidate_trips t LEFT JOIN service_flags f USING(service_id)
+    WHERE CASE WHEN NOT $4::boolean THEN true WHEN f.same_day THEN true WHEN f.prior_day THEN EXISTS(
+      SELECT 1 FROM elia_gtfs.stop_times st WHERE st.trip_id=t.trip_id AND (
+       st.arrival_time ~ '^(2[4-9]|[3-9][0-9]|[0-9]{3,}):' OR st.departure_time ~ '^(2[4-9]|[3-9][0-9]|[0-9]{3,}):'
+      )
+    ) ELSE false END
+   ), all_hits AS MATERIALIZED (
+    SELECT h.* FROM spatial_hits h JOIN eligible_trips e USING(trip_id)
    ), grouped AS (
     SELECT t.route_id,t.direction_id,t.shape_id,
      count(DISTINCT h.trip_id)::integer AS trip_count,
@@ -194,10 +204,10 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
     (SELECT count(DISTINCT trip_id)::integer FROM all_hits) AS total_trip_count
    FROM grouped g JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id)
    ORDER BY a.agency_name,r.route_short_name,g.route_id,g.direction_id,g.shape_id
-  `,[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId}))),shapeIds,serviceDates||[],calendarFiltered]);
+  `,values:[JSON.stringify(pairs.map(p=>({from_id:p.fromStopId,to_id:p.toStopId}))),shapeIds,serviceDates||[],calendarFiltered],query_timeout:35000});
   await client.query('COMMIT');
   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],tripCount:result.rows[0]?.total_trip_count||0,variants:result.rows.map(({total_trip_count,...row})=>row)});
- }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('GTFS affected routes',e.code||e.message);return res.status(503).json({status:'error'})}finally{client.release()}
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('GTFS affected routes',e.code||e.message,e.code==='57014'?'statement timeout':'');return res.status(503).json({status:'error'})}finally{client.release()}
 });
 app.get('/api/gtfs/route-patterns',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
