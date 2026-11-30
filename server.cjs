@@ -113,11 +113,41 @@ app.get('/api/gtfs/successors',async(req,res)=>{
  const result=await pool.query("SELECT DISTINCT s.stop_id,s.stop_code,s.stop_name,s.stop_lat,s.stop_lon FROM elia_gtfs.stop_times a JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence>a.stop_sequence ORDER BY b.stop_sequence LIMIT 1) n ON true JOIN elia_gtfs.stops s ON s.stop_id=n.stop_id WHERE a.stop_id=$1 AND s.stop_id<>$1 LIMIT 2001",[id]);
  return res.json({status:'ready',truncated:result.rows.length>2000,stops:result.rows.slice(0,2000)});
 });
+
+app.post('/api/gtfs/polygon-movements',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
+ const ring=req.body?.ring;
+ if(!Array.isArray(ring)||ring.length<4||ring.length>501||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90)||ring[0].join(',')!==ring.at(-1).join(','))return res.sendStatus(400);
+ const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+ if(bounds[2]-bounds[0]>.15||bounds[3]-bounds[1]>.15)return res.sendStatus(400);
+ function inside(x,y){let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[j],[c,d]=ring[i];const dx=c-a,dy=d-b;if(Math.abs(dx)+Math.abs(dy)>0&&Math.abs((x-a)*dy-(y-b)*dx)<1e-10&&x>=Math.min(a,c)-1e-9&&x<=Math.max(a,c)+1e-9&&y>=Math.min(b,d)-1e-9&&y<=Math.max(b,d)+1e-9)return true;if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit}return hit}
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');await client.query("SET LOCAL statement_timeout='30s'");
+  const found=await client.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");
+  if(!found.rows[0].name){await client.query('COMMIT');return res.json({status:'not_imported'})}
+  const candidates=await client.query("SELECT stop_id,stop_code,stop_name,stop_lat,stop_lon FROM elia_gtfs.stops WHERE stop_lon BETWEEN $1 AND $3 AND stop_lat BETWEEN $2 AND $4 AND (location_type IS NULL OR location_type=0)",bounds);
+  const stops=candidates.rows.filter(p=>inside(Number(p.stop_lon),Number(p.stop_lat))),ids=stops.map(p=>p.stop_id);
+  if(ids.length>200){await client.query('ROLLBACK');return res.status(422).json({error:'too_many_stops'})}
+  const r=await client.query(`
+   WITH edges AS (
+    SELECT a.stop_id AS f,n.stop_id AS t FROM elia_gtfs.stop_times a JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence>a.stop_sequence ORDER BY b.stop_sequence LIMIT 1)n ON true WHERE a.stop_id=ANY($1::text[])
+    UNION
+    SELECT n.stop_id,a.stop_id FROM elia_gtfs.stop_times a JOIN LATERAL (SELECT b.stop_id FROM elia_gtfs.stop_times b WHERE b.trip_id=a.trip_id AND b.stop_sequence<a.stop_sequence ORDER BY b.stop_sequence DESC LIMIT 1)n ON true WHERE a.stop_id=ANY($1::text[])
+   )
+   SELECT e.f AS "fromStopId",e.t AS "toStopId",jsonb_build_object('stop_id',f.stop_id,'stop_code',f.stop_code,'stop_name',f.stop_name,'stop_lat',f.stop_lat,'stop_lon',f.stop_lon) AS "fromStop",jsonb_build_object('stop_id',t.stop_id,'stop_code',t.stop_code,'stop_name',t.stop_name,'stop_lat',t.stop_lat,'stop_lon',t.stop_lon) AS "toStop" FROM edges e JOIN elia_gtfs.stops f ON f.stop_id=e.f JOIN elia_gtfs.stops t ON t.stop_id=e.t WHERE e.f<>e.t LIMIT 2001
+  `,[ids]);
+  await client.query('COMMIT');if(r.rows.length>2000)return res.status(422).json({error:'too_many_movements'});
+  return res.json({status:'ready',stops,movements:r.rows});
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('polygon movements',e.code||e.message);return res.status(503).json({status:'error'})}finally{client.release()}
+});
+
 app.post('/api/gtfs/affected-routes',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
  const pairs=req.body?.movements;
- if(!Array.isArray(pairs)||pairs.length>200||pairs.some(p=>!p||typeof p.fromStopId!=='string'||typeof p.toStopId!=='string'||!p.fromStopId||!p.toStopId||p.fromStopId.length>200||p.toStopId.length>200||p.fromStopId===p.toStopId))return res.sendStatus(400);
+ if(!Array.isArray(pairs)||pairs.length>2000||pairs.some(p=>!p||typeof p.fromStopId!=='string'||typeof p.toStopId!=='string'||!p.fromStopId||!p.toStopId||p.fromStopId.length>200||p.toStopId.length>200||p.fromStopId===p.toStopId))return res.sendStatus(400);
  if(!pairs.length)return res.json({status:'ready',variants:[],tripCount:0});
  const client=await pool.connect();
  try{
