@@ -69,13 +69,13 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 </section>
 <section id="peoplePanel" role="tabpanel" class="card">
  <h2>נמענים אישיים <span class="stat" id="peopleCount"></span></h2>
- <form id="personForm" class="entry-grid">
+ <div class="actions" style="margin-bottom:12px"><button type="button" id="addPerson" class="alt">+ הוסף נמען</button></div><form id="personForm" class="entry-grid" hidden>
   <div><label for="personName">שם</label><input id="personName" required placeholder="שם מלא"></div>
   <div><label for="personRole">תפקיד</label><input id="personRole" placeholder="מנהל מקטע / מנהל ביצוע"></div><div><label for="personEmail">מייל</label><input id="personEmail" required type="email" dir="ltr" placeholder="name@example.com"></div>
   <div><label for="personPhone">טלפון</label><input id="personPhone" type="tel" dir="ltr" maxlength="100" placeholder="050-1234567"></div><div><label for="personAffiliation">שיוך</label><select id="personAffiliation" required></select></div>
   <div><label for="personProject">פרוייקט</label><input id="personProject" placeholder="הקו הסגול / הקו הירוק"></div><div><label for="personSegment">מקטע</label><input id="personSegment" placeholder="PLW1.7; PLW1.8"></div><button type="submit" id="personSave">הוסף נמען</button>
  </form>
- <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול עריכה</button></div>
+ <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול</button></div>
  <div class="toolbar">
   <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, טלפון, פרוייקט, מקטע או תפקיד"></div>
   <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
@@ -189,12 +189,14 @@ function renderPeople(){
   const email=row.insertCell();email.textContent=p.email;email.dir='ltr';const phone=row.insertCell();phone.textContent=p.phone||'';phone.dir='ltr';
   row.insertCell().textContent=p.affiliation||'לא הוגדר';row.insertCell().textContent=p.project||'';row.insertCell().textContent=p.segment||'';
   const actions=row.insertCell();
-  const edit=document.createElement('button');edit.className='alt small-btn';edit.textContent='ערוך';edit.onclick=()=>{editing=p.id;$('personName').value=p.name;$('personEmail').value=p.email;$('personPhone').value=p.phone||'';$('personAffiliation').value=p.affiliation;$('personProject').value=p.project||'';$('personSegment').value=p.segment||'';$('personRole').value=p.role||'';$('personSave').textContent='שמור שינויים';$('cancelEdit').hidden=false;$('personName').focus()};
+  const edit=document.createElement('button');edit.className='alt small-btn';edit.textContent='ערוך';edit.onclick=()=>{editing=p.id;showPersonForm();$('personName').value=p.name;$('personEmail').value=p.email;$('personPhone').value=p.phone||'';$('personAffiliation').value=p.affiliation;$('personProject').value=p.project||'';$('personSegment').value=p.segment||'';$('personRole').value=p.role||'';$('personSave').textContent='שמור שינויים';$('cancelEdit').hidden=false;$('personName').focus()};
   const del=document.createElement('button');del.className='danger small-btn';del.textContent='מחק';del.onclick=async()=>{if(!confirm('למחוק את '+p.name+' מכל הקבוצות?'))return;data.people=data.people.filter(x=>x.id!==p.id);for(const g of data.groups){g.to=g.to.filter(x=>x!==p.id);g.cc=g.cc.filter(x=>x!==p.id)}if(!await persist())return;renderAll();message('הנמען הוסר')};
   actions.append(edit,del);
  }
 }
-function resetForm(){editing=null;$('personForm').reset();$('personSave').textContent='הוסף נמען';$('cancelEdit').hidden=true}
+function showPersonForm(){$('personForm').hidden=false;$('addPerson').hidden=true;$('cancelEdit').hidden=false;}
+function resetForm(){editing=null;$('personForm').reset();$('personSave').textContent='הוסף נמען';$('cancelEdit').hidden=true;$('personForm').hidden=true;$('addPerson').hidden=false;}
+$('addPerson').onclick=()=>{resetForm();showPersonForm();$('personName').focus()};
 $('personForm').onsubmit=async e=>{
  e.preventDefault();
  const name=$('personName').value.trim(),email=emailKey($('personEmail').value),affiliation=$('personAffiliation').value,project=$('personProject').value.trim(),segment=$('personSegment').value.trim(),role=$('personRole').value.trim(),phone=$('personPhone').value.trim();
