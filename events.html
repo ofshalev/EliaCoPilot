@@ -352,7 +352,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
- <div class="event-copy-toolbar"><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
+ <div class="event-copy-toolbar"><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
 </section>
 </main>
 <script>
@@ -1395,7 +1395,7 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  const blocks=[document.querySelector('.primary-blockage'),...$('additionalBlockages').children];
  result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());const range=scheduleDatesOf(b);b.dateFrom=range.from;b.dateTo=range.to;b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis&&(b.affectedRouteAnalysis.data?.timeMethod!=='stop_brackets_v2'||JSON.stringify(b.affectedRouteAnalysis.data.windows)!==JSON.stringify(impactWindows({schedule:b}))))b.affectedRouteAnalysis=null;});
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
- result.eventTitle=result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
+ const prior=events.find(e=>e.id===editing);result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?prior.mergedTitle:result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
  result.dateFrom=ranges.length?ranges.map(r=>r.from).sort()[0]:'';
  result.dateTo=ranges.length?ranges.map(r=>r.to).sort().at(-1):'';
@@ -1728,10 +1728,40 @@ const selectedCopyEvents=new Set();let visibleCopyEvents=[],eventSelectionMode=f
 function refreshCopyControls(){
  $('toggleEventSelection').textContent=eventSelectionMode?'סיים סימון':'סמן אירועים';$('toggleEventSelection').setAttribute('aria-pressed',String(eventSelectionMode));$('selectVisibleEventsLabel').hidden=!eventSelectionMode;$('copyEventDetails').hidden=!eventSelectionMode;
  const visibleIds=new Set(visibleCopyEvents.map(e=>e.id));for(const id of selectedCopyEvents)if(!visibleIds.has(id))selectedCopyEvents.delete(id);
- const count=selectedCopyEvents.size,all=$('selectVisibleEvents');all.disabled=!visibleCopyEvents.length;all.checked=!!count&&count===visibleCopyEvents.length;all.indeterminate=count>0&&count<visibleCopyEvents.length;
+ const count=selectedCopyEvents.size,all=$('selectVisibleEvents');$('mergeSelectedEvents').hidden=!eventSelectionMode;$('mergeSelectedEvents').disabled=count<2;all.disabled=!visibleCopyEvents.length;all.checked=!!count&&count===visibleCopyEvents.length;all.indeterminate=count>0&&count<visibleCopyEvents.length;
  $('copyEventDetails').disabled=!count;$('copyEventDetails').textContent='העתק פרטי אירועים ('+count+')';$('clearEventSelection').hidden=!eventSelectionMode||!count;
  for(const cb of $('eventsList').querySelectorAll('.event-copy-check')){cb.hidden=!eventSelectionMode;cb.checked=selectedCopyEvents.has(cb.value);}
 }
+function suggestMergedTitle(blocks){
+ const norm=x=>String(x||'').trim().replace(/[׳’]/g,"'").replace(/\s+/g,' ');
+ const directions=new Set(blocks.map(closureDirection)),direction=directions.size===1?[...directions][0]:'';
+ if(blocks.length>1&&directions.size===1&&blocks.every(b=>b.locationType==='רחוב'&&b.street&&b.fromStreet&&b.toStreet)){
+  const starts=blocks.filter(b=>!blocks.some(c=>c!==b&&norm(c.toStreet)===norm(b.fromStreet)));
+  if(starts.length===1){const chain=[starts[0]],remaining=blocks.filter(b=>b!==starts[0]);while(remaining.length){const matches=remaining.filter(b=>norm(b.fromStreet)===norm(chain.at(-1).toStreet));if(matches.length!==1)break;const next=matches[0];chain.push(next);remaining.splice(remaining.indexOf(next),1)}if(!remaining.length)return [...new Set(chain.map(b=>b.street))].join('/')+' מ'+chain[0].fromStreet+' עד '+chain.at(-1).toStreet+(direction?' — '+direction:'');}
+ }
+ return blocks.map(blockageTitle).filter(Boolean).join(' / ')||multiBlockageTitle(blocks);
+}
+function mergeEligibility(chosen){
+ if(chosen.length<2)return 'יש לבחור לפחות שני אירועים';
+ if(chosen.some(e=>e.railLine!==chosen[0].railLine||e.segment!==chosen[0].segment||e.city!==chosen[0].city))return 'ניתן למזג רק אירועים מאותו פרויקט, מקטע ועיר';
+ if(chosen.some(e=>!['מתוכנן','בטיפול','ממתין לאישור'].includes(e.eventStatus||'מתוכנן')||e.distributionHistory?.length||e.hasPpt||e.hasSigns||e.hasEmail||e.hasTable||e.hasWord))return 'לא ניתן למזג אירועים שהופצו, אושרו או שכבר הופקו עבורם תוצרים';
+ if(chosen.some(e=>!!e.noTransitImpact!==!!chosen[0].noTransitImpact))return 'יש לבחור אירועים בעלי אותו סוג השפעה על תח״צ';
+ return '';
+}
+$('mergeSelectedEvents').onclick=()=>{
+ if(saving||revision===null)return;
+ if(editing!==null||!$('formPanel').hidden){alert('יש לסיים עריכת אירוע לפני המיזוג');return}
+ const chosen=visibleCopyEvents.filter(e=>selectedCopyEvents.has(e.id)),error=mergeEligibility(chosen);if(error){alert(error);return}
+ const blocks=chosen.flatMap(e=>eventBlockages(e).map(b=>({...structuredClone(b),...scheduleForBlockage(b,e),sourceEventId:e.id,requestNumber:b.requestNumber||eventRequestNumber(e),planNumber:b.planNumber||eventPlanNumber(e)})));
+ const dialog=document.createElement('dialog');dialog.className='event-status-dialog';const form=document.createElement('form');dialog.append(form);txt(tag(form,'h3'),'מיזוג אירועים');txt(tag(form,'p'),[chosen[0].railLine,chosen[0].segment,chosen[0].city].join(' | '));const label=tag(form,'label');label.textContent='שם האירוע הממוזג';const input=tag(label,'textarea');input.rows=3;input.required=true;input.maxLength=1000;input.value=suggestMergedTitle(blocks);
+ for(const [i,b] of blocks.entries())txt(tag(form,'p'),'חסימה '+(i+1)+': '+blockageTitle(b)+' | '+(b.selectedDates||[]).map(displaySiteDate).join(', ')+' | '+b.timeFrom+'–'+b.timeTo);
+ txt(tag(form,'p','note'),'כל החסימות, הפוליגונים וההסטות נשמרים. הזיהוי המשותף יידרש מחדש. עותקי המקור יישמרו בתוך האירוע הממוזג.');const actions=tag(form,'div','actions');const confirmBtn=txt(tag(actions,'button'),'אשר מיזוג');confirmBtn.type='submit';const cancel=txt(tag(actions,'button','alt'),'ביטול');cancel.type='button';cancel.onclick=()=>dialog.close();
+ form.onsubmit=async ev=>{ev.preventDefault();if(saving||!input.value.trim())return;const current=chosen.map(e=>events.find(x=>x.id===e.id));if(current.some((e,i)=>!e||JSON.stringify(e)!==JSON.stringify(chosen[i]))){alert('האירועים השתנו. יש לפתוח את המיזוג מחדש.');return}const problem=mergeEligibility(current);if(problem){alert(problem);return}
+ const stamp=new Date().toISOString(),first=chosen[0],ranges=blocks.map(scheduleDatesOf).filter(x=>x.from&&x.to),ids=new Set(chosen.map(e=>e.id));
+ const merged={...structuredClone(first),id:crypto.randomUUID(),eventTitle:input.value.trim(),mergedTitle:input.value.trim(),mergedSources:structuredClone(chosen),mergedAt:stamp,createdAt:stamp,updatedAt:stamp,blockages:blocks,eventImpactAnalysis:null,workType:'עבודות מרובות',eventStatus:chosen.some(e=>e.eventStatus==='ממתין לאישור')?'ממתין לאישור':'בטיפול',description:chosen.map(e=>e.description||e.eventTitle).join('\n\n'),dateFrom:ranges.map(r=>r.from).sort()[0]||first.dateFrom,dateTo:ranges.map(r=>r.to).sort().at(-1)||first.dateTo,selectedDates:[...new Set(blocks.flatMap(b=>b.selectedDates||[]))].sort(),timeFrom:blocks[0].timeFrom,timeTo:blocks[0].timeTo,workId:'',requestNumber:'',planNumber:'',distributionHistory:[],importKey:'',hasPpt:false,hasSigns:false,hasTable:false,hasWord:false,hasEmail:false};
+ events=[...events.filter(e=>!ids.has(e.id)),merged];confirmBtn.disabled=cancel.disabled=true;if(await safeSave()){dialog.close();selectedCopyEvents.clear();eventSelectionMode=false;render()}else{confirmBtn.disabled=cancel.disabled=false;dialog.close()}};
+ document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+};
 function eventDetailsForCopy(e,index){
  const blocks=eventBlockages(e),span=widestEventSpan(e);
  const summary=[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:''].filter(Boolean).join(' | ');
@@ -1796,7 +1826,7 @@ function render(){
   txt(tag(heading,'span','project-code'),code);
   txt(tag(heading,'span','segment-label'),e.segment||'מקטע לא הוגדר');
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
-  const name=eventBlockages(e).length>1?multiBlockageTitle(eventBlockages(e))
+  const name=eventBlockages(e).length>1?(e.mergedTitle||multiBlockageTitle(eventBlockages(e)))
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
   txt(tag(info,'strong','event-title'),name);if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
   txt(tag(info,'div','event-meta'),e.city||'');
@@ -1834,6 +1864,7 @@ function displaySiteDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.
 function importNorm(v){return String(v??'').normalize('NFKC').replace(/[׳״'"’“”]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
 function importFingerprint(e){const blocks=e.blockages?.length?e.blockages:[e];return JSON.stringify([importNorm(e.segment),importNorm(e.city),blocks.map(b=>[importNorm(b.locationType),importNorm(b.street),importNorm(b.fromStreet),importNorm(b.toStreet),(b.crossStreets||[]).map(importNorm).sort(),closureDirection(b),importNorm(b.workType||e.workType),[...(b.selectedDates||e.selectedDates||[])].sort().map(d=>[d,b.dailyHours?.[d]?.timeFrom||e.dailyHours?.[d]?.timeFrom||b.timeFrom||e.timeFrom,b.dailyHours?.[d]?.timeTo||e.dailyHours?.[d]?.timeTo||b.timeTo||e.timeTo]),b.dateFrom||e.dateFrom,b.dateTo||e.dateTo]).map(x=>JSON.stringify(x)).sort()])}
 function importDuplicate(a,b){
+ if(a.mergedSources?.some(e=>importDuplicate(e,b))||b.mergedSources?.some(e=>importDuplicate(a,e)))return true;
  if(a.importKey&&a.importKey===b.importKey)return true;
  // Distinct work plans or source locations must not be collapsed simply
  // because their inferred street, segment and working hours coincide.
