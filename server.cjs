@@ -152,6 +152,11 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
  const pairs=req.body?.movements;
  const shapeIds=req.body?.shapeIds||[];
  const serviceDates=req.body?.serviceDates??null;
+ const windows=req.body?.windows??null,ring=req.body?.ring??null;
+ const validStamp=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(x)&&Number.isFinite(Date.parse(x+'Z'));
+ if(windows!==null&&(!Array.isArray(windows)||!windows.length||windows.length>100||!windows.every(w=>Array.isArray(w)&&w.length===2&&w.every(validStamp)&&w[0]<w[1]&&Date.parse(w[1]+'Z')-Date.parse(w[0]+'Z')<=93*86400000)))return res.sendStatus(400);
+ if(windows&&(!Array.isArray(ring)||ring.length<4||ring.length>501||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||ring[0].join(',')!==ring.at(-1).join(',')))return res.sendStatus(400);
+
  const validServiceDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
  if(serviceDates!==null&&(!Array.isArray(serviceDates)||!serviceDates.length||serviceDates.length>93||!serviceDates.every(validServiceDate)))return res.sendStatus(400);
  if(!Array.isArray(shapeIds)||shapeIds.length>2000||shapeIds.some(x=>typeof x!=='string'||!x||x.length>200))return res.sendStatus(400);
@@ -167,6 +172,48 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
   if(!snap.rows.length){await client.query('COMMIT');return res.json({status:'not_imported',variants:[]})}
   let calendarFiltered=false,calendarWarning=null;
   if(serviceDates){const coverage=(await client.query("SELECT min(first_date) AS first_date,max(last_date) AS last_date FROM (SELECT min(start_date) AS first_date,max(end_date) AS last_date FROM elia_gtfs.calendar UNION ALL SELECT min(date),max(date) FROM elia_gtfs.calendar_dates) c")).rows[0];const dates=serviceDates.map(d=>d.replace(/-/g,'')).sort();const preceding=new Date(serviceDates.slice().sort()[0]+'T12:00:00Z');preceding.setUTCDate(preceding.getUTCDate()-1);const earliest=preceding.toISOString().slice(0,10).replace(/-/g,'');calendarFiltered=!!(coverage?.first_date&&coverage?.last_date&&earliest>=coverage.first_date&&dates.at(-1)<=coverage.last_date);if(!calendarFiltered)calendarWarning='outside_calendar_coverage'}
+
+  if(windows&&shapeIds.length&&!pairs.length){
+   const {passageRanges}=require('./cloud-shape-movements.cjs');
+   const dayMs=86400000,win=windows.map(w=>w.map(x=>Date.parse(x+'Z')));
+   const dates=new Set();for(const [a,z] of win)for(let d=Math.floor(a/dayMs)*dayMs-dayMs;d<=Math.floor((z-1)/dayMs)*dayMs;d+=dayMs)dates.add(new Date(d).toISOString().slice(0,10));
+   const query=(text,values)=>client.query({text,values,query_timeout:35000});
+   const geom=await query('SELECT shape_id,shape_pt_lon AS lon,shape_pt_lat AS lat FROM elia_gtfs.shapes WHERE shape_id=ANY($1::text[]) ORDER BY shape_id,shape_pt_sequence LIMIT 600001',[shapeIds]);
+   if(geom.rows.length>600000)throw Error('shape limit');
+   const shapes=new Map();for(const p of geom.rows){if(!shapes.has(p.shape_id))shapes.set(p.shape_id,[]);shapes.get(p.shape_id).push([Number(p.lon),Number(p.lat)])}
+   const trips=await query(`
+    WITH days AS (SELECT d::date service_date FROM unnest($2::text[]) d),
+    active AS (
+     SELECT c.service_id,d.service_date FROM days d JOIN elia_gtfs.calendar c ON to_char(d.service_date,'YYYYMMDD') BETWEEN c.start_date AND c.end_date
+     WHERE (CASE EXTRACT(ISODOW FROM d.service_date)::int WHEN 1 THEN c.monday WHEN 2 THEN c.tuesday WHEN 3 THEN c.wednesday WHEN 4 THEN c.thursday WHEN 5 THEN c.friday WHEN 6 THEN c.saturday WHEN 7 THEN c.sunday END)='1'
+     AND NOT EXISTS(SELECT 1 FROM elia_gtfs.calendar_dates x WHERE x.service_id=c.service_id AND x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=2)
+     UNION SELECT x.service_id,d.service_date FROM days d JOIN elia_gtfs.calendar_dates x ON x.date=to_char(d.service_date,'YYYYMMDD') AND x.exception_type=1
+    ), svc AS (SELECT service_id,array_agg(service_date::text) dates FROM active GROUP BY service_id),
+    candidates AS MATERIALIZED (SELECT t.*,svc.dates FROM elia_gtfs.trips t LEFT JOIN svc USING(service_id) WHERE t.shape_id=ANY($1::text[]) AND (NOT $3::boolean OR svc.dates IS NOT NULL))
+    SELECT t.trip_id,t.route_id,t.direction_id,t.shape_id,t.dates,r.route_short_name,r.route_long_name,r.route_desc,r.route_type,r.agency_id,a.agency_name,
+    (SELECT jsonb_agg(jsonb_build_object('id',st.stop_id,'lon',s.stop_lon,'lat',s.stop_lat,'arr',st.arrival_time,'dep',st.departure_time) ORDER BY st.stop_sequence)
+     FROM elia_gtfs.stop_times st LEFT JOIN elia_gtfs.stops s USING(stop_id) WHERE st.trip_id=t.trip_id) stops
+    FROM candidates t JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id) LIMIT 20001
+   `,[shapeIds,[...dates],calendarFiltered]);
+   if(trips.rows.length>20000)throw Error('trip limit');
+   await client.query('COMMIT');
+   const secs=v=>{const m=String(v||'').match(/^(\d{1,3}):([0-5]\d):([0-5]\d)$/);return m?+m[1]*3600+ +m[2]*60+ +m[3]:null};
+   const cache=new Map(),groups=new Map(),hits=new Set();let unresolved=0;
+   for(const trip of trips.rows){
+    const stops=trip.stops||[],k=JSON.stringify([trip.shape_id,stops.map(s=>s.id)]);
+    if(!cache.has(k))cache.set(k,shapes.has(trip.shape_id)&&stops.length?passageRanges(shapes.get(trip.shape_id),stops,ring):null);
+    const ranges=cache.get(k);let unknown=!ranges,match=false;
+    if(ranges)for(const [a,b] of ranges){
+     const lo=secs(stops[a].arr)??secs(stops[a].dep),hi=secs(stops[b].dep)??secs(stops[b].arr);
+     if(lo===null||hi===null||hi<lo){unknown=true;continue}
+     const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));
+     if(bases.some(base=>win.some(([x,y])=>base+lo*1000<y&&base+hi*1000>=x)))match=true;
+    }
+    if(!match&&!unknown)continue;if(unknown&&!match)unresolved++;
+    hits.add(trip.trip_id);const key=JSON.stringify([trip.route_id,trip.direction_id,trip.shape_id]);if(!groups.has(key)){const {stops,dates,trip_id,...v}=trip;groups.set(key,{...v,trip_count:0,movements:[],unresolved_count:0})}const v=groups.get(key);v.trip_count++;if(unknown&&!match)v.unresolved_count++;
+   }
+   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],windows,hourFiltered:true,timeMethod:'stop_brackets',unresolvedTripCount:unresolved,tripCount:hits.size,variants:[...groups.values()]});
+  }
   const result=await client.query({text:`
    WITH pairs AS (SELECT DISTINCT x.from_id,x.to_id FROM jsonb_to_recordset($1::jsonb) AS x(from_id text,to_id text)),
    hits AS MATERIALIZED (
