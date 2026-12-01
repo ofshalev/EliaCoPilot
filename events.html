@@ -271,7 +271,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 .movement-panel{border-top:1px solid #dce5f1;margin-top:14px;padding-top:12px}.movement-map{height:340px;direction:ltr;background:#e6edf4;border:1px solid #cbd8e8;border-radius:9px;z-index:0}.movement-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.movement-list{display:grid;gap:5px;margin-top:9px}.movement-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border:1px solid #e1e8f2;padding:6px 9px;border-radius:6px;font-size:13px}.movement-status{font-size:12px;color:#52677d;margin:7px 0}.movement-gray{filter:grayscale(100%) brightness(1.06) contrast(.78)}.movement-map .leaflet-tooltip{direction:rtl;font-family:Arial,sans-serif}
 </style><style>
 .event-card.is-editing{align-items:start}.event-card.is-editing .presentation-side{position:static;transform:none;grid-column:1/-1;justify-self:start;margin-top:0}.event-card #formPanel{grid-column:1/-1;min-width:0;width:100%;margin:0;padding:16px 12px;border-top:1px solid #cbd8e8;box-shadow:none}.event-card #formPanel .actions{margin-top:15px}.event-card #formPanel[hidden]{display:none!important}.event-card.is-editing>.actions{align-self:start}.event-card.is-editing>.event-card-details{padding-bottom:0}
-.event-status-button{cursor:pointer;font:inherit;font-weight:bold;border:1px solid #b9c9da}.event-cancelled{border-color:#d1d5db!important;background:#f8f9fb!important}.event-cancelled .event-title,.event-cancelled .event-meta{color:#758194}.event-cancelled .event-status-button{background:#fbe4e4;color:#a32626;border-color:#e6b0b0}.cancellation-comment{white-space:pre-wrap;overflow-wrap:anywhere;color:#a32626;font-size:13px;margin:5px 0}.event-status-dialog{direction:rtl;width:min(480px,92vw);border:1px solid #cbd5e1;border-radius:14px;padding:22px;color:#172b46}.event-status-dialog::backdrop{background:#14283f66}.event-status-dialog label{display:block;margin:12px 0}.event-status-dialog select,.event-status-dialog textarea{display:block;width:100%;margin-top:6px}.event-status-dialog [hidden]{display:none!important}</style></head>
+.event-status-button{cursor:pointer;font:inherit;font-weight:bold;border:1px solid #b9c9da}.event-cancelled{border-color:#d1d5db!important;background:#f8f9fb!important}.event-cancelled .event-title,.event-cancelled .event-meta{color:#758194}.event-cancelled .event-status-button{background:#fbe4e4;color:#a32626;border-color:#e6b0b0}.cancellation-comment{white-space:pre-wrap;overflow-wrap:anywhere;color:#a32626;font-size:13px;margin:5px 0}.event-status-dialog{direction:rtl;width:min(480px,92vw);border:1px solid #cbd5e1;border-radius:14px;padding:22px;color:#172b46}.event-status-dialog::backdrop{background:#14283f66}.event-status-dialog label{display:block;margin:12px 0}.event-status-dialog select,.event-status-dialog textarea{display:block;width:100%;margin-top:6px}.event-status-dialog [hidden]{display:none!important}.event-copy-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}.event-copy-toolbar label{display:flex;align-items:center;gap:7px;margin:0}.event-copy-toolbar input,.event-heading .event-copy-check{width:18px;height:18px;flex:none;accent-color:#2864e2;margin:0}.event-copy-toolbar [hidden]{display:none!important}</style></head>
 <body>
 <header><div><strong>Elia CoPilot</strong><p>ניהול אירועי עבודות תחבורה ציבורית</p></div><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><button type="button" class="elia-week-block" id="selectNextWeek" aria-pressed="true" title="הצג אירועי השבוע הבא"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></button><button type="button" class="elia-week-block elia-week-block-current" id="selectCurrentWeek" aria-pressed="false" title="הצג אירועי השבוע הנוכחי"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></button></div></header>
 <nav aria-label="כלי Elia CoPilot"><a href="/events.html" aria-current="page">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/memo.html">מזכר</a><a href="/municipality-meeting.html">ישיבת עיריית תל אביב</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/data-status.html">🗂️ מצב הנתונים</a><a href="/account">חשבון / יציאה</a></nav>
@@ -352,7 +352,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
- <div id="eventsList" class="events-list"></div>
+ <div class="event-copy-toolbar"><label><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
 </section>
 </main>
 <script>
@@ -1641,6 +1641,32 @@ function openEventStatus(e){
  reason.oninput=()=>reason.setCustomValidity('');dialog.append(form);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).map(e=>e.segment).filter(Boolean)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
+const selectedCopyEvents=new Set();let visibleCopyEvents=[];
+function refreshCopyControls(){
+ const visibleIds=new Set(visibleCopyEvents.map(e=>e.id));for(const id of selectedCopyEvents)if(!visibleIds.has(id))selectedCopyEvents.delete(id);
+ const count=selectedCopyEvents.size,all=$('selectVisibleEvents');all.disabled=!visibleCopyEvents.length;all.checked=!!count&&count===visibleCopyEvents.length;all.indeterminate=count>0&&count<visibleCopyEvents.length;
+ $('copyEventDetails').disabled=!count;$('copyEventDetails').textContent='העתק פרטי אירועים ('+count+')';$('clearEventSelection').hidden=!count;
+ for(const cb of $('eventsList').querySelectorAll('.event-copy-check'))cb.checked=selectedCopyEvents.has(cb.value);
+}
+function eventDetailsForCopy(e,index){
+ const span=widestEventSpan(e),request=eventRequestNumber(e),plan=eventPlanNumber(e);
+ const lines=[(index+1)+'. '+[e.railLine,e.segment,e.city].filter(Boolean).join(' | '),e.eventTitle||multiBlockageTitle(eventBlockages(e)),[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:''].filter(Boolean).join(' | '),'סטטוס: '+(e.eventStatus||'מתוכנן')];
+ if(request)lines.push('מספר בקשה: '+request);if(plan)lines.push('מספר תוכנית: '+plan);
+ if(e.eventStatus==='בוטל'&&e.cancellationComment)lines.push('סיבת הביטול: '+e.cancellationComment);
+ const blocks=eventBlockages(e);
+ for(const [i,b] of blocks.entries()){
+  const a=scheduleForBlockage(b,e);lines.push('חסימה '+(i+1)+': '+(blockageTitle(b)||b.sourceDescription||'מיקום טרם הוגדר'));
+  if(b.planNumber&&b.planNumber!==plan)lines.push('תוכנית: '+b.planNumber);
+  if(a.workType==='עבודות רצופות'){lines.push('עבודות ברצף: '+displaySiteDate(a.dateFrom)+' '+a.timeFrom+' עד '+displaySiteDate(a.dateTo)+' '+a.timeTo);}
+  else{const groups=new Map();for(const d of [...new Set(a.selectedDates||[])].sort()){const h=a.dailyHours?.[d]||a,k=h.timeFrom+'–'+h.timeTo;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}for(const [hours,dates] of groups)lines.push('תאריכי התחלת החסימה: '+compactWorkDates(dates)+' | '+hours);if(!groups.size)lines.push('תאריכים ושעות: טרם הוגדרו');}
+ }
+ lines.push('השפעה על תח״צ: '+(e.noTransitImpact===true?'לא':e.importImpactConfirmed===false?'טרם אומתה':'כן'));
+ if(e.description)lines.push('תיאור העבודה: '+e.description.trim());
+ return lines.join('\n');
+}
+$('selectVisibleEvents').onchange=()=>{selectedCopyEvents.clear();if($('selectVisibleEvents').checked)for(const e of visibleCopyEvents)selectedCopyEvents.add(e.id);refreshCopyControls()};
+$('clearEventSelection').onclick=()=>{selectedCopyEvents.clear();refreshCopyControls();$('eventCopyStatus').textContent=''};
+$('copyEventDetails').onclick=async()=>{const chosen=visibleCopyEvents.filter(e=>selectedCopyEvents.has(e.id));if(!chosen.length)return;const value=chosen.map(eventDetailsForCopy).join('\n\n--------------------\n\n');try{await navigator.clipboard.writeText(value);$('eventCopyStatus').textContent='הועתקו '+chosen.length+' אירועים ללוח';}catch{const ta=document.createElement('textarea');ta.value=value;ta.style.cssText='width:100%;min-height:160px;direction:rtl';const host=$('eventCopyStatus');host.replaceChildren(document.createTextNode('העתקה אוטומטית לא זמינה. העתיקו את הטקסט הבא:'),ta);ta.focus();ta.select();}};
 function render(){
  refreshSectionFilter();
  const firstDay=selectedEventWeek==='next'?nextStart:currentStart;
@@ -1664,13 +1690,14 @@ function render(){
  const sortMode=$('eventSort').value;
  const scores=new Map();if(sortMode!=='default')for(const e of filtered)if(e.noTransitImpact!==true)scores.set(e.id,presentationProgress(e));
  filtered.sort((a,b)=>{if(sortMode==='default')return compare(a,b);const pa=scores.get(a.id),pb=scores.get(b.id);if(!pa||!pb)return pa?-1:pb?1:compare(a,b);return (sortMode==='progressAsc'?pa.score-pb.score:pb.score-pa.score)||compare(a,b)});
+ visibleCopyEvents=filtered;refreshCopyControls();$('eventCopyStatus').textContent='';
  $('totalEvents').textContent=filtered.length+' אירועים · שבוע '+targetWeek;
  if(!filtered.length){if(activeInline)closeEventEditor();txt(tag(items,'div','empty'),'אין אירועים לשבוע '+targetWeek+' בהתאם לסינון הנוכחי. ניתן ללחוץ על השבוע האחר בכותרת.');return}
  for(const e of filtered){
   const code=e.railLine==='הקו הסגול'?'P':e.railLine==='הקו החום'?'B':e.railLine==='הקו הירוק'?'G':'—';
   const cls=code==='P'?'project-p':code==='B'?'project-b':code==='G'?'project-g':'project-other';
   const row=tag(items,'article','event-card '+cls),info=tag(row,'div','event-card-details');row.dataset.eventId=e.id;row.classList.toggle('no-transit-impact',e.noTransitImpact===true);
-  const heading=tag(info,'div','event-heading');
+  const heading=tag(info,'div','event-heading');const pick=tag(heading,'input','event-copy-check');pick.type='checkbox';pick.value=e.id;pick.checked=selectedCopyEvents.has(e.id);pick.setAttribute('aria-label','בחר להעתקה: '+(e.eventTitle||e.segment));pick.onchange=()=>{if(pick.checked)selectedCopyEvents.add(e.id);else selectedCopyEvents.delete(e.id);refreshCopyControls();$('eventCopyStatus').textContent=''};
   txt(tag(heading,'span','project-code'),code);
   txt(tag(heading,'span','segment-label'),e.segment||'מקטע לא הוגדר');
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
