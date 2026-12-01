@@ -7,6 +7,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
 COPY . .
+RUN for project in purple brown green; do python presentation-backgrounds.py "$project" "/app/template-artwork/$project" || exit 1; done
 ENV NODE_ENV=production
 EXPOSE 10000
 CMD ["node", "server.cjs"]
