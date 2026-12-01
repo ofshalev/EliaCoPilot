@@ -503,7 +503,7 @@ function buildMovementPanel(block){
  function renderShapes(){
   shapeList.replaceChildren();if(shapeLayer)shapeLayer.clearLayers();const d=shapeDrafts.get(block);const selected=new Set(d?.selected||[]);const old=(movementDrafts.get(block)||[]).length>0;convert.hidden=!old;legacyNotice.hidden=!old;legacyNotice.textContent=old?'חסימה קיימת מהשיטה הקודמת. כדי לבצע זיהוי חדש יש לעבור לתוואים בלבד. הנתונים הישנים נשמרים עד לאישור.':'';
   shapeButton.disabled=shapeBusy||drawing||!polygonDrafts.get(block);
-  shapeStatus.textContent=shapeBusy?'מאתר תוואים חוצים…':shapeError?'זיהוי התוואים נכשל. אפשר לשמור את הפוליגון באירוע ולנסות שוב בהמשך.':d?(d.movements.length+' תנועות · '+selected.size+' נבחרו כחסומות'):'בחרו פוליגון כדי לאתר תנועות.';
+  shapeStatus.textContent=shapeBusy?'מאתר תוואים חוצים…':shapeError?('זיהוי התוואים נכשל ('+shapeError+'). אפשר לשמור את הפוליגון באירוע ולנסות שוב בהמשך.'):d?(d.movements.length+' תנועות · '+selected.size+' נבחרו כחסומות'):'בחרו פוליגון כדי לאתר תנועות.';
   const colors=['#2563eb','#16834a','#9333ea','#d97706','#0891b2','#475569'];
   for(const [i,m] of (d?.movements||[]).entries()){
    const on=selected.has(m.id),color=on?'#dc2626':colors[i%colors.length];
@@ -515,7 +515,7 @@ function buildMovementPanel(block){
  async function refreshShapes(){
   const polygon=polygonDrafts.get(block);if(!polygon||dead||shapeBusy||drawing)return;
   const seq=++shapeSeq,prior=shapeDrafts.get(block);shapeBusy=true;shapeError=false;renderShapes();
-  try{const r=await fetch('/api/gtfs/polygon-shapes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ring:polygon.coordinates[0]})});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.status!=='ready')throw Error('GTFS');if(dead||seq!==shapeSeq)return;const ids=new Set(d.movements.map(m=>m.id));shapeDrafts.set(block,{movements:d.movements,selected:(prior?.selected||[]).filter(id=>ids.has(id))});syncAnalysis();renderEventImpact()}catch(e){if(!dead&&seq===shapeSeq)shapeError=true}finally{if(!dead&&seq===shapeSeq){shapeBusy=false;renderShapes()}}
+  try{const r=await fetch('/api/gtfs/polygon-shapes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ring:polygon.coordinates[0]})});const d=await r.json().catch(()=>({}));if(!r.ok||d.status!=='ready')throw Error(d.error||d.status||('HTTP '+r.status));if(dead||seq!==shapeSeq)return;const ids=new Set(d.movements.map(m=>m.id));shapeDrafts.set(block,{movements:d.movements,selected:(prior?.selected||[]).filter(id=>ids.has(id))});syncAnalysis();renderEventImpact()}catch(e){if(!dead&&seq===shapeSeq)shapeError=e.message||'analysis_failed'}finally{if(!dead&&seq===shapeSeq){shapeBusy=false;renderShapes()}}
  }
  function autoStopIds(){const d=polygonAutoDrafts.get(block);return new Set((d?.stops||[]).map(s=>String(s.stop_id)).filter(id=>!(d?.excluded||[]).includes(id)))}
  function applyAutoMovements(){
