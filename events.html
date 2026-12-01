@@ -1547,7 +1547,7 @@ function widestEventSpan(e){
   }else{
    const dates=a.selectedDates||[];
    for(const date of dates){
-    const h=a.dailyHours?.[date]||a;const display=nightDisplayDate(date,a,h);workDates.push(display);
+    const h=a.dailyHours?.[date]||a;const display=nightDisplayDate(date,a,h);const weekday=new Date(display+'T12:00:00Z').getUTCDay();if(a.workType==='עבודות לילה'&&(weekday===5||weekday===6))continue;workDates.push(display);
     if(!from||display<from)from=display;
     if(!to||display>to)to=display;
     entries.push({start:h.timeFrom,end:h.timeTo,type:a.workType});
