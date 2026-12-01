@@ -197,7 +197,7 @@ const SEGMENT_STREETS={
  'PLW2.5':['מקס ואנה ווב'],'PLW2.6':['ז׳בוטינסקי','מקס ואנה ווב'],
  'PLW2.7':['אורי צבי גרינברג','זבולון המר'],
  'PLE2.1':['כביש 461'],'PLE2.2':['כביש 461'],'PLE2.3':['כביש 461'],
- 'B3':['לוי אשכול','רבין','ההסתדרות'],
+ 'B3':['לוי אשכול','רבין','ההסתדרות'],'B8':['ירושלים'],
  'B5':['רוטשילד'],
  'B7':['ירושלים'],
  'BE_2.3':["ז'בוטינסקי"],
@@ -277,7 +277,7 @@ const importerStreetOptions={
  'PLW2.1':['אלוף שדה'],'PLW2.2':['אלוף שדה'],'PLW2.3':['אלוף שדה'],
  'PLW2.5':['מקס ואנה ווב'],'PLW2.6':['ז׳בוטינסקי','מקס ואנה ווב'],
  'PLW2.7':['אורי צבי גרינברג','זבולון המר'],'PLE2.1':['כביש 461'],'PLE2.2':['כביש 461'],'PLE2.3':['כביש 461'],
- 'B3':['לוי אשכול','רבין','ההסתדרות'],'B5':['רוטשילד'],'B7':['ירושלים'],'BE_2.3':["ז'בוטינסקי"],'G2-6':['שנקר']};
+ 'B3':['לוי אשכול','רבין','ההסתדרות'],'B8':['ירושלים'],'B5':['רוטשילד'],'B7':['ירושלים'],'BE_2.3':["ז'בוטינסקי"],'G2-6':['שנקר']};
 function eventCity(segment){if(/^PLW1\./.test(segment))return 'תל אביב';if(/^PLW2\.[123]$/.test(segment))return 'רמת גן';if(/^PLW2\.[567]$/.test(segment))return 'גבעת שמואל';if(segment==='PLE2.1'||segment==='PLE2.2')return 'אור יהודה';if(segment==='PLE2.3')return 'יהוד';if(/^B\d/.test(segment))return 'ראשון לציון';if(/^BE/.test(segment))return 'באר יעקב';if(/^G[12]/.test(segment))return 'חולון';if(/^G5/.test(segment))return 'הרצליה';return ''}
 function inferEventLocation(segment,description){
  // Site-manager shorthand for the PLW1.4 Arlozorov closure (user-confirmed bounds).
