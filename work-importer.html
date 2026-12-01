@@ -11,7 +11,7 @@
 <div class="grid"><div class="field"><label for="line">קו — עמודה B</label><input id="line" value="P" placeholder="P"></div><div class="field"><label for="segmentDefault">מקטע ברירת מחדל — C</label><input id="segmentDefault" placeholder="PLW1.12 (רשות)"></div><div class="field"><label for="impactDefault">תח״צ כשאין התאמה ברורה</label><select id="impactDefault"><option value="">ריק — לבדיקה ידנית</option><option value="0">0 — לא מושפע</option><option value="1">1 — מושפע</option></select></div></div>
 <div class="actions"><label style="display:flex;align-items:center;gap:7px;font-weight:400"><input type="checkbox" id="exclude" checked> לא לכלול עבודות מדרכה / שביל אופניים בלבד</label><label style="display:flex;align-items:center;gap:7px;font-weight:400"><input type="checkbox" id="expand" checked> לפצל טווחי תאריכים ללילות נפרדים</label></div>
 <p id="fileInfo" class="hint"></p></section>
-<section class="card hidden" id="mappingPanel"><h2>התאמת עמודות מקור</h2><p class="hint">ננסה לזהות אוטומטית כותרות של מנהלים שונים. אם אחת ההתאמות אינה נכונה, בחרו את העמודה בעצמכם. אפשר להשאיר שדה ריק.</p><div class="grid"><div class="field"><label for="headerRow">שורת כותרות בקובץ</label><select id="headerRow"></select></div><div class="field"><label for="previewCount">מספר רשומות מקור</label><input id="previewCount" disabled></div><div class="field"><label for="defaultTimes">שעות בהיעדר שעות במקור</label><select id="defaultTimes"><option value="">השאר ריק לבדיקה</option><option value="22:00|05:00">22:00–05:00 (לילה)</option></select></div></div><div id="mapping" class="map-grid"></div><div class="actions"><button id="convert">צור שורות למעקב</button></div></section>
+<section class="card" id="emailRowsPanel"><details><summary style="cursor:pointer;font-weight:bold">ייבוא עבודות מגוף המייל — הקו החום</summary><p class="hint">הדביקו את המייל כולל כותרת הקו והמקטע. תאריך הקבלה נלקח מהשדה למעלה.</p><textarea id="emailRowsBody" rows="10" style="width:100%;font:inherit" placeholder="גוף המייל"></textarea><div class="actions"><button type="button" id="generateEmailRows">צור שורות למעקב</button></div><p id="emailRowsStatus" class="hint" role="status"></p></details></section><section class="card hidden" id="mappingPanel"><h2>התאמת עמודות מקור</h2><p class="hint">ננסה לזהות אוטומטית כותרות של מנהלים שונים. אם אחת ההתאמות אינה נכונה, בחרו את העמודה בעצמכם. אפשר להשאיר שדה ריק.</p><div class="grid"><div class="field"><label for="headerRow">שורת כותרות בקובץ</label><select id="headerRow"></select></div><div class="field"><label for="previewCount">מספר רשומות מקור</label><input id="previewCount" disabled></div><div class="field"><label for="defaultTimes">שעות בהיעדר שעות במקור</label><select id="defaultTimes"><option value="">השאר ריק לבדיקה</option><option value="22:00|05:00">22:00–05:00 (לילה)</option></select></div></div><div id="mapping" class="map-grid"></div><div class="actions"><button id="convert">צור שורות למעקב</button></div></section>
 <section class="card hidden" id="outputPanel"><h2>שורות מוכנות להדבקה — A עד O</h2><p class="hint">פורמט התאריכים: יום/חודש/שנה (DD/MM/YYYY)</p><div id="summary"></div><div id="dateBreakdown" class="hint" style="margin:10px 0;direction:rtl"></div><details id="rejectedDetails" class="hidden"><summary>רשומות מקור שלא הומרו — הצג לפרטים</summary><div id="rejectedList" class="hint" style="max-height:220px;overflow:auto;white-space:pre-wrap"></div></details><div class="notice">שימו לב: עמודות E–G מכילות בקשה, תכנית והסדר. במקטעי PLW1.1–PLW1.14 עמודה E נשארת ריקה; עמודות H–I נשארות ריקות. עמודה J מחושבת אוטומטית לפי תאריך תחילת העבודה. לשמירת נוסחאות קיימות בעמודה J אפשר להעתיק A–I ו-K–O בנפרד. ערכי תח״צ לא ברורים מסומנים לבדיקה.</div>
 <div class="actions"><button id="copyAI">העתק A–I</button><button id="copyKO">העתק K–O</button><button id="copyAll" class="alt">העתק A–O (כולל שבוע)</button><button id="download" class="alt">הורד XLSX</button><button id="downloadCsv" class="alt">הורד TSV</button><button id="stageEvents" class="alt" type="button">הכן כרטיסי אירועים לבדיקה</button></div><div id="eventDraftStatus" class="hint" role="status"></div>
 <p class="hint">ערכו תאים ישירות בתצוגה. בהעתקה לדפדפן תומך, תאריכי A, K ו-L יועתקו כתאריכי Excel מספריים עם תצוגת DD/MM/YYYY. אם הדפדפן תומך בטקסט בלבד, הורידו XLSX כדי לשמור על סוג התאים. העתקת A–O כוללת את מספר השבוע; להדבקה ללא החלפת נוסחאות קיימות ב-J, השתמשו בטווחים הנפרדים.</p><div class="sheet-wrap"><table dir="rtl"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><p class="status" id="status" role="status"></p></section>
@@ -110,7 +110,7 @@ async function recordSectionReceipts(){
  return {...await r.json(),identified:receipts.length};
 }
 
-async function loadWorkFile(f,automatic=false){if(!f)return;try{if(!window.XLSX)throw Error('ספריית Excel לא נטענה. נדרש חיבור לאינטרנט.');sourceFile=f.name;wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true,cellStyles:true});$('sheet').replaceChildren();wb.SheetNames.forEach(n=>$('sheet').append(new Option(n,n)));$('sheet').disabled=false;$('mappingPanel').classList.remove('hidden');$('outputPanel').classList.add('hidden');if(automatic){let best=-1,bestName=wb.SheetNames[0];for(const name of wb.SheetNames){const data=visibleSheetRows(wb.Sheets[name]);for(const row of data.slice(0,35)){const score=keys.reduce((n,k)=>n+(row.map(value).some(t=>patterns[k].test(t))?1:0),0);if(score>best){best=score;bestName=name}}}$('sheet').value=bestName;}sheetData();info('נטען: '+f.name+' · '+wb.SheetNames.length+' גיליונות');if(automatic){parent.postMessage({type:'elia-import-progress',message:'קובץ Excel נקרא. מפענח עבודות…'},location.origin);convert();parent.postMessage({type:'elia-import-progress',message:'נמצאו '+rows.length+' שורות. מכין טיוטות…'},location.origin);const receipt=await recordSectionReceipts();if(!rows.length){if(receipt.identified){parent.postMessage({type:'elia-import-received',message:'קבלת הקובץ נרשמה עבור '+receipt.identified+' מקטעים/שבועות. אין עבודות ליצירת אירועים.'},location.origin);return}throw Error('לא זוהו עבודות תקינות או מקטע ושבוע בקובץ')}if(!stageEventProposals())throw Error('לא ניתן להכין אירועים לבדיקה')}}catch(err){info('שגיאה בטעינת הקובץ: '+err.message);if(automatic)parent.postMessage({type:'elia-import-error',message:err.message},location.origin)}}
+async function loadWorkFile(f,automatic=false){if(!f)return;$('stageEvents').hidden=false;$('stageEvents').style.display='';try{if(!window.XLSX)throw Error('ספריית Excel לא נטענה. נדרש חיבור לאינטרנט.');sourceFile=f.name;wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true,cellStyles:true});$('sheet').replaceChildren();wb.SheetNames.forEach(n=>$('sheet').append(new Option(n,n)));$('sheet').disabled=false;$('mappingPanel').classList.remove('hidden');$('outputPanel').classList.add('hidden');if(automatic){let best=-1,bestName=wb.SheetNames[0];for(const name of wb.SheetNames){const data=visibleSheetRows(wb.Sheets[name]);for(const row of data.slice(0,35)){const score=keys.reduce((n,k)=>n+(row.map(value).some(t=>patterns[k].test(t))?1:0),0);if(score>best){best=score;bestName=name}}}$('sheet').value=bestName;}sheetData();info('נטען: '+f.name+' · '+wb.SheetNames.length+' גיליונות');if(automatic){parent.postMessage({type:'elia-import-progress',message:'קובץ Excel נקרא. מפענח עבודות…'},location.origin);convert();parent.postMessage({type:'elia-import-progress',message:'נמצאו '+rows.length+' שורות. מכין טיוטות…'},location.origin);const receipt=await recordSectionReceipts();if(!rows.length){if(receipt.identified){parent.postMessage({type:'elia-import-received',message:'קבלת הקובץ נרשמה עבור '+receipt.identified+' מקטעים/שבועות. אין עבודות ליצירת אירועים.'},location.origin);return}throw Error('לא זוהו עבודות תקינות או מקטע ושבוע בקובץ')}if(!stageEventProposals())throw Error('לא ניתן להכין אירועים לבדיקה')}}catch(err){info('שגיאה בטעינת הקובץ: '+err.message);if(automatic)parent.postMessage({type:'elia-import-error',message:err.message},location.origin)}}
 $('upload').addEventListener('change',e=>loadWorkFile(e.target.files[0]));
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==='elia-import-file')loadWorkFile(e.data.file,true)});
 $('sheet').onchange=sheetData;$('headerRow').onchange=configure;
@@ -169,7 +169,96 @@ const explicitList=startCell===endCell&&/\d\s*\+\s*\d/.test(value(startCell))?fo
 }
 rows.sort((a,b)=>a.group.localeCompare(b.group,'he')||a.sort.localeCompare(b.sort)||a.index-b.index);const counts=new Map();for(const row of rows){const d=row.arr[10];counts.set(d,(counts.get(d)||0)+1)}$('dateBreakdown').textContent='לילות שזוהו: '+([...counts.entries()].sort((a,b)=>{const date=x=>x[0].split('/').reverse().join('-');return date(a).localeCompare(date(b))}).map(([d,n])=>d+' ('+n+')').join(' · ')||'אין');render();$('outputPanel').classList.remove('hidden');$('rejectedDetails').classList.toggle('hidden',!rejected.length);$('rejectedDetails').open=!rows.length&&!!rejected.length;$('rejectedList').replaceChildren();for(const rec of rejected){const line=document.createElement('p');line.textContent='שורה '+rec.line+' — '+rec.reason+'\nמתאריך: '+rec.start+' | עד תאריך: '+rec.end+'\nמקור: '+rec.sample;$('rejectedList').append(line)}$('summary').textContent=rows.length+' שורות מתוך '+validActivities+' פעילויות תקינות · '+skipped+' עבודות מדרכה/אופניים סוננו · '+laneSkipped+' צמצומי/עבודות נתיב מחוץ ל-PLW1.1–14 סוננו · '+invalid+' רשומות דולגו בגלל תאריכים חסרים או חריגים · '+questionable+' שורות דורשות בדיקה';status(rows.length?'מוכן לבדיקה ולעריכה. בדקו את מספר הפעילויות ומספר הלילות לפני העתקה.':'לא נוצרו שורות. פתחו את פירוט הרשומות שנדחו ובדקו את מיפוי עמודות התאריך.')}
 function render(){const head=$('thead');head.replaceChildren();const tr=document.createElement('tr');names.forEach((name,i)=>{const th=document.createElement('th');th.textContent=String.fromCharCode(65+i)+' '+name;tr.append(th)});const th=document.createElement('th');th.textContent='בדיקה';tr.append(th);head.append(tr);const body=$('tbody');body.replaceChildren();rows.forEach((row,ri)=>{const tr=document.createElement('tr');if(row.issues.length)tr.className='flag';row.arr.forEach((v,i)=>{const td=document.createElement('td');if([7,8,9].includes(i)){td.className='readonly';td.textContent=i===9?v:'—'}else{const input=document.createElement('input');input.value=v;input.setAttribute('aria-label',names[i]+' שורה '+(ri+1));input.addEventListener('input',()=>{row.arr[i]=input.value;if(i===10){const iso=parseDate(input.value);row.arr[9]=iso?String(importWeekNumber(iso)):'';tr.children[9].textContent=row.arr[9]}if(i===14&&input.value)row.issues=row.issues.filter(x=>x!=='תח״צ לא הוכרע')});td.append(input)}tr.append(td)});const issue=document.createElement('td');issue.textContent=row.issues.join(' • ')||'✓';tr.append(issue);body.append(tr)})}
-$('convert').onclick=convert;
+const LINE_SEGMENTS={
+ 'הקו הסגול':['PLW1.1','PLW1.2','PLW1.3','PLW1.4','PLW1.5','PLW1.6','PLW1.7','PLW1.8','PLW1.9.1','PLW1.9.2','PLW1.10','PLW1.11','PLW1.12','PLW1.13','PLW1.14','PLW2.1','PLW2.2','PLW2.3','PLW2.5','PLW2.6','PLW2.7','PLE2.1','PLE2.2','PLE2.3'],
+ 'הקו החום':['B3','B5','B7','B8','B8.1','BE_2.3'],
+ 'הקו הירוק':['G1-5.2','G1-5.3','G2-6','G5-7']};
+function cityForSegment(segment){
+ if(!segment)return '';
+ if(/^PLW1\./.test(segment))return 'תל אביב';
+ if(/^PLW2\.[123]$/.test(segment))return 'רמת גן';
+ if(/^PLW2\.[567]$/.test(segment))return 'גבעת שמואל';
+ if(/^PLE2\.[12]$/.test(segment))return 'אור יהודה';
+ if(/^PLE2\.3$/.test(segment))return 'יהוד';
+ if(/^BE(?:_|\.|-|$)/.test(segment))return 'באר יעקב';
+ if(/^B\d/.test(segment))return 'ראשון לציון';
+ if(/^G[12](?:[.-]|$)/.test(segment))return 'חולון';
+ if(/^G5(?:[.-]|$)/.test(segment))return 'הרצליה';
+ return '';
+}
+const SEGMENT_STREETS={
+ 'PLW1.1':['ארלוזורוב'],'PLW1.2':['ארלוזורוב'],'PLW1.3':['ארלוזורוב'],'PLW1.4':['ארלוזורוב'],
+ 'PLW1.5':['בן יהודה'],'PLW1.6':['בן יהודה'],'PLW1.7':['אלנבי'],
+ 'PLW1.8':['אלנבי'],
+ 'PLW1.9.1':['אלנבי','יהודה הלוי','העלייה'],'PLW1.9.2':['אלנבי','יהודה הלוי','העלייה'],
+ 'PLW1.10':['לוינסקי',"צ'לנוב"],'PLW1.14':['ההגנה'],
+ 'PLW1.12':['ההגנה'],'PLW1.13':['ההגנה'],
+ 'PLW2.1':['אלוף שדה'],'PLW2.2':['אלוף שדה'],'PLW2.3':['אלוף שדה'],
+ 'PLW2.5':['מקס ואנה ווב'],'PLW2.6':['ז׳בוטינסקי','מקס ואנה ווב'],
+ 'PLW2.7':['אורי צבי גרינברג','זבולון המר'],
+ 'PLE2.1':['כביש 461'],'PLE2.2':['כביש 461'],'PLE2.3':['כביש 461'],
+ 'B3':['לוי אשכול','רבין','ההסתדרות'],
+ 'B5':['רוטשילד'],
+ 'B7':['ירושלים'],
+ 'BE_2.3':["ז'בוטינסקי"],
+ 'G2-6':['שנקר']
+};
+const dayPlus=plusDay;
+function parseBrownEmail(input){
+ const text=String(input||'').replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const cp=parseInt(n,16);return cp<=0x10ffff?String.fromCodePoint(cp):''}).replace(/&#(\d+);/g,(_,n)=>Number(n)<=0x10ffff?String.fromCodePoint(Number(n)):'').replace(/&nbsp;/gi,' ').replace(/\u00a0/g,' ').replace(/\*\*/g,'').replace(/[–—־]/g,'-').replace(/\r/g,'');
+ const section=text.match(/מקטע\s*[:\-]?\s*0*(\d+(?:\.\d+)?)/);if(!/קו\s+חום/.test(text)||!section)throw Error('לא זוהו הקו החום ומספר המקטע. יש להדביק גם את כותרת המייל.');
+ const segment='B'+section[1];if(!LINE_SEGMENTS['הקו החום'].includes(segment))throw Error('מקטע לא מוכר: '+segment);
+ const requests=[...text.matchAll(/בקשה\s+מספר\s*[:\-]?\s*([A-Z0-9]+(?:-[A-Z0-9]+)+)/gi)];if(!requests.length)throw Error('לא נמצאו מספרי בקשה');
+ const proposals=[],errors=[];const clock=v=>{const m=String(v||'').match(/^(\d{1,2}):([0-5]\d)$/);return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
+ const iso=(y,m,d)=>{const v=[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');return Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v?v:''};
+ const clean=x=>String(x||'').trim().replace(/[.,;]+$/,'').trim();
+ for(let i=0;i<requests.length;i++){
+  const match=requests[i],requestNumber=match[1],body=text.slice(match.index+match[0].length,requests[i+1]?.index??text.length).trim();
+  const date=body.match(/תאריך\s*:\s*(\d{1,2})\s*-\s*(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/);
+  const hours=body.match(/שעות עבודה\s*:[^\n]*?(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+  const loc=body.match(/קטע עבודות\s*:\s*([\s\S]*?)(?=\n\s*תאריך\s*:|$)/);
+  if(!date||!hours||!loc){errors.push(requestNumber+': חסרים תאריכים, שעות או קטע עבודות');continue}
+  const year=+date[4]<100?2000+ +date[4]:+date[4],a=iso(year,+date[3],Math.min(+date[1],+date[2])),z=iso(year,+date[3],Math.max(+date[1],+date[2])),start=clock(hours[1]),end=clock(hours[2]);
+  if(!a||!z||!start||!end||start===end){errors.push(requestNumber+': תאריך או שעות לא תקינים');continue}
+  const dates=[];for(let d=a;d<=z&&dates.length<32;d=dayPlus(d,1))dates.push(d);
+  const overnight=end<start,split=[...loc[1].matchAll(/(?:^|\n)\s*(עד|משעה)\s*(?:שעה\s*)?(\d{1,2}:\d{2})\s+([^\n]+)/g)];
+  const pieces=split.length?split.map(m=>({text:m[3],from:m[1]==='עד'?start:clock(m[2]),to:m[1]==='עד'?clock(m[2]):end})): [{text:loc[1],from:start,to:end}];
+  const issues=[],blockages=[];const impact=body.match(/השפעה על תח["״']?צ\s*:\s*(כן|לא)/);
+  if(!impact)issues.push('השפעה על תח״צ לא צוינה');
+  if(split.length&&split.length!==2)issues.push('יש לבדוק את חלוקת השעות');
+  for(const p of pieces){
+   if(!p.from||!p.to||p.from===p.to){issues.push('שעות חסימה לא תקינות');continue}
+   const description=clean(p.text),direction=/שני הכיוונים/.test(description)?'בשני הכיוונים':(description.match(/(?:לכיוון\s+)?(מזרח|מערב|צפון|דרום)(?=\s|[.,;]|$)/)?.[1]? 'ל'+description.match(/(?:לכיוון\s+)?(מזרח|מערב|צפון|דרום)(?=\s|[.,;]|$)/)[1]:'');
+   const planNumber=description.match(/(?:הסדר\s+)((?:ms-)?\d+(?:-[A-Z0-9]+){3,})/i)?.[1]||'';
+   const known=(SEGMENT_STREETS[segment]||[]).find(st=>description.startsWith(st+' '));
+   const bounds=description.match(/(?:בין\s+(?:צומת\s+)?|(?:הרמטי\s+)?מ(?:צומת\s+|כיכר\s+))(.+?)\s+(?:לצומת\s+|עד\s+(?:צומת\s+)?)(.+?)(?=\s+(?:לכיוון|בשני הכיוונים|לפי הסדר)|[.]|$)/);
+   const street=known||'';if(!street)issues.push('יש לבחור רחוב לחסימה: '+description);
+   const fromStreet=clean(bounds?.[1]),toStreet=clean(bounds?.[2]);if(!bounds)issues.push('יש לבדוק גבולות חסימה');
+   const actualDates=dates.map(d=>overnight&&p.from<start?dayPlus(d,1):d);
+   const dateTo=dayPlus(actualDates.at(-1),p.to<=p.from?1:0);
+   blockages.push({locationType:'רחוב',street,fromStreet,toStreet,crossStreets:[],direction,bothDirections:direction==='בשני הכיוונים',planNumber,sourceDescription:description,workType:overnight?'עבודות לילה':'עבודות יום',selectedDates:actualDates,dateFrom:actualDates[0],dateTo,timeFrom:p.from,timeTo:p.to,dailyHours:Object.fromEntries(actualDates.map(d=>[d,{timeFrom:p.from,timeTo:p.to}]))});
+  }
+  if(!blockages.length){errors.push(requestNumber+': לא זוהו חסימות');continue}
+  const first=blockages[0],nature=body.match(/מהות העבודה\s*:\s*([^\n]+)/)?.[1]||'';
+  const eventTitle=blockages.map(b=>[b.street,b.fromStreet&&'מ'+b.fromStreet,b.toStreet&&'עד '+b.toStreet,b.direction].filter(Boolean).join(' ')||b.sourceDescription).join(' / ');
+  proposals.push({...first,id:'',eventTitle,railLine:'הקו החום',segment,city:cityForSegment(segment),workId:requestNumber,requestNumber,planNumber:blockages.length===1?first.planNumber:'',description:loc[1].trim()+(nature?'\nמהות העבודה: '+nature:'')+'\n'+body.slice(body.indexOf('תאריך:')>=0?body.indexOf('תאריך:'):body.length),blockages,selectedDates:[...new Set(blockages.flatMap(b=>b.selectedDates))].sort(),dateFrom:a,dateTo:blockages.map(b=>b.dateTo).sort().at(-1),timeFrom:start,timeTo:end,workType:blockages.length>1?'עבודות מרובות':first.workType,noTransitImpact:impact?.[1]==='לא',importImpactConfirmed:!!impact,importSource:'גוף מייל — הקו החום',importKey:JSON.stringify(['brown-mail',segment,requestNumber,blockages.map(b=>[b.sourceDescription,b.selectedDates,b.timeFrom,b.timeTo]),impact?.[1]||'']),importIssues:[...new Set(issues)],eventStatus:'ממתין לאישור'});
+ }
+ return {proposals,errors};
+}
+
+
+function emailExcelRows(proposals,received){
+ const result=[];
+ for(const p of proposals)for(const [index,b] of p.blockages.entries())for(const date of b.selectedDates){
+  const arr=Array(15).fill('');arr[0]=displayDate(received);arr[1]='B';arr[2]=p.segment;arr[3]=b.sourceDescription.replace(/(?:לפי\s+)?הסדר\s+(?:ms-)?\d+(?:-[A-Z0-9]+){3,}\s*(?:-\s*)?/gi,'').trim();arr[4]=p.requestNumber;arr[5]=b.planNumber||'';arr[9]=String(importWeekNumber(date));arr[10]=displayDate(date);arr[11]=displayDate(b.timeTo<=b.timeFrom?plusDay(date,1):date);arr[12]=b.timeFrom;arr[13]=b.timeTo;arr[14]=p.importImpactConfirmed?(p.noTransitImpact?'0':'1'):'';
+  const issues=[];if(!arr[14])issues.push('תח״צ לא הוכרע');if(!arr[5])issues.push('מספר תכנית חסר');if(!arr[3])issues.push('תיאור חסר');
+  result.push({arr,issues,requestNumber:p.requestNumber,planNumber:b.planNumber,sourceDescription:b.sourceDescription,group:p.requestNumber+'|'+index,sort:date,index});
+ }
+ return result;
+}
+$('generateEmailRows').onclick=()=>{try{const received=$('received').value;if(!received)throw Error('יש לבחור תאריך קבלה');const {proposals,errors}=parseBrownEmail($('emailRowsBody').value);if(!proposals.length)throw Error(errors.join(' · ')||'לא זוהו עבודות');rows=emailExcelRows(proposals,received);rejected=[];sourceFile='גוף מייל — הקו החום';$('line').value='B';$('mappingPanel').classList.add('hidden');$('outputPanel').classList.remove('hidden');$('rejectedDetails').classList.add('hidden');$('stageEvents').hidden=true;$('stageEvents').style.display='none';$('eventDraftStatus').textContent='';$('summary').textContent=rows.length+' שורות מתוך '+proposals.length+' בקשות · '+rows.filter(r=>r.issues.length).length+' שורות לבדיקה';$('dateBreakdown').textContent='לפי מועדי החסימה בפועל, כולל שעות שאחרי חצות';render();status('מוכן להעתקה או להורדת Excel.');$('emailRowsStatus').textContent=errors.length?'בקשות שלא הומרו: '+errors.join(' · '):'הופקו '+rows.length+' שורות';}catch(e){$('emailRowsStatus').textContent=e.message}};
+
+$('convert').onclick=()=>{$('stageEvents').hidden=false;$('stageEvents').style.display='';convert()};
 function tsv(from,to,forClipboard=false){return rows.map(r=>r.arr.slice(from,to).map((v,j)=>{const text=String(v).replace(/[\r\n\t]/g,' ');return forClipboard&&from+j===6&&text?"'"+text:text}).join('\t')).join('\r\n')}
 function xmlEscape(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function excelSerial(v){const m=value(v).match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/);if(!m)return null;const y=+m[3],mo=+m[2],d=+m[1],iso=validDate(y,mo,d);if(!iso)return null;return (Date.UTC(y,mo-1,d)-Date.UTC(1899,11,30))/86400000}
