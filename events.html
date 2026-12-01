@@ -280,10 +280,10 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <h1>אירועים <span id="totalEvents" class="pill">0 אירועים</span></h1>
  <p class="note">ניהול עבודות וחסימות לפי תאריך, עיר ומקטע.</p>
  <p class="note note-banner" style="margin-top:12px"><b>גרסת ענן:</b> האירועים נשמרים במסד הנתונים המרכזי ומשותפים למשתמשים המורשים במערכת.</p>
- <div class="actions"><button type="button" id="toggleForm">+ צור אירוע חדש</button><button type="button" class="alt" id="globalEventLog">יומן אירועים</button><button type="button" class="alt" id="workDrop" title="בחרו או גררו קובץ Excel" style="border:1px dashed #8ca4c2">📊 ייבוא עבודות</button><input id="workFile" type="file" accept=".xls,.xlsx,.xlsm" hidden><span id="workImportMessage" role="status"></span><div hidden><button id="exportEvents" type="button"></button><input id="importEvents" type="file"></div></div>
+ <div class="actions"><button type="button" id="toggleForm">+ צור אירוע חדש</button><button type="button" class="alt" id="globalEventLog">יומן אירועים</button><button type="button" class="alt" id="workDrop" title="בחרו או גררו קובץ Excel" style="border:1px dashed #8ca4c2">📊 ייבוא עבודות</button><button type="button" class="alt" id="textImportToggle">ייבוא עבודות מטקסט</button><input id="workFile" type="file" accept=".xls,.xlsx,.xlsm" hidden><span id="workImportMessage" role="status"></span><div hidden><button id="exportEvents" type="button"></button><input id="importEvents" type="file"></div></div>
 </section>
-<iframe hidden title="עיבוד קובץ עבודות" id="workImportFrame"></iframe><section class="card" id="siteImportPanel" hidden>
- <h2>טיוטות אירועים מטבלת מנהל עבודה</h2>
+<section class="card" id="textImportPanel" hidden><h2>ייבוא עבודות מגוף המייל</h2><p class="note">הדביקו את הודעת מנהל העבודה במלואה. הטיוטות יוצגו לבדיקה לפני יצירת אירועים.</p><textarea id="textImportBody" rows="12" style="width:100%" placeholder="הדביקו כאן את גוף המייל"></textarea><div class="actions"><button type="button" id="parseTextImport">הכן טיוטות</button><button type="button" class="alt" id="closeTextImport">סגור</button></div><p id="textImportStatus" class="note" role="status"></p></section><iframe hidden title="עיבוד קובץ עבודות" id="workImportFrame"></iframe><section class="card" id="siteImportPanel" hidden>
+ <h2>טיוטות אירועים ממנהל עבודה</h2>
  <p class="note" id="siteImportInfo"></p>
  <p class="note" style="margin:8px 0">פעילות אחת = כרטיס אחד עם כל לילות העבודה שלה. בדקו מיקום, מקטע, תיאור ותאריכים. לא ייווצרו כרטיסים לפני אישורכם. שימו לב: ברירת המחדל ברשימת האירועים היא השבוע הבא; כרטיסים משבוע אחר עשויים להיות מוסתרים.</p>
  <label><input type="checkbox" id="selectAllSiteEvents"> בחר הכל (ללא כפילויות)</label><div id="siteImportCards" style="display:grid;gap:9px;margin-top:12px"></div>
@@ -1727,6 +1727,52 @@ function importDuplicate(a,b){
 function importPossibleUpdate(a,b){return !!(a.workId&&b.workId&&importNorm(a.workId)===importNorm(b.workId)&&importNorm(a.segment)===importNorm(b.segment))}
 
 let importBusy=false,importTimer=null,pendingWorkFile=null,importSent=false;
+
+function parseBrownEmail(input){
+ const text=String(input||'').replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const cp=parseInt(n,16);return cp<=0x10ffff?String.fromCodePoint(cp):''}).replace(/&#(\d+);/g,(_,n)=>Number(n)<=0x10ffff?String.fromCodePoint(Number(n)):'').replace(/&nbsp;/gi,' ').replace(/\u00a0/g,' ').replace(/\*\*/g,'').replace(/[–—־]/g,'-').replace(/\r/g,'');
+ const section=text.match(/מקטע\s*[:\-]?\s*0*(\d+(?:\.\d+)?)/);if(!/קו\s+חום/.test(text)||!section)throw Error('לא זוהו הקו החום ומספר המקטע. יש להדביק גם את כותרת המייל.');
+ const segment='B'+section[1];if(!LINE_SEGMENTS['הקו החום'].includes(segment))throw Error('מקטע לא מוכר: '+segment);
+ const requests=[...text.matchAll(/בקשה\s+מספר\s*[:\-]?\s*([A-Z0-9]+(?:-[A-Z0-9]+)+)/gi)];if(!requests.length)throw Error('לא נמצאו מספרי בקשה');
+ const proposals=[],errors=[];const clock=v=>{const m=String(v||'').match(/^(\d{1,2}):([0-5]\d)$/);return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
+ const iso=(y,m,d)=>{const v=[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');return Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v?v:''};
+ const clean=x=>String(x||'').trim().replace(/[.,;]+$/,'').trim();
+ for(let i=0;i<requests.length;i++){
+  const match=requests[i],requestNumber=match[1],body=text.slice(match.index+match[0].length,requests[i+1]?.index??text.length).trim();
+  const date=body.match(/תאריך\s*:\s*(\d{1,2})\s*-\s*(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/);
+  const hours=body.match(/שעות עבודה\s*:[^\n]*?(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+  const loc=body.match(/קטע עבודות\s*:\s*([\s\S]*?)(?=\n\s*תאריך\s*:|$)/);
+  if(!date||!hours||!loc){errors.push(requestNumber+': חסרים תאריכים, שעות או קטע עבודות');continue}
+  const year=+date[4]<100?2000+ +date[4]:+date[4],a=iso(year,+date[3],Math.min(+date[1],+date[2])),z=iso(year,+date[3],Math.max(+date[1],+date[2])),start=clock(hours[1]),end=clock(hours[2]);
+  if(!a||!z||!start||!end||start===end){errors.push(requestNumber+': תאריך או שעות לא תקינים');continue}
+  const dates=[];for(let d=a;d<=z&&dates.length<32;d=dayPlus(d,1))dates.push(d);
+  const overnight=end<start,split=[...loc[1].matchAll(/(?:^|\n)\s*(עד|משעה)\s*(?:שעה\s*)?(\d{1,2}:\d{2})\s+([^\n]+)/g)];
+  const pieces=split.length?split.map(m=>({text:m[3],from:m[1]==='עד'?start:clock(m[2]),to:m[1]==='עד'?clock(m[2]):end})): [{text:loc[1],from:start,to:end}];
+  const issues=[],blockages=[];const impact=body.match(/השפעה על תח["״']?צ\s*:\s*(כן|לא)/);
+  if(!impact)issues.push('השפעה על תח״צ לא צוינה');
+  if(split.length&&split.length!==2)issues.push('יש לבדוק את חלוקת השעות');
+  for(const p of pieces){
+   if(!p.from||!p.to||p.from===p.to){issues.push('שעות חסימה לא תקינות');continue}
+   const description=clean(p.text),direction=/שני הכיוונים/.test(description)?'בשני הכיוונים':(description.match(/(?:לכיוון\s+)?(מזרח|מערב|צפון|דרום)(?=\s|[.,;]|$)/)?.[1]? 'ל'+description.match(/(?:לכיוון\s+)?(מזרח|מערב|צפון|דרום)(?=\s|[.,;]|$)/)[1]:'');
+   const planNumber=description.match(/(?:הסדר\s+)((?:ms-)?\d+(?:-[A-Z0-9]+){3,})/i)?.[1]||'';
+   const known=(SEGMENT_STREETS[segment]||[]).find(st=>description.startsWith(st+' '));
+   const bounds=description.match(/(?:בין\s+(?:צומת\s+)?|(?:הרמטי\s+)?מ(?:צומת\s+|כיכר\s+))(.+?)\s+(?:לצומת\s+|עד\s+(?:צומת\s+)?)(.+?)(?=\s+(?:לכיוון|בשני הכיוונים|לפי הסדר)|[.]|$)/);
+   const street=known||'';if(!street)issues.push('יש לבחור רחוב לחסימה: '+description);
+   const fromStreet=clean(bounds?.[1]),toStreet=clean(bounds?.[2]);if(!bounds)issues.push('יש לבדוק גבולות חסימה');
+   const actualDates=dates.map(d=>overnight&&p.from<start?dayPlus(d,1):d);
+   const dateTo=dayPlus(actualDates.at(-1),p.to<=p.from?1:0);
+   blockages.push({locationType:'רחוב',street,fromStreet,toStreet,crossStreets:[],direction,bothDirections:direction==='בשני הכיוונים',planNumber,sourceDescription:description,workType:overnight?'עבודות לילה':'עבודות יום',selectedDates:actualDates,dateFrom:actualDates[0],dateTo,timeFrom:p.from,timeTo:p.to,dailyHours:Object.fromEntries(actualDates.map(d=>[d,{timeFrom:p.from,timeTo:p.to}]))});
+  }
+  if(!blockages.length){errors.push(requestNumber+': לא זוהו חסימות');continue}
+  const first=blockages[0],nature=body.match(/מהות העבודה\s*:\s*([^\n]+)/)?.[1]||'';
+  const eventTitle=blockages.map(b=>[b.street,b.fromStreet&&'מ'+b.fromStreet,b.toStreet&&'עד '+b.toStreet,b.direction].filter(Boolean).join(' ')||b.sourceDescription).join(' / ');
+  proposals.push({...first,id:'',eventTitle,railLine:'הקו החום',segment,city:cityForSegment(segment),workId:requestNumber,requestNumber,planNumber:blockages.length===1?first.planNumber:'',description:loc[1].trim()+(nature?'\nמהות העבודה: '+nature:'')+'\n'+body.slice(body.indexOf('תאריך:')>=0?body.indexOf('תאריך:'):body.length),blockages,selectedDates:[...new Set(blockages.flatMap(b=>b.selectedDates))].sort(),dateFrom:a,dateTo:blockages.map(b=>b.dateTo).sort().at(-1),timeFrom:start,timeTo:end,workType:blockages.length>1?'עבודות מרובות':first.workType,noTransitImpact:impact?.[1]==='לא',importImpactConfirmed:!!impact,importSource:'גוף מייל — הקו החום',importKey:JSON.stringify(['brown-mail',segment,requestNumber,blockages.map(b=>[b.sourceDescription,b.selectedDates,b.timeFrom,b.timeTo]),impact?.[1]||'']),importIssues:[...new Set(issues)],eventStatus:'ממתין לאישור'});
+ }
+ return {proposals,errors};
+}
+$('textImportToggle').onclick=()=>{$('textImportPanel').hidden=!$('textImportPanel').hidden;if(!$('textImportPanel').hidden)$('textImportBody').focus()};
+$('closeTextImport').onclick=()=>$('textImportPanel').hidden=true;
+$('parseTextImport').onclick=()=>{try{if(importBusy)throw Error('ייבוא אחר מתבצע');const {proposals,errors}=parseBrownEmail($('textImportBody').value);if(!proposals.length)throw Error(errors.join(' · ')||'לא זוהו עבודות');if(pendingSiteImport&&!confirm('להחליף את הטיוטות הקיימות?'))return;pendingSiteImport={version:1,source:'גוף מייל — הקו החום',createdAt:new Date().toISOString(),proposals};try{localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(pendingSiteImport))}catch{}initSiteImport();$('textImportStatus').textContent='הוכנו '+proposals.length+' טיוטות'+(errors.length?' · לא יובאו: '+errors.join(' · '):'');$('siteImportPanel').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){$('textImportStatus').textContent=e.message}};
+
 function submitWorkFile(file){if(!file||importBusy)return;if(!/\.(xlsx?|xlsm)$/i.test(file.name)){ $('workImportMessage').textContent='יש לבחור קובץ Excel';return}importBusy=true;clearTimeout(importTimer);importTimer=setTimeout(()=>{importBusy=false;$('workImportMessage').textContent='לא התקבלה תשובה מהייבוא. נסו שוב או פתחו את מחולל Excel.';},90000);$('workImportMessage').textContent='מעבד '+file.name+'...';const frame=$('workImportFrame');pendingWorkFile=file;importSent=false;frame.onload=()=>{if(!importSent&&pendingWorkFile){importSent=true;frame.contentWindow.postMessage({type:'elia-import-file',file:pendingWorkFile},location.origin)}};frame.src='/work-importer.html?embedded=1&attempt='+Date.now();}
 $('workDrop').onclick=()=>$('workFile').click();
 $('workFile').onchange=e=>{submitWorkFile(e.target.files[0]);e.target.value=''};
@@ -1748,7 +1794,7 @@ function initSiteImport(){
   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.style.cssText='width:auto;flex:0 0 auto;margin-top:4px';checkbox.dataset.proposalIndex=String(i);checkbox.checked=!duplicate&&!possibleUpdate&&!p.importIssues?.length;checkbox.disabled=duplicate;
   const heading=document.createElement('strong');heading.style.cssText='white-space:pre-wrap;text-align:right;line-height:1.5';heading.textContent=[p.segment||'מקטע לא ידוע',noRequestSection(p.segment)?(eventPlanNumber(p)?'תוכנית '+eventPlanNumber(p):''):(p.workId||'ללא מספר בקשה'),p.eventTitle||'אירוע'].filter(Boolean).join(' · ');
   label.append(checkbox,heading);card.append(label);
-  const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+'\u2066'+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+'\u2069 · '+(p.street||'רחוב לא זוהה')+(p.fromStreet?' מ'+p.fromStreet:'')+(p.toStreet?' עד '+p.toStreet:'');card.append(details);if(p.description&&p.description!==p.eventTitle){const source=document.createElement('div');source.className='note';source.style.cssText='white-space:pre-wrap;line-height:1.5;margin:6px 0';source.textContent=p.description;card.append(source)}
+  const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+'\u2066'+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+'\u2069 · '+(p.street||'רחוב לא זוהה')+(p.fromStreet?' מ'+p.fromStreet:'')+(p.toStreet?' עד '+p.toStreet:'');card.append(details);if(p.blockages?.length>1){for(const [i,b] of p.blockages.entries()){const item=document.createElement('p');item.className='note';item.textContent='חסימה '+(i+1)+': '+(b.sourceDescription||blockageTitle(b))+' · '+b.timeFrom+'–'+b.timeTo+' · '+(b.selectedDates||[]).map(displaySiteDate).join(', ');card.append(item)}}if(p.description&&p.description!==p.eventTitle){const source=document.createElement('div');source.className='note';source.style.cssText='white-space:pre-wrap;line-height:1.5;margin:6px 0';source.textContent=p.description;card.append(source)}
   const warning=document.createElement('p');warning.className='note';warning.style.margin='5px 0';warning.style.color=duplicate?'#426883':'#8a5700';
   warning.textContent=duplicate?(existing?'כבר קיים אירוע במערכת — לא ייווצר כרטיס כפול.':'פעילות כפולה באותו קובץ — תיובא פעם אחת בלבד'):possibleUpdate?'בקשה קיימת עם פרטים שונים — בדקו לפני יצירה':p.importIssues?.length?'לבדיקה: '+p.importIssues.join(' · '):'מוכן ליצירת כרטיס';
   card.append(warning);const impactNote=document.createElement('p');impactNote.className='note';impactNote.style.margin='5px 0';impactNote.textContent=p.noTransitImpact===true?'השפעה על תח״צ: לא':p.importImpactConfirmed?'השפעה על תח״צ: כן':'השפעה על תח״צ: טרם אומתה';card.append(impactNote);if(existing&&changes.some(c=>c.p===p)){const correction=document.createElement('p');correction.className='note';correction.style.color='#8a5700';correction.textContent='סימון ההשפעה בכרטיס הקיים שונה מהקובץ. ניתן לעדכן באמצעות הכפתור בתחתית.';card.append(correction)}
