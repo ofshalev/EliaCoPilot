@@ -55,7 +55,7 @@ app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=
  const d=req.body;
  const str=(v,n=4000)=>typeof v==='string'&&v.length<=n;
  const image=v=>str(v,8000000)&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
- if(!d||!['purple','brown','green'].includes(d.project)||!['pptx','pdf'].includes(d.format)||!['month','title','details','days','dates','hours'].every(k=>str(d[k]))||!Array.isArray(d.closures)||!Array.isArray(d.routes)||d.closures.length+d.routes.length>60||!d.closures.every(c=>c&&image(c.image)&&str(c.description)&&str(c.routes))||!d.routes.every(r=>r&&image(r.image)&&str(r.title)&&str(r.description)&&Array.isArray(r.rows)&&r.rows.length<=100&&r.rows.every(row=>Array.isArray(row)&&row.length===4&&row.every(v=>str(v,500)))))return res.sendStatus(400);
+ if(!d||!['purple','brown','green'].includes(d.project)||!['pptx','pdf'].includes(d.format)||!['month','title','details','days','dates','hours'].every(k=>str(d[k]))||!Array.isArray(d.closures)||!Array.isArray(d.routes)||d.closures.length+d.routes.length>60||!d.closures.every(c=>c&&image(c.image)&&str(c.description)&&str(c.routes))||!d.routes.every(r=>r&&image(r.image)&&str(r.title)&&str(r.description)&&(r.instructions===undefined||str(r.instructions,4000))&&(r.period===undefined||str(r.period,2000))&&Array.isArray(r.rows)&&r.rows.length<=100&&r.rows.every(row=>Array.isArray(row)&&row.length===4&&row.every(v=>str(v,500)))))return res.sendStatus(400);
  const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),run=promisify(execFile);
  let tmp;nativeBusy=true;
  try{
