@@ -117,7 +117,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 #routeSlide{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;direction:rtl}#routeSlideMap{position:relative;overflow:hidden;isolation:isolate;contain:paint;direction:ltr;flex:1 1 0;min-height:0;min-width:0;background:#e5eaf0;z-index:0}#routeSlideMap .leaflet-pane{left:0;right:auto;top:0}#routeSlideMap .leaflet-control-container{direction:ltr}.route-slide-head,.route-slide-meta,.route-slide-footer{flex:0 0 auto;position:relative;z-index:1;background:white}.deviation-tools{border-top:1px solid #dbe4ee;margin-top:14px;padding-top:12px}.deviation-tools select{width:100%;padding:7px;border:1px solid #cbd7e6;border-radius:6px;background:white}.deviation-tools button{padding:8px;font-size:12px}.deviation-tools button:disabled{opacity:.45;cursor:default}.deviation-list{display:grid;gap:5px;margin-top:8px;max-height:210px;overflow:auto}.deviation-row{border:1px solid #e2e8f0;padding:7px;border-radius:6px;font-size:12px}.deviation-tools .actions{margin:8px 0}.deviation-tools .active{background:#2864e2;color:white}.route-slide-map .leaflet-tooltip{direction:rtl}
  .route-slide-body{display:flex;direction:ltr;flex:1;min-height:0;gap:1.5%;margin:0 3%;overflow:hidden}.route-slide-body #routeSlideMap{flex:6 1 0;margin:0}.route-info{flex:4 1 0;direction:rtl;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:1.1cqw;color:#192f4b;font-size:1.4cqw}.route-info-heading{font-size:1.8cqw;font-weight:bold;border-bottom:1px solid #cbd7e6;padding-bottom:.3cqw}.route-stop-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:1.35cqw}.route-stop-table th,.route-stop-table td{border:1px solid white;padding:.45cqw;text-align:center;overflow-wrap:anywhere}.route-stop-table th{background:#a52b36;color:white}.route-stop-table th+th{background:#247a51}.route-stop-table td{background:#fae8e8}.route-stop-table td+td{background:#e5f2e9}.route-instructions{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}.route-info.compact .route-stop-table{font-size:1.1cqw}.route-info.compact .route-instructions{font-size:1.15cqw}</style></head>
 <body>
-<header><div><h1>Elia CoPilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><a href="events.html">חזרה לאירועים</a></header>
+<header><div><h1>Elia CoPilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a id="backToEvent" href="events.html" hidden>חזרה לאירוע</a><a href="events.html">חזרה לאירועים</a></div></header>
 <main>
 <div id="missing" class="panel missing" hidden>
 <h2>לא נמצא אירוע לעריכה</h2>
@@ -215,7 +215,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <script type="module">
 'use strict';
 const $=id=>document.getElementById(id);
-const eventId=new URLSearchParams(location.search).get('event');
+const eventId=new URLSearchParams(location.search).get('event');if(eventId){const link=document.getElementById('backToEvent');link.href='events.html?event='+encodeURIComponent(eventId);link.hidden=false;}
 let events=[];
 try{const res=await fetch('/api/events');if(!res.ok)throw Error('load');events=(await res.json()).events;}catch(e){alert('טעינת האירוע נכשלה');}
 const event=events.find(e=>e.id===eventId);
