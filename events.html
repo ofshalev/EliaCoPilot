@@ -1323,7 +1323,7 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  recordActiveSchedule();
  result.blockages=[primaryBlockage(),...[...$('additionalBlockages').children].map(extraBlockageData)];
  const blocks=[document.querySelector('.primary-blockage'),...$('additionalBlockages').children];
- result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis?.data?.calendarFiltered&&JSON.stringify(b.affectedRouteAnalysis.data.serviceDates)!==JSON.stringify(calendarDatesForSchedule(b)))b.affectedRouteAnalysis=null;});
+ result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());const range=scheduleDatesOf(b);b.dateFrom=range.from;b.dateTo=range.to;b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis?.data?.calendarFiltered&&JSON.stringify(b.affectedRouteAnalysis.data.serviceDates)!==JSON.stringify(calendarDatesForSchedule(b)))b.affectedRouteAnalysis=null;});
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
  result.eventTitle=result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
@@ -1447,7 +1447,7 @@ function renderEventDetails(row,e){
  if(e.eventStatus==='בוטל'&&e.cancellationComment){txt(tag(panel,'h4'),'סיבת הביטול');txt(tag(panel,'p','cancellation-comment'),e.cancellationComment)}
  if(e.description){txt(tag(panel,'h4'),'תיאור העבודה');txt(tag(panel,'p','inspection-description'),e.description)}
  const blocks=eventBlockages(e);
- blocks.forEach((b,i)=>{const section=tag(panel,'div','inspection-block');txt(tag(section,'h4'),'חסימה '+(i+1)+' — '+blockageTitle(b));const g=tag(section,'div','inspection-grid');field(g,'סוג עבודה',b.workType);field(g,'מתאריך',displaySiteDate(b.dateFrom));field(g,'עד תאריך',displaySiteDate(b.dateTo));field(g,'שעות', [b.timeFrom,b.timeTo].filter(Boolean).join('–'));const dates=[...new Set(b.selectedDates||[])].sort();if(dates.length){const schedule=tag(section,'div','inspection-dates');for(const d of dates){const h=b.dailyHours?.[d]||{};txt(tag(schedule,'span'),displaySiteDate(d)+' · '+[h.timeFrom||b.timeFrom,h.timeTo||b.timeTo].filter(Boolean).join('–'))}}
+ blocks.forEach((b,i)=>{const section=tag(panel,'div','inspection-block');txt(tag(section,'h4'),'חסימה '+(i+1)+' — '+blockageTitle(b));const g=tag(section,'div','inspection-grid');field(g,'סוג עבודה',b.workType);const range=scheduleDatesOf(b);field(g,'מתאריך',displaySiteDate(range.from));field(g,'עד תאריך',displaySiteDate(range.to));field(g,'שעות', [b.timeFrom,b.timeTo].filter(Boolean).join('–'));g.lastElementChild.lastElementChild.dir='ltr';const dates=[...new Set(b.selectedDates||[])].sort();if(dates.length){const schedule=tag(section,'div','inspection-dates');for(const d of dates){const h=b.dailyHours?.[d]||{};const chip=tag(schedule,'span');chip.dir='ltr';chip.textContent=displaySiteDate(d)+' · '+[h.timeFrom||b.timeFrom,h.timeTo||b.timeTo].filter(Boolean).join('–')}}
  field(g,'פוליגון',cleanSitePolygon(b.sitePolygon)?'נשמר':'טרם סומן');
  const moves=b.forbiddenMovements||[];if(moves.length){txt(tag(section,'h4'),'תנועות אסורות');for(const m of moves)txt(tag(section,'p'),movementLabelForInspection(m))}
  const deviations=b.routeDeviations||[];if(deviations.length){txt(tag(section,'h4'),'הסטות שמורות');for(const d of deviations)txt(tag(section,'p'),[d.route_short_name||d.routeShortName||d.routeNumber||d.route_id||d.routeId,d.agency_name||d.agencyName,d.exitStop?.stop_name||d.exitStop?.name,d.reentryStop?.stop_name||d.reentryStop?.name].filter(Boolean).join(' · ')||'הסטה שמורה')}
@@ -1532,6 +1532,7 @@ function cardWeekdayLabel(dates,from='',to='',continuous=false){
  const groups=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&number(sorted[j+1])-number(sorted[j])===1)j++;groups.push(i===j?day(sorted[i]):j-i>=7?'מיום '+day(sorted[i])+' עד יום '+day(sorted[j]):day(sorted[i])+'–'+day(sorted[j]));i=j+1}
  return 'ימים '+groups.join('+');
 }
+function nightDisplayDate(date,schedule,hours=schedule){return schedule.workType==='עבודות לילה'&&parseInt(hours.timeFrom,10)<12?dayPlus(date,-1):date;}
 function widestEventSpan(e){
  const blocks=eventBlockages(e),entries=[],workDates=[];
  let continuousRange=false;
@@ -1545,11 +1546,10 @@ function widestEventSpan(e){
    entries.push({start:a.timeFrom,end:a.timeTo,type:a.workType});
   }else{
    const dates=a.selectedDates||[];
-   workDates.push(...dates);
    for(const date of dates){
-    if(!from||date<from)from=date;
-    if(!to||date>to)to=date;
-    const h=a.dailyHours?.[date]||a;
+    const h=a.dailyHours?.[date]||a;const display=nightDisplayDate(date,a,h);workDates.push(display);
+    if(!from||display<from)from=display;
+    if(!to||display>to)to=display;
     entries.push({start:h.timeFrom,end:h.timeTo,type:a.workType});
    }
   }
@@ -1562,16 +1562,13 @@ function widestEventSpan(e){
  const values=entries.filter(x=>/^\d{2}:00$/.test(x.start||'')&&/^\d{2}:00$/.test(x.end||''));
  let start='',end='';
  if(values.length){
-  const overnight=values.some(x=>x.type==='עבודות לילה');
-  const startHour=Math.min(...values.map(x=>parseInt(x.start,10)));
-  const endHour=Math.max(...values.map(x=>{
-   let h=parseInt(x.end,10),a=parseInt(x.start,10);
-   return overnight&&h<=a?h+24:h;
-  }));
+  const offset=x=>x.type==='עבודות לילה'&&parseInt(x.start,10)<12?24:0;
+  const startHour=Math.min(...values.map(x=>parseInt(x.start,10)+offset(x)));
+  const endHour=Math.max(...values.map(x=>{let h=parseInt(x.end,10),a=parseInt(x.start,10);return h+offset(x)+(h<=a?24:0);}));
   start=hourText(startHour);end=hourText(endHour);
  }
  return {weekdays:cardWeekdayLabel(workDates,from,to,continuousRange),date:continuousRange?compactContinuousPeriod(from,to):workDates.length?compactWorkDates(workDates):compactContinuousPeriod(from,to),start,end,hasDay:entries.some(x=>x.type==='עבודות יום'),
-  unusualNight:entries.some(x=>x.type==='עבודות לילה'&&x.start!=='22:00')};
+  unusualNight:entries.some(x=>x.type==='עבודות לילה')&&start!=='22:00'};
 }
 function eventWorkStartDates(event){
  const dates=new Set();
