@@ -349,7 +349,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div class="event-list-heading"><h2>רשימת אירועים</h2><label class="impact-list-toggle"><input type="checkbox" id="showNoTransitImpact"> הצג אירועים ללא השפעה על תח״צ</label></div>
  <div class="toolbar">
  <div><label for="projectFilter">פרויקט</label><select id="projectFilter"><option value="">כל הפרויקטים</option><option value="הקו הסגול">הקו הסגול</option><option value="הקו החום">הקו החום</option><option value="הקו הירוק">הקו הירוק</option></select></div>
- <div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
+ <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
  <div id="eventsList" class="events-list"></div>
@@ -1384,7 +1384,7 @@ $('eventForm').onsubmit=async e=>{
  const stamp=new Date().toISOString(),savedId=editing||(crypto.randomUUID?crypto.randomUUID():'event-'+Date.now());
  if(editing){const idx=events.findIndex(x=>x.id===editing);if(idx>=0)events[idx]={...events[idx],...record,updatedAt:stamp}}
  else events.push({id:savedId,eventStatus:'מתוכנן',...record,createdAt:stamp,updatedAt:stamp});
- if(!await safeSave())return;const savedEvent=events.find(x=>x.id===savedId);closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';$('search').value='';if(savedEvent?.noTransitImpact===true)$('showNoTransitImpact').checked=true;const shown=selectedEventWeek==='current'?currentStart:nextStart;if(savedEvent&&!isEventInWeek(savedEvent,shown)&&isEventInWeek(savedEvent,selectedEventWeek==='current'?nextStart:currentStart)){setSelectedEventWeek(selectedEventWeek==='current'?'next':'current')}else render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
+ if(!await safeSave())return;const savedEvent=events.find(x=>x.id===savedId);closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';$('sectionFilter').value='';$('search').value='';if(savedEvent?.noTransitImpact===true)$('showNoTransitImpact').checked=true;const shown=selectedEventWeek==='current'?currentStart:nextStart;if(savedEvent&&!isEventInWeek(savedEvent,shown)&&isEventInWeek(savedEvent,selectedEventWeek==='current'?nextStart:currentStart)){setSelectedEventWeek(selectedEventWeek==='current'?'next':'current')}else render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
 };
 
 let inspectedEvent=null;
@@ -1630,7 +1630,9 @@ function presentationProgress(e){
  }
  return {score:unknown?0:total?Math.floor(100*done/total):100,total,done,unknown};
 }
+function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).map(e=>e.segment).filter(Boolean)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
 function render(){
+ refreshSectionFilter();
  const firstDay=selectedEventWeek==='next'?nextStart:currentStart;
  const targetWeek=weekNumber(firstDay);
 
@@ -1645,6 +1647,7 @@ function render(){
   if(!isEventInWeek(e,firstDay))return false;
   if(e.noTransitImpact===true&&!$('showNoTransitImpact').checked&&e.id!==editing)return false;
   if(project&&e.railLine!==project)return false;
+  if($('sectionFilter').value&&e.segment!==$('sectionFilter').value)return false;
   if(status&&e.eventStatus!==status)return false;
   return !term||[e.eventTitle,e.street,e.segment,e.workId,e.description,e.city,...eventBlockages(e).map(blockageTitle)].join(' ').toLowerCase().includes(term);
  });
@@ -1688,7 +1691,7 @@ function render(){
  }
  if(activeInline&&!$('formPanel').closest('.event-card')){ $('formPanel').hidden=true;editing=null;clearExtraBlockages(); }
 }
-for(const el of ['projectFilter','statusFilter','showNoTransitImpact','eventSort'])$(el).onchange=render;
+for(const el of ['projectFilter','sectionFilter','statusFilter','showNoTransitImpact','eventSort'])$(el).onchange=render;
 $('search').oninput=render;
 $('exportEvents').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,events},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='EliaCoPilot_Events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)};
 $('importEvents').onchange=async e=>{const file=e.target.files?.[0];if(!file||saving||revision===null)return;try{const obj=JSON.parse(await file.text());const incoming=Array.isArray(obj)?obj:obj.events;if(!Array.isArray(incoming))throw Error('קובץ לא תקין');if(!confirm('למזג את האירועים מהקובץ למאגר המשותף?'))return;const map=new Map(events.map(x=>[x.id,x]));for(const ev of incoming)if(ev&&typeof ev.id==='string'&&ev.eventTitle)map.set(ev.id,ev);events=[...map.values()];save();render()}catch(err){alert('שגיאה בייבוא: '+err.message)}e.target.value=''};
@@ -1746,7 +1749,7 @@ function initSiteImport(){
    card.append(note);
    if(current||next){const btn=document.createElement('button');btn.type='button';btn.className='alt';btn.textContent='הצג את הכרטיס הקיים';btn.onclick=()=>{
     if(!$('formPanel').hidden){if(!confirm('לסגור את העריכה? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}
-    $('search').value='';$('projectFilter').value='';$('statusFilter').value='';if(existing.noTransitImpact===true)$('showNoTransitImpact').checked=true;
+    $('search').value='';$('projectFilter').value='';$('sectionFilter').value='';$('statusFilter').value='';if(existing.noTransitImpact===true)$('showNoTransitImpact').checked=true;
     setSelectedEventWeek(active?selectedEventWeek:current?'current':'next');
     const row=[...$('eventsList').children].find(x=>x.dataset.eventId===existing.id);
     if(row){row.scrollIntoView({block:'center',behavior:'smooth'});row.animate?.([{outline:'3px solid #2563eb'},{outline:'3px solid transparent'}],{duration:2000});}else $('workImportMessage').textContent='הכרטיס קיים אך אינו מופיע ברשימה לאחר הסרת הסינונים.';
@@ -1772,7 +1775,7 @@ function initSiteImport(){
   try{await save()}catch(err){$('siteImportStatus').textContent='שגיאה בשמירת האירועים: '+err.message;return}
   const completedKeys=new Set(selected.map(p=>p.importKey));const remaining=proposals.filter(p=>!completedKeys.has(p.importKey)&&!events.some(x=>importDuplicate(x,p)));
   if(remaining.length){pendingSiteImport={...pendingSiteImport,proposals:remaining};localStorage.setItem(SITE_PENDING_KEY,JSON.stringify(pendingSiteImport));}else{localStorage.removeItem(SITE_PENDING_KEY);pendingSiteImport=null;panel.hidden=true;}
-  $('statusFilter').value='';$('projectFilter').value='';$('search').value='';if(created.length&&!created.some(e=>isEventInWeek(e,nextStart))&&created.some(e=>isEventInWeek(e,currentStart)))$('selectCurrentWeek').click();render();const visibleWeek=selectedEventWeek==='next'?nextStart:currentStart;const outside=created.filter(e=>!isEventInWeek(e,visibleWeek)).length;$('workImportMessage').textContent='נוצרו '+added+' כרטיסים'+(outside?' · '+outside+' מחוץ לשבוע המוצג.':'');$('siteImportStatus').textContent=$('workImportMessage').textContent;if(remaining.length)initSiteImport();
+  $('statusFilter').value='';$('projectFilter').value='';$('sectionFilter').value='';$('search').value='';if(created.length&&!created.some(e=>isEventInWeek(e,nextStart))&&created.some(e=>isEventInWeek(e,currentStart)))$('selectCurrentWeek').click();render();const visibleWeek=selectedEventWeek==='next'?nextStart:currentStart;const outside=created.filter(e=>!isEventInWeek(e,visibleWeek)).length;$('workImportMessage').textContent='נוצרו '+added+' כרטיסים'+(outside?' · '+outside+' מחוץ לשבוע המוצג.':'');$('siteImportStatus').textContent=$('workImportMessage').textContent;if(remaining.length)initSiteImport();
  };
  $('discardSiteEvents').onclick=()=>{if(!confirm('לבטל את טיוטות הייבוא?'))return;localStorage.removeItem(SITE_PENDING_KEY);pendingSiteImport=null;panel.hidden=true};
  if(location.search.includes('reviewSiteImport=1'))panel.scrollIntoView({block:'start'});
