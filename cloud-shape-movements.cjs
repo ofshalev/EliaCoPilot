@@ -7,7 +7,7 @@ function geometry(ring){
  function intervals(a,b){const v=sub(b,a),cuts=[0,1];for(let i=1;i<poly.length;i++){const c=poly[i-1],w=sub(poly[i],c),d=cross(v,w);if(Math.abs(d)<1e-9)continue;const q=sub(c,a),t=cross(q,w)/d,u=cross(q,v)/d;if(t>0&&t<1&&u>=0&&u<=1)cuts.push(t)}cuts.sort((a,b)=>a-b);const out=[];for(let i=1;i<cuts.length;i++){const l=cuts[i-1],r=cuts[i],m=(l+r)/2;if(r-l>1e-9&&inside([a[0]+v[0]*m,a[1]+v[1]*m]))out.push([l,r])}return out}
  function clips(coords){const pts=coords.map(project),cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+dist(pts[i],pts[i-1]));const ranges=[];for(let i=1;i<pts.length;i++){const len=cum[i]-cum[i-1];if(len<.001)continue;for(const [a,b] of intervals(pts[i-1],pts[i])){const l=cum[i-1]+a*len,r=cum[i-1]+b*len,last=ranges.at(-1);if(last&&l-last[1]<.05)last[1]=r;else ranges.push([l,r])}}
  function at(d){let i=1;while(i<cum.length-1&&cum[i]<d)i++;const len=cum[i]-cum[i-1],t=len?(d-cum[i-1])/len:0;return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t]}
- return ranges.filter(([a,b])=>b-a>.05).map(([a,b])=>{const start=Math.max(0,a-100),end=Math.min(cum.at(-1),b+100),path=[at(start),...pts.filter((p,i)=>cum[i]>start&&cum[i]<end),at(end)];const samples=Array.from({length:9},(_,i)=>at(start+(end-start)*i/8));return {path:path.map(unproject),samples,insideLength:b-a}})}
+ return ranges.filter(([a,b])=>b-a>.05).map(([a,b])=>{const start=Math.max(0,a-100),end=Math.min(cum.at(-1),b+100),path=[at(start),...pts.filter((p,i)=>cum[i]>start&&cum[i]<end),at(end)];const samples=Array.from({length:9},(_,i)=>at(start+(end-start)*i/8));return {path:path.map(unproject),samples,insideLength:b-a,entryDistance:a,exitDistance:b}})}
  return {clips};
 }
 function register(app,pool,user){
@@ -55,4 +55,27 @@ function register(app,pool,user){
  }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('polygon shapes',e.code||e.message);return res.status(503).json({status:'error',error:e.code==='57014'||/timeout/i.test(e.message)?'query_timeout':'analysis_failed'})}finally{client.release()}
  });
 }
-module.exports={register,geometry};
+
+// Conservative passage intervals: project each ordered stop onto the route geometry.
+// Missing or ambiguous matches are retained for manual verification, not silently excluded.
+function passageRanges(coords,stops,ring){
+ const geo=geometry(ring),clips=geo.clips(coords);if(!clips.length)return null;
+ const lat=ring.reduce((a,p)=>a+p[1],0)/ring.length,sx=111320*Math.cos(lat*Math.PI/180),sy=111320,origin=coords[0];
+ const project=p=>[(p[0]-origin[0])*sx,(p[1]-origin[1])*sy],pts=coords.map(project),cum=[0];
+ for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ let prev=0;const positions=[];
+ for(const st of stops){
+  if(st.lon==null||st.lat==null)return null;
+  const p=project([Number(st.lon),Number(st.lat)]);let best=null;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)continue;const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)),pos=cum[i-1]+t*Math.sqrt(l);if(pos<prev-5)continue;const err=Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);if(!best||err<best.err)best={pos,err}}
+  if(!best||best.err>100)return null;prev=Math.max(prev,best.pos);positions.push(prev);
+ }
+ // Geometry uses mean polygon latitude; rescale via same projection for crossing distances.
+ // Difference in local projection is negligible, but use the identical scale above.
+ const ranges=[];
+ for(const clip of clips){let a=-1,b=-1;for(let i=0;i<positions.length;i++){if(positions[i]<=clip.entryDistance+1)a=i;if(b<0&&positions[i]>=clip.exitDistance-1)b=i}
+  if(a<0||b<0||a>b)return null;ranges.push([a,b]);
+ }
+ return ranges;
+}
+module.exports={register,geometry,passageRanges};
