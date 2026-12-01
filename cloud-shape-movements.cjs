@@ -32,15 +32,27 @@ function register(app,pool,user){
  const key=String(snapshot.rows[0].sha256)+'/'+String(snapshot.rows[0].imported_at);
  const boxes=await getBounds(key,client);
  const ids=boxes.filter(r=>Number(r.west)<=bounds[2]&&Number(r.east)>=bounds[0]&&Number(r.south)<=bounds[3]&&Number(r.north)>=bounds[1]).map(r=>r.shape_id);
- if(ids.length>1500){await client.query('ROLLBACK');return res.status(422).json({error:'too_many_shapes'})}
- const rows=await client.query({text:"SELECT shape_id,shape_pt_lon x,shape_pt_lat y FROM elia_gtfs.shapes WHERE shape_id=ANY($1::text[]) ORDER BY shape_id,shape_pt_sequence LIMIT 400001",values:[ids],query_timeout:60000});
+ if(ids.length>5000){await client.query('ROLLBACK');return res.status(422).json({error:'too_many_shapes'})}
+ const rows=await client.query({text:`WITH points AS (
+ SELECT shape_id,shape_pt_sequence,shape_pt_lon x,shape_pt_lat y,
+ lag(shape_pt_lon) OVER w px,lag(shape_pt_lat) OVER w py,
+ lead(shape_pt_lon) OVER w nx,lead(shape_pt_lat) OVER w ny
+ FROM elia_gtfs.shapes WHERE shape_id=ANY($1::text[])
+ WINDOW w AS (PARTITION BY shape_id ORDER BY shape_pt_sequence)
+ ), flags AS (
+ SELECT *, CASE WHEN (least(x,px)<= $4 AND greatest(x,px)>= $2 AND least(y,py)<= $5 AND greatest(y,py)>= $3)
+ OR (least(x,nx)<= $4 AND greatest(x,nx)>= $2 AND least(y,ny)<= $5 AND greatest(y,ny)>= $3) THEN 1 ELSE 0 END keep FROM points
+ ), runs AS (
+ SELECT *, sum(CASE WHEN keep=0 THEN 1 ELSE 0 END) OVER (PARTITION BY shape_id ORDER BY shape_pt_sequence) AS run FROM flags
+ )
+ SELECT shape_id,run,x,y FROM runs WHERE keep=1 ORDER BY shape_id,shape_pt_sequence LIMIT 400001`,values:[ids,bounds[0]-.003,bounds[1]-.003,bounds[2]+.003,bounds[3]+.003],query_timeout:60000});
  await client.query('COMMIT');if(rows.rows.length>400000)return res.status(422).json({error:'too_many_points'});
- const shapes=new Map();for(const r of rows.rows){if(!shapes.has(r.shape_id))shapes.set(r.shape_id,[]);if(r.x!=null&&r.y!=null)shapes.get(r.shape_id).push([Number(r.x),Number(r.y)])}
+ const shapes=new Map();for(const r of rows.rows){const key=JSON.stringify([r.shape_id,r.run]);if(!shapes.has(key))shapes.set(key,{id:r.shape_id,coords:[]});if(r.x!=null&&r.y!=null)shapes.get(key).coords.push([Number(r.x),Number(r.y)])}
  const geo=geometry(ring),groups=[];
- for(const [id,coords] of shapes){if(coords.length<2)continue;for(const c of geo.clips(coords)){let g=groups.find(g=>g.samples.every((p,i)=>Math.hypot(p[0]-c.samples[i][0],p[1]-c.samples[i][1])<=12));if(!g){g={samples:c.samples,path:c.path,shapeIds:new Set(),insideLength:c.insideLength};groups.push(g)}g.shapeIds.add(id)}}
+ for(const {id,coords} of shapes.values()){if(coords.length<2)continue;for(const c of geo.clips(coords)){let g=groups.find(g=>g.samples.every((p,i)=>Math.hypot(p[0]-c.samples[i][0],p[1]-c.samples[i][1])<=12));if(!g){g={samples:c.samples,path:c.path,shapeIds:new Set(),insideLength:c.insideLength};groups.push(g)}g.shapeIds.add(id)}}
  if(groups.length>200)return res.status(422).json({error:'too_many_movements'});
  return res.json({status:'ready',movements:groups.map(g=>({id:crypto.createHash('sha256').update(JSON.stringify([...g.shapeIds].sort())+JSON.stringify(g.path)).digest('hex').slice(0,20),path:g.path,shapeIds:[...g.shapeIds].sort(),insideLength:Math.round(g.insideLength)}))});
- }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('polygon shapes',e.code||e.message);return res.status(503).json({status:'error'})}finally{client.release()}
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('polygon shapes',e.code||e.message);return res.status(503).json({status:'error',error:e.code==='57014'||/timeout/i.test(e.message)?'query_timeout':'analysis_failed'})}finally{client.release()}
  });
 }
 module.exports={register,geometry};
