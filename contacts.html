@@ -72,15 +72,15 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
  <form id="personForm" class="entry-grid">
   <div><label for="personName">שם</label><input id="personName" required placeholder="שם מלא"></div>
   <div><label for="personRole">תפקיד</label><input id="personRole" placeholder="מנהל מקטע / מנהל ביצוע"></div><div><label for="personEmail">מייל</label><input id="personEmail" required type="email" dir="ltr" placeholder="name@example.com"></div>
-  <div><label for="personAffiliation">שיוך</label><select id="personAffiliation" required></select></div>
+  <div><label for="personPhone">טלפון</label><input id="personPhone" type="tel" dir="ltr" maxlength="100" placeholder="050-1234567"></div><div><label for="personAffiliation">שיוך</label><select id="personAffiliation" required></select></div>
   <div><label for="personProject">פרוייקט</label><input id="personProject" placeholder="הקו הסגול / הקו הירוק"></div><div><label for="personSegment">מקטע</label><input id="personSegment" placeholder="PLW1.7; PLW1.8"></div><button type="submit" id="personSave">הוסף נמען</button>
  </form>
  <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול עריכה</button></div>
  <div class="toolbar">
-  <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, פרוייקט, מקטע או תפקיד"></div>
+  <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, טלפון, פרוייקט, מקטע או תפקיד"></div>
   <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
  </div>
- <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>תפקיד</th><th>מייל</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
+ <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>תפקיד</th><th>מייל</th><th>טלפון</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
 </section>
 <section id="groupsPanel" role="tabpanel" class="card" hidden>
  <h2>קבוצות נמענים</h2>
@@ -102,7 +102,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 </section>
 <section class="card">
  <h2>גיבוי והעברה</h2>
- <p class="help">הנמענים והקבוצות נשמרים במסד הנתונים המרכזי ומשותפים למשתמשים המורשים. מומלץ לשמור גיבוי במקום עבודה מאובטח; הוא מכיל כתובות מייל ושמות.</p>
+ <p class="help">הנמענים והקבוצות נשמרים במסד הנתונים המרכזי ומשותפים למשתמשים המורשים. מומלץ לשמור גיבוי במקום עבודה מאובטח; הוא מכיל כתובות מייל, שמות ומספרי טלפון.</p>
  <div class="actions"><button id="export" type="button" class="alt">הורד גיבוי JSON</button><label class="uploadLabel">טען גיבוי JSON<input type="file" id="import" accept=".json,application/json"></label></div>
 </section>
 </main>
@@ -181,15 +181,15 @@ function renderPeople(){
  $('peopleCount').textContent='('+data.people.length+')';
  const search=$('personSearch').value.trim().toLowerCase(),aff=$('affiliationFilter').value;
  const table=$('peopleRows');table.replaceChildren();
- const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'people')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
- if(!people.length){const row=table.insertRow(),cell=row.insertCell();cell.colSpan=7;cell.className='empty';cell.textContent='לא נמצאו נמענים';return}
+ const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'people')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.phone||'')+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
+ if(!people.length){const row=table.insertRow(),cell=row.insertCell();cell.colSpan=8;cell.className='empty';cell.textContent='לא נמצאו נמענים';return}
  for(const p of people){
   const row=table.insertRow();
   row.insertCell().textContent=p.name;row.insertCell().textContent=p.role||'';
-  const email=row.insertCell();email.textContent=p.email;email.dir='ltr';
+  const email=row.insertCell();email.textContent=p.email;email.dir='ltr';const phone=row.insertCell();phone.textContent=p.phone||'';phone.dir='ltr';
   row.insertCell().textContent=p.affiliation||'לא הוגדר';row.insertCell().textContent=p.project||'';row.insertCell().textContent=p.segment||'';
   const actions=row.insertCell();
-  const edit=document.createElement('button');edit.className='alt small-btn';edit.textContent='ערוך';edit.onclick=()=>{editing=p.id;$('personName').value=p.name;$('personEmail').value=p.email;$('personAffiliation').value=p.affiliation;$('personProject').value=p.project||'';$('personSegment').value=p.segment||'';$('personRole').value=p.role||'';$('personSave').textContent='שמור שינויים';$('cancelEdit').hidden=false;$('personName').focus()};
+  const edit=document.createElement('button');edit.className='alt small-btn';edit.textContent='ערוך';edit.onclick=()=>{editing=p.id;$('personName').value=p.name;$('personEmail').value=p.email;$('personPhone').value=p.phone||'';$('personAffiliation').value=p.affiliation;$('personProject').value=p.project||'';$('personSegment').value=p.segment||'';$('personRole').value=p.role||'';$('personSave').textContent='שמור שינויים';$('cancelEdit').hidden=false;$('personName').focus()};
   const del=document.createElement('button');del.className='danger small-btn';del.textContent='מחק';del.onclick=async()=>{if(!confirm('למחוק את '+p.name+' מכל הקבוצות?'))return;data.people=data.people.filter(x=>x.id!==p.id);for(const g of data.groups){g.to=g.to.filter(x=>x!==p.id);g.cc=g.cc.filter(x=>x!==p.id)}if(!await persist())return;renderAll();message('הנמען הוסר')};
   actions.append(edit,del);
  }
@@ -197,11 +197,11 @@ function renderPeople(){
 function resetForm(){editing=null;$('personForm').reset();$('personSave').textContent='הוסף נמען';$('cancelEdit').hidden=true}
 $('personForm').onsubmit=async e=>{
  e.preventDefault();
- const name=$('personName').value.trim(),email=emailKey($('personEmail').value),affiliation=$('personAffiliation').value,project=$('personProject').value.trim(),segment=$('personSegment').value.trim(),role=$('personRole').value.trim();
+ const name=$('personName').value.trim(),email=emailKey($('personEmail').value),affiliation=$('personAffiliation').value,project=$('personProject').value.trim(),segment=$('personSegment').value.trim(),role=$('personRole').value.trim(),phone=$('personPhone').value.trim();
  if(!name||!email||!affiliation){message('יש למלא שם, מייל ושיוך');return}
  if(data.people.some(p=>emailKey(p.email)===email&&p.id!==editing)){message('כתובת המייל כבר קיימת במאגר');return}
- if(editing){const p=data.people.find(p=>p.id===editing);if(p)Object.assign(p,{name,email,affiliation,project,segment,role})}
- else data.people.push({id:id(),name,email,affiliation,project,segment,role});
+ if(editing){const p=data.people.find(p=>p.id===editing);if(p)Object.assign(p,{name,email,affiliation,project,segment,role,phone})}
+ else data.people.push({id:id(),name,email,affiliation,project,segment,role,phone});
  if(!await persist())return;resetForm();renderAll();message('פרטי הנמען נשמרו');
 };
 $('cancelEdit').onclick=resetForm;
@@ -219,11 +219,11 @@ function renderMembers(){
  refreshContactFilters('member');
  const list=$('memberRows');list.replaceChildren();const g=chosenGroup();
  const search=$('memberSearch').value.toLowerCase().trim(),aff=$('memberAffiliation').value;
- const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'member')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
+ const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'member')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.phone||'')+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
  if(!people.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='לא נמצאו נמענים. ניתן להוסיף אותם בלשונית נמענים אישיים.';list.append(empty);return}
  for(const p of people){
   const row=document.createElement('div');row.className='member-row';
-  const who=document.createElement('div');who.className='identity';const name=document.createElement('strong');name.textContent=p.name;const details=document.createElement('small');details.textContent=' · '+(p.affiliation||'לא הוגדר')+' · '+p.email;who.append(name,details);row.append(who);
+  const who=document.createElement('div');who.className='identity';const name=document.createElement('strong');name.textContent=p.name;const details=document.createElement('small');details.textContent=' · '+(p.affiliation||'לא הוגדר')+' · '+p.email+(p.phone?' · '+p.phone:'');who.append(name,details);row.append(who);
   for(const key of ['to','cc']){
    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=(g[key]||[]).includes(p.id);check.setAttribute('aria-label',(key==='to'?'אל':'עותק')+' — '+p.name);
    check.onchange=async()=>{g[key]=check.checked?[...new Set([...(g[key]||[]),p.id])]:(g[key]||[]).filter(x=>x!==p.id);if(!await persist())return;renderGroups()};
@@ -263,8 +263,8 @@ $('import').onchange=async e=>{
   for(const p of imported.people){
    if(!p||!p.email)continue;
    const key=emailKey(p.email),existing=existingEmails.get(key);
-   if(existing){const oldName=String(existing.name||'').trim(),newName=String(p.name||'').trim(),placeholder=n=>!n||emailKey(n)===key||emailKey(n)===key.split('@')[0];if(placeholder(oldName)&&!placeholder(newName))existing.name=newName;if(!String(existing.affiliation||'').trim()&&String(p.affiliation||'').trim())existing.affiliation=String(p.affiliation).trim();const beforeTags=[existing.project||'',existing.segment||''].join('|');for(const field of ['project','segment']){const values=[...new Set([existing[field],p[field]].flatMap(v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean)))];existing[field]=values.join('; ')}if(beforeTags!==[existing.project||'',existing.segment||''].join('|'))enriched++;if(!String(existing.role||'').trim()&&String(p.role||'').trim())existing.role=String(p.role).trim();idMap.set(p.id,existing.id);merged++;continue}
-   const newPerson={id:id(),name:String(p.name||key.split('@')[0]),email:key,affiliation:String(p.affiliation||''),project:String(p.project||''),segment:String(p.segment||''),role:String(p.role||'')};
+   if(existing){const oldName=String(existing.name||'').trim(),newName=String(p.name||'').trim(),placeholder=n=>!n||emailKey(n)===key||emailKey(n)===key.split('@')[0];if(placeholder(oldName)&&!placeholder(newName))existing.name=newName;if(!String(existing.affiliation||'').trim()&&String(p.affiliation||'').trim())existing.affiliation=String(p.affiliation).trim();const beforeTags=[existing.project||'',existing.segment||''].join('|');for(const field of ['project','segment']){const values=[...new Set([existing[field],p[field]].flatMap(v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean)))];existing[field]=values.join('; ')}if(beforeTags!==[existing.project||'',existing.segment||''].join('|'))enriched++;if(!String(existing.role||'').trim()&&String(p.role||'').trim())existing.role=String(p.role).trim();if(!String(existing.phone||'').trim()&&String(p.phone||'').trim())existing.phone=String(p.phone).trim().slice(0,100);idMap.set(p.id,existing.id);merged++;continue}
+   const newPerson={id:id(),name:String(p.name||key.split('@')[0]),email:key,affiliation:String(p.affiliation||''),project:String(p.project||''),segment:String(p.segment||''),role:String(p.role||''),phone:String(p.phone||'').trim().slice(0,100)};
    data.people.push(newPerson);existingEmails.set(key,newPerson);idMap.set(p.id,newPerson.id);added++;
   }
   for(const g of imported.groups){
