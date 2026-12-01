@@ -1991,6 +1991,6 @@ function initSiteImport(){
  if(location.search.includes('reviewSiteImport=1'))panel.scrollIntoView({block:'start'});
 }
 
-loadCloud().then(()=>{render();initSiteImport()}).catch(()=>alert('טעינת האירועים נכשלה. יש לרענן את הדף.'));
+loadCloud().then(()=>{const id=new URLSearchParams(location.search).get('event');const target=id&&events.find(e=>e.id===id);if(target){if(!isEventInWeek(target,nextStart)&&isEventInWeek(target,currentStart))selectedEventWeek='current';$('selectNextWeek').setAttribute('aria-pressed',String(selectedEventWeek==='next'));$('selectCurrentWeek').setAttribute('aria-pressed',String(selectedEventWeek==='current'));if(target.noTransitImpact)$('showNoTransitImpact').checked=true;}render();initSiteImport();if(target){const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(row)inspectEvent(id);else alert('האירוע אינו בשבוע הנוכחי או הבא');}else if(id)alert('האירוע לא נמצא');}).catch(()=>alert('טעינת האירועים נכשלה. יש לרענן את הדף.'));
 </script>
 </body></html>
