@@ -1,5 +1,5 @@
 const {isDeepStrictEqual:eq}=require('node:util');
-const fields={eventTitle:'כותרת',railLine:'פרויקט',segment:'מקטע',city:'עיר',eventStatus:'סטטוס',description:'תיאור',workId:'מספר עבודה',requestNumber:'מספר בקשה',planNumber:'מספר תוכנית',noTransitImpact:'השפעה על תח״צ',hasPpt:'מצגת',hasTable:'טבלה מסכמת',hasSigns:'שלטים',hasWord:'Word',hasEmail:'מייל'};
+const fields={eventTitle:'כותרת',railLine:'פרויקט',segment:'מקטע',city:'עיר',eventStatus:'סטטוס',cancellationComment:'סיבת הביטול',description:'תיאור',workId:'מספר עבודה',requestNumber:'מספר בקשה',planNumber:'מספר תוכנית',noTransitImpact:'השפעה על תח״צ',hasPpt:'מצגת',hasTable:'טבלה מסכמת',hasSigns:'שלטים',hasWord:'Word',hasEmail:'מייל'};
 const scheduleKeys=['workType','selectedDates','dateFrom','dateTo','timeFrom','timeTo','dailyHours'];
 const locationKeys=['locationType','street','fromStreet','toStreet','crossStreets','bothDirections','direction'];
 const blockList=e=>Array.isArray(e.blockages)&&e.blockages.length?e.blockages:[e];
@@ -49,6 +49,7 @@ function register(app,pool,user){
   const client=await pool.connect();try{await client.query('BEGIN');
   const prior=(await client.query('SELECT revision::text,events FROM cloud_event_state WHERE id=1 FOR UPDATE')).rows[0];
   if(!prior||prior.revision!==revision){await client.query('ROLLBACK');return res.status(409).json({error:'revision_conflict'})}
+  const previousById=new Map(prior.events.map(e=>[e.id,e]));for(const e of events){const old=previousById.get(e.id);if(e.eventStatus==='בוטל'&&(old?.eventStatus!=='בוטל'||e.cancellationComment!==old?.cancellationComment)){if(typeof e.cancellationComment!=='string'||!e.cancellationComment.trim()||e.cancellationComment.length>2000){await client.query('ROLLBACK');return res.status(400).json({error:'cancellation_reason_required'})}e.cancellationComment=e.cancellationComment.trim();e.cancelledAt=old?.eventStatus==='בוטל'&&old.cancelledAt?old.cancelledAt:new Date().toISOString();}}
   const audit=auditRows(prior.events,events);
   const {rows}=await client.query('UPDATE cloud_event_state SET events=$1::jsonb,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=1 AND revision=$3 RETURNING revision::text',[JSON.stringify(events),u.username,revision]);
   if(!rows.length){await client.query('ROLLBACK');return res.status(409).json({error:'revision_conflict'})}
