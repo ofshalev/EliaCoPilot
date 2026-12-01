@@ -103,7 +103,7 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 <section class="card">
  <h2>גיבוי והעברה</h2>
  <p class="help">הנמענים והקבוצות נשמרים במסד הנתונים המרכזי ומשותפים למשתמשים המורשים. מומלץ לשמור גיבוי במקום עבודה מאובטח; הוא מכיל כתובות מייל, שמות ומספרי טלפון.</p>
- <div class="actions"><button id="export" type="button" class="alt">הורד גיבוי JSON</button><label class="uploadLabel">טען גיבוי JSON<input type="file" id="import" accept=".json,application/json"></label></div>
+ <div class="actions"><label class="uploadLabel">עדכן טלפונים לפי מייל<input type="file" id="phoneImport" accept=".json,application/json"></label><button id="export" type="button" class="alt">הורד גיבוי JSON</button><label class="uploadLabel">טען גיבוי JSON<input type="file" id="import" accept=".json,application/json"></label></div>
 </section>
 </main>
 <script>
@@ -250,6 +250,7 @@ $('export').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='EliaCoPilot_Contacts_Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 };
+$('phoneImport').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const o=JSON.parse(await file.text());if(o.type!=='elia-phone-updates'||!Array.isArray(o.contacts)||o.contacts.length>20000)throw Error('קובץ עדכון לא תקין');const pairs=new Map();for(const p of o.contacts){if(!p||typeof p.email!=='string'||typeof p.phone!=='string'||!/^0\d{1,2}-\d{7}$/.test(p.phone))continue;const k=emailKey(p.email);if(pairs.has(k)&&pairs.get(k)!==p.phone)pairs.set(k,null);else if(!pairs.has(k))pairs.set(k,p.phone)}const matches=data.people.filter(p=>pairs.get(emailKey(p.email)));const updates=matches.filter(p=>!String(p.phone||'').trim());if(!confirm('נמצאו '+matches.length+' נמענים תואמים. לעדכן '+updates.length+' מספרי טלפון חסרים בלבד? לא יתווספו נמענים חדשים.'))return;for(const p of updates)p.phone=pairs.get(emailKey(p.email));if(updates.length&&!await persist())return;renderAll();message('עודכנו '+updates.length+' מספרי טלפון מתוך '+matches.length+' נמענים תואמים. מספרים קיימים נשמרו.')}catch(err){message('שגיאה בעדכון טלפונים: '+err.message)}finally{e.target.value=''}};
 $('import').onchange=async e=>{
  const file=e.target.files?.[0];if(!file)return;
  try{
