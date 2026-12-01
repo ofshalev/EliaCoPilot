@@ -48,6 +48,12 @@ app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
 });
 
 
+const presentationArtworkCache=new Map();
+app.get('/api/presentation/backgrounds/:project',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ const project=req.params.project;if(!['purple','brown','green'].includes(project))return res.sendStatus(400);
+ try{if(!presentationArtworkCache.has(project)){const run=require('node:util').promisify(require('node:child_process').execFile);const {stdout}=await run('python',[path.join(__dirname,'presentation-backgrounds.py'),project],{timeout:15000,maxBuffer:24*1024*1024});presentationArtworkCache.set(project,JSON.parse(stdout));}res.json(presentationArtworkCache.get(project));}catch(e){console.error('Template background extraction failed',e.message);res.sendStatus(500)}
+});
 let nativeBusy=false;
 app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
