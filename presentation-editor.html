@@ -308,7 +308,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  const blockTitle=b=>{
   const street=(b.street||'').trim();
   if(b.locationType==='צומת')return 'צומת '+[street,...(b.crossStreets||[])].filter(Boolean).join(' / ');
-  return (street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:'')+(b.bothDirections?' בשני הכיוונים':'')).trim();
+  return (street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:'')+(b.bothDirections||b.direction==='שני הכיוונים'?' בשני הכיוונים':b.direction?' '+b.direction:'')).trim();
  };
  const location=blocks.length>1?[...new Set(blocks.map(b=>b.street).filter(Boolean))].join('–'):(event.importSource&&blocks[0].street&&(blocks[0].fromStreet&&blocks[0].toStreet||blocks[0].locationType==='צומת'&&blocks[0].crossStreets?.length)?blockTitle(blocks[0]):event.eventTitle||blockTitle(blocks[0]));
  const month=first?new Intl.DateTimeFormat('he-IL',{month:'long',year:'numeric'}).format(new Date(first+'T12:00:00')):'—';
@@ -370,7 +370,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  const blockText=b=>{
   const street=b.street||'';
   if(b.locationType==='צומת')return 'חסימת צומת '+[street,...(b.crossStreets||[])].filter(Boolean).join(' / ');
-  return 'חסימת '+street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:'')+(b.bothDirections?' בשני הכיוונים':'');
+  return 'חסימת '+street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:'')+(b.bothDirections||b.direction==='שני הכיוונים'?' בשני הכיוונים':b.direction?' '+b.direction:'');
  };
  const CITY_CENTERS={
   'תל אביב':[32.071,34.779],'תל אביב-יפו':[32.071,34.779],
