@@ -4,7 +4,7 @@ async function initialize(pool){
 function valid(d){
  if(!d||d.version!==2||!Array.isArray(d.people)||!Array.isArray(d.groups)||!Array.isArray(d.affiliations)||!d.groups.length||d.people.length>20000||d.groups.length>2000)return false;
  const str=x=>typeof x==='string'&&x.length<=2000;
- if(!d.people.every(p=>p&&[p.id,p.name,p.email,p.affiliation].every(str))||!d.affiliations.every(str))return false;
+ if(!d.people.every(p=>p&&[p.id,p.name,p.email,p.affiliation].every(str)&&(p.phone===undefined||(typeof p.phone==='string'&&p.phone.length<=100)))||!d.affiliations.every(str))return false;
  const ids=new Set(d.people.map(p=>p.id));
  return ids.size===d.people.length&&new Set(d.groups.map(g=>g?.id)).size===d.groups.length&&d.groups.every(g=>g&&str(g.id)&&str(g.name)&&[g.to,g.cc].every(a=>Array.isArray(a)&&a.every(x=>ids.has(x))));
 }
