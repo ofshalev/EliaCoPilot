@@ -1654,20 +1654,29 @@ function refreshCopyControls(){
  for(const cb of $('eventsList').querySelectorAll('.event-copy-check')){cb.hidden=!eventSelectionMode;cb.checked=selectedCopyEvents.has(cb.value);}
 }
 function eventDetailsForCopy(e,index){
- const span=widestEventSpan(e),request=eventRequestNumber(e),plan=eventPlanNumber(e);
- const lines=[(index+1)+'. '+[e.railLine,e.segment,e.city].filter(Boolean).join(' | '),e.eventTitle||multiBlockageTitle(eventBlockages(e)),[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:''].filter(Boolean).join(' | '),'סטטוס: '+(e.eventStatus||'מתוכנן')];
- if(request)lines.push('מספר בקשה: '+request);if(plan)lines.push('מספר תוכנית: '+plan);
- if(e.eventStatus==='בוטל'&&e.cancellationComment)lines.push('סיבת הביטול: '+e.cancellationComment);
- const blocks=eventBlockages(e);
+ const blocks=eventBlockages(e),span=widestEventSpan(e);
+ const summary=[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:''].filter(Boolean).join(' | ');
+ const lines=[(index+1)+'. '+[e.railLine,e.segment,e.city].filter(Boolean).join(' | '),e.eventTitle||multiBlockageTitle(blocks),summary];
+ if(e.eventStatus==='בוטל')lines.push('בוטל'+(e.cancellationComment?' — '+e.cancellationComment:''));
  for(const [i,b] of blocks.entries()){
-  const a=scheduleForBlockage(b,e);lines.push('חסימה '+(i+1)+': '+(blockageTitle(b)||b.sourceDescription||'מיקום טרם הוגדר'));
-  if(b.planNumber&&b.planNumber!==plan)lines.push('תוכנית: '+b.planNumber);
-  if(a.workType==='עבודות רצופות'){lines.push('עבודות ברצף: '+displaySiteDate(a.dateFrom)+' '+a.timeFrom+' עד '+displaySiteDate(a.dateTo)+' '+a.timeTo);}
-  else{const groups=new Map();for(const d of [...new Set(a.selectedDates||[])].sort()){const h=a.dailyHours?.[d]||a,k=h.timeFrom+'–'+h.timeTo;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}for(const [hours,dates] of groups)lines.push('תאריכי התחלת החסימה: '+compactWorkDates(dates)+' | '+hours);if(!groups.size)lines.push('תאריכים ושעות: טרם הוגדרו');}
+  const a=scheduleForBlockage(b,e);
+  const periods=[];
+  if(a.workType==='עבודות רצופות'){
+   periods.push('עבודות ברצף: '+displaySiteDate(a.dateFrom)+' '+a.timeFrom+' עד '+displaySiteDate(a.dateTo)+' '+a.timeTo);
+  }else{
+   const groups=new Map();
+   for(const d of [...new Set(a.selectedDates||[])].sort()){
+    const h=a.dailyHours?.[d]||a,k=h.timeFrom+'–'+h.timeTo,display=nightDisplayDate(d,a,h),weekday=new Date(display+'T12:00:00Z').getUTCDay();
+    if(a.workType==='עבודות לילה'&&(weekday===5||weekday===6))continue;
+    if(!groups.has(k))groups.set(k,[]);groups.get(k).push(display);
+   }
+   for(const [hours,dates] of groups)periods.push([cardWeekdayLabel(dates),compactWorkDates(dates),hours].filter(Boolean).join(' | '));
+   if(!periods.length)periods.push('תאריכים ושעות: טרם הוגדרו');
+  }
+  if(blocks.length>1){lines.push('חסימה '+(i+1)+': '+(blockageTitle(b)||b.sourceDescription||'מיקום טרם הוגדר'),...periods);}
+  else if(periods.length!==1||periods[0]!==summary){lines[2]=periods.join('\n\n   ');}
  }
- lines.push('השפעה על תח״צ: '+(e.noTransitImpact===true?'לא':e.importImpactConfirmed===false?'טרם אומתה':'כן'));
- if(e.description)lines.push('תיאור העבודה: '+e.description.trim());
- return lines.join('\n');
+ return lines.map((line,i)=>i?'   '+line:line).join('\n\n');
 }
 $('toggleEventSelection').onclick=()=>{eventSelectionMode=!eventSelectionMode;if(!eventSelectionMode)selectedCopyEvents.clear();refreshCopyControls();$('eventCopyStatus').textContent=''};
 $('selectVisibleEvents').onchange=()=>{selectedCopyEvents.clear();if($('selectVisibleEvents').checked)for(const e of visibleCopyEvents)selectedCopyEvents.add(e.id);refreshCopyControls()};
