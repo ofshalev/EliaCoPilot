@@ -909,7 +909,7 @@ function buildCompactSchedule(block){
   const extended=!continuous&&calendarOffset===0&&weekEnd>=localISO(first)&&weekEnd<=dayPlus(localISO(monthLast),7)?Math.ceil((Math.max(0,(nextWeekFits-first)/86400000)+1)/7)*7:0;
   for(let i=0;i<Math.max(monthDays,extended);i++){
    const cursor=new Date(first);cursor.setDate(first.getDate()+i);
-   const date=localISO(cursor),valid=continuous||allowed.has(date);
+   const date=localISO(cursor),valid=editorDateAllowed(date)&&(continuous||allowed.has(date))||(!continuous&&schedule.selectedDates.includes(date));
    const selected=continuous?!!(schedule.dateFrom&&date>=schedule.dateFrom&&date<=(schedule.dateTo||schedule.dateFrom)):schedule.selectedDates.includes(date);
    const endpoint=continuous&&(date===schedule.dateFrom||date===schedule.dateTo);
    if(selected)weekdays.children[i%7].classList.add('selected-weekday');
@@ -1103,8 +1103,10 @@ $('segment').onchange=()=>{
 function updateLocationType(){if($('locationType').value==='צומת'&&!$('crossStreetList').children.length)resetCrossStreets()}
 $('locationType').addEventListener('change',()=>{updateLocationType();updateStreetChoices(true)});
 const DATE_LABELS=['יום ראשון','יום שני','יום שלישי','יום רביעי','יום חמישי'];
-function scheduleCalendarStart(){return selectedEventWeek==='current'?currentStart:nextStart}
-function selectableWorkDates(){return [currentStart,nextStart].flatMap(start=>DATE_LABELS.map((label,i)=>({label,date:dayPlus(start,i)})))}
+let editorWeek=null;
+function scheduleCalendarStart(){return (editorWeek||selectedEventWeek)==='current'?currentStart:nextStart}
+function editorDateAllowed(date){return (editorWeek||selectedEventWeek)!=='next'||date>=nextStart}
+function selectableWorkDates(){return ((editorWeek||selectedEventWeek)==='next'?[nextStart]:[currentStart,nextStart]).flatMap(start=>DATE_LABELS.map((label,i)=>({label,date:dayPlus(start,i)})))}
 function compactCalendarAnchor(schedule){return schedule.workType==='עבודות רצופות'?(schedule.dateFrom||scheduleCalendarStart()):(schedule.selectedDates?.[0]||scheduleCalendarStart())}
 let continuousStart='',continuousEnd='',calendarMonthOffset=0;
 function calendarAnchor(){
@@ -1127,6 +1129,7 @@ function updateDatesSummary(){
  });
 }
 function chooseContinuousDate(date){
+ if(!editorDateAllowed(date))return;
  if(!continuousStart||continuousEnd){continuousStart=date;continuousEnd=''}
  else if(date<continuousStart){continuousEnd=continuousStart;continuousStart=date}
  else continuousEnd=date;
@@ -1147,7 +1150,7 @@ function renderDates(checked){
  for(let i=0;i<Math.max(days,required);i++){
   const cursor=new Date(gridStart);cursor.setDate(gridStart.getDate()+i);
   const date=localISO(cursor),label=valid.get(date);
-  if(!continuous&&!label){
+  if(!editorDateAllowed(date)||(!continuous&&!label)){
    const inactive=document.createElement('span');inactive.className='date-unavailable';
    inactive.textContent=cursor.getDate();inactive.setAttribute('aria-label',formatDate(date)+' לא זמין');panel.append(inactive);continue;
   }
@@ -1197,7 +1200,7 @@ function toggleWorkTypeFields(){
  $('calendarHelp').textContent=continuous
   ?'בחרו בלוח תאריך התחלה ולאחריו תאריך סיום. ניתן לדפדף בין חודשים.'
   :'בחרו את ימי העבודה בנפרד. בעבודות לילה כל תאריך מייצג את תחילת הלילה, גם אם העבודה מסתיימת בבוקר למחרת.';
- $('calendarLegend').textContent=continuous?'הטווח הכחול הוא תקופת העבודה הרצופה':'ימי א׳–ה׳ בשבוע הנוכחי ובשבוע הבא זמינים לבחירה';
+ $('calendarLegend').textContent=continuous?'הטווח הכחול הוא תקופת העבודה הרצופה':'ימי א׳–ה׳ בשבוע הבא זמינים לבחירה בעת תכנון השבוע הבא';
  if(continuous){
   if(!$('continuousStartHour').value)$('continuousStartHour').value='05:00';
   if(!$('continuousEndHour').value)$('continuousEndHour').value='05:00';
@@ -1296,9 +1299,9 @@ function applyWorkHours(){
 }
 $('workType').addEventListener('change',()=>{applyWorkHours();if(isContinuous()){$('continuousStartHour').value='05:00';$('continuousEndHour').value='05:00';}});
 function moveEditorHome(){const panel=$('formPanel');const old=panel.closest('.event-card');if(old)old.classList.remove('is-editing');$('newEventEditorHome').after(panel)}
-function closeEventEditor(){ showLinkedBackground($('editorBackgroundPanel'),null);$('formPanel').hidden=true;moveEditorHome();editing=null;clearExtraBlockages();}
+function closeEventEditor(){editorWeek=null; showLinkedBackground($('editorBackgroundPanel'),null);$('formPanel').hidden=true;moveEditorHome();editing=null;clearExtraBlockages();}
 function mountEditor(row){if(!row)return;row.append($('formPanel'));row.classList.add('is-editing');requestAnimationFrame(()=>{for(const el of row.querySelectorAll('.movement-map'))el.dispatchEvent(new Event('resize'));});}
-function openNew(){moveEditorHome();editing=null;showLinkedBackground($('editorBackgroundPanel'),null);clearExtraBlockages();continuousStart='';continuousEnd='';calendarMonthOffset=0;$('eventForm').reset();refreshImpactDeliverables();applyWorkHours();$('formHeading').textContent='צור אירוע חדש';$('saveEvent').textContent='שמור אירוע';updateSegments();updateLocationType();updateStreetChoices();showCity('');resetCrossStreets();$('fromStreet').value='';$('toStreet').value='';$('bothDirections').value='';renderDates();initializeBlockageSchedules();$('formPanel').hidden=false;$('formStatus').textContent='';$('formPanel').scrollIntoView({block:'start',behavior:'smooth'})}
+function openNew(){editorWeek=selectedEventWeek;moveEditorHome();editing=null;showLinkedBackground($('editorBackgroundPanel'),null);clearExtraBlockages();continuousStart='';continuousEnd='';calendarMonthOffset=0;$('eventForm').reset();refreshImpactDeliverables();applyWorkHours();$('formHeading').textContent='צור אירוע חדש';$('saveEvent').textContent='שמור אירוע';updateSegments();updateLocationType();updateStreetChoices();showCity('');resetCrossStreets();$('fromStreet').value='';$('toStreet').value='';$('bothDirections').value='';renderDates();initializeBlockageSchedules();$('formPanel').hidden=false;$('formStatus').textContent='';$('formPanel').scrollIntoView({block:'start',behavior:'smooth'})}
 $('toggleForm').onclick=()=>{if(editing!==null||$('formPanel').hidden)openNew();else closeEventEditor()};
 $('cancelForm').onclick=closeEventEditor;
 function generateEventTitle(record){
@@ -1368,6 +1371,7 @@ function putForm(record){
 }
 $('eventForm').onsubmit=async e=>{
  e.preventDefault();if(saving||revision===null)return;if([...movementViews.values()].some(v=>v.isDrawing?.())){$('formStatus').textContent='יש לסיים או לבטל את שרטוט הפוליגון לפני השמירה.';return}if(!$('noTransitImpact').checked&&[...movementViews.values()].some(v=>v.isAutoPending?.())&&!confirm('זיהוי התוואים עדיין לא הושלם או נכשל. לשמור את הפוליגון והאירוע כעת ולהשלים את הזיהוי בהמשך?'))return;const record=getForm();
+ if(editorWeek==='next'){const original=editing!==null?events.find(e=>e.id===editing):null;const oldBlocks=original?eventBlockages(original):[];const invalid=record.blockages.some((b,i)=>{const old=oldBlocks[i];if(b.workType==='עבודות רצופות')return [b.dateFrom,b.dateTo].some((d,j)=>d&&d<nextStart&&d!==(j===0?old?.dateFrom:old?.dateTo));return (b.selectedDates||[]).some(d=>d<nextStart&&!(old?.selectedDates||[]).includes(d))});if(invalid){$('formStatus').textContent='לא ניתן להוסיף תאריכים מהשבוע הנוכחי לאירוע של השבוע הבא.';return}}
  for(let i=0;i<record.blockages.length;i++){
   const b=record.blockages[i],range=scheduleDatesOf(b);
   if(!range.from||!range.to){$('formStatus').textContent='יש לבחור ימים או טווח תאריכים לחסימה '+(i+1);return}
@@ -1465,7 +1469,7 @@ function inspectEvent(id){
  const previous=inspectedEvent;document.querySelectorAll('.event-inspection').forEach(p=>p.remove());inspectedEvent=null;if(previous===id)return;
  const row=[...$('eventsList').children].find(x=>x.dataset.eventId===id);if(!row)return;inspectedEvent=id;renderEventDetails(row,ev);row.querySelector('.event-inspection').scrollIntoView({block:'nearest',behavior:'smooth'});
 }
-function editEvent(id){const ev=events.find(x=>x.id===id);if(!ev)return;const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(!row)return;if(editing===id&&!$('formPanel').hidden){closeEventEditor();return}if(editing!==null||!$('formPanel').hidden){if(!confirm('לעבור לאירוע אחר? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}inspectedEvent=null;document.querySelectorAll('.event-inspection').forEach(p=>p.remove());editing=id;mountEditor(row);$('eventForm').reset();$('formHeading').textContent='עריכת אירוע';$('saveEvent').textContent='שמור שינויים';$('formPanel').hidden=false;$('formStatus').textContent='';putForm(ev);showLinkedBackground($('editorBackgroundPanel'),ev.id);$('formPanel').scrollIntoView({behavior:'smooth'})}
+function editEvent(id){const ev=events.find(x=>x.id===id);if(!ev)return;const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(!row)return;if(editing===id&&!$('formPanel').hidden){closeEventEditor();return}if(editing!==null||!$('formPanel').hidden){if(!confirm('לעבור לאירוע אחר? שינויים שלא נשמרו יאבדו.'))return;closeEventEditor()}inspectedEvent=null;document.querySelectorAll('.event-inspection').forEach(p=>p.remove());editorWeek=selectedEventWeek;editing=id;mountEditor(row);$('eventForm').reset();$('formHeading').textContent='עריכת אירוע';$('saveEvent').textContent='שמור שינויים';$('formPanel').hidden=false;$('formStatus').textContent='';putForm(ev);showLinkedBackground($('editorBackgroundPanel'),ev.id);$('formPanel').scrollIntoView({behavior:'smooth'})}
 async function deleteEvent(id){if(saving||revision===null)return;const ev=events.find(x=>x.id===id);if(!ev||!confirm('למחוק את האירוע '+ev.eventTitle+'?'))return;events=events.filter(x=>x.id!==id);if(await safeSave()){if(editing===id)closeEventEditor();render()}}
 function txt(el,str){el.textContent=String(str??'');return el}
 function tag(el,kind,cls){const n=document.createElement(kind);if(cls)n.className=cls;el.append(n);return n}
