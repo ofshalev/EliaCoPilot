@@ -78,9 +78,9 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
  <div class="actions"><button type="button" id="cancelEdit" class="alt" hidden>ביטול</button></div>
  <div class="toolbar">
   <div class="filter"><label for="personSearch">חיפוש</label><input id="personSearch" placeholder="שם, מייל, טלפון, פרוייקט, מקטע או תפקיד"></div>
-  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div>
+  <div class="filter"><label for="affiliationFilter">סינון לפי שיוך</label><select id="affiliationFilter"></select></div><button type="button" class="alt" id="copyFilteredEmails" disabled>העתק כתובות מייל</button>
  </div>
- <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th>תפקיד</th><th>מייל</th><th>טלפון</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
+ <div class="table-wrap"><table class="contacts-table"><thead><tr><th>שם</th><th><label for="peopleRoleFilter">תפקיד</label><select id="peopleRoleFilter" aria-label="סינון לפי תפקיד"></select></th><th>מייל</th><th>טלפון</th><th>שיוך</th><th><label for="peopleProjectFilter">פרוייקט</label><select id="peopleProjectFilter" aria-label="סינון לפי פרוייקט"></select></th><th><label for="peopleSegmentFilter">מקטע</label><select id="peopleSegmentFilter" aria-label="סינון לפי מקטע"></select></th><th>פעולות</th></tr></thead><tbody id="peopleRows"></tbody></table></div>
 </section>
 <section id="groupsPanel" role="tabpanel" class="card" hidden>
  <h2>קבוצות נמענים</h2>
@@ -177,11 +177,12 @@ function refreshContactFilters(prefix){
 function tagMatches(v,filter){const tags=contactTags(v);return !filter||(filter==='__empty__'?!tags.length:tags.includes(filter))}
 function contactMatches(p,prefix){return tagMatches(p.project,$(prefix+'ProjectFilter').value)&&tagMatches(p.segment,$(prefix+'SegmentFilter').value)}
 function renderPeople(){
- refreshContactFilters('people');
+ refreshContactFilters('people');const roleEl=$('peopleRoleFilter'),previousRole=roleEl.value;const roles=[...new Set(data.people.map(p=>String(p.role||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he'));fillSelect(roleEl,roles,'כל התפקידים');if(roles.includes(previousRole))roleEl.value=previousRole;
  $('peopleCount').textContent='('+data.people.length+')';
  const search=$('personSearch').value.trim().toLowerCase(),aff=$('affiliationFilter').value;
  const table=$('peopleRows');table.replaceChildren();
- const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'people')&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.phone||'')+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
+ const people=[...data.people].sort((a,b)=>a.name.localeCompare(b.name,'he')).filter(p=>contactMatches(p,'people')&&(!roleEl.value||String(p.role||'').trim()===roleEl.value)&&(!aff||p.affiliation===aff)&&(!search||(p.name+' '+p.email+' '+(p.phone||'')+' '+(p.project||'')+' '+(p.segment||'')+' '+(p.role||'')).toLowerCase().includes(search)));
+ const emails=[...new Set(people.map(p=>String(p.email||'').trim().toLowerCase()).filter(v=>/^[^\s@;]+@[^\s@;]+\.[^\s@;]+$/.test(v)))];const copyBtn=$('copyFilteredEmails');copyBtn.disabled=!emails.length;copyBtn.textContent='העתק כתובות מייל ('+emails.length+')';copyBtn.onclick=async()=>{if(emails.length)await copy(emails.join('; '))};
  if(!people.length){const row=table.insertRow(),cell=row.insertCell();cell.colSpan=8;cell.className='empty';cell.textContent='לא נמצאו נמענים';return}
  for(const p of people){
   const row=table.insertRow();
@@ -239,7 +240,7 @@ $('tabPeople').onclick=()=>showPanel('people');
 $('tabGroups').onclick=()=>showPanel('groups');
 function showPanel(which){const people=which==='people';$('peoplePanel').hidden=!people;$('groupsPanel').hidden=people;$('tabPeople').setAttribute('aria-selected',String(people));$('tabGroups').setAttribute('aria-selected',String(!people))}
 for(const [prefix,render] of [['people',renderPeople],['member',renderMembers]]){ $(prefix+'ProjectFilter').onchange=()=>{$(prefix+'SegmentFilter').value='';render()};$(prefix+'SegmentFilter').onchange=render;}
-$('personSearch').oninput=renderPeople;$('affiliationFilter').onchange=renderPeople;
+$('personSearch').oninput=renderPeople;$('affiliationFilter').onchange=renderPeople;$('peopleRoleFilter').onchange=renderPeople;
 $('memberSearch').oninput=renderMembers;$('memberAffiliation').onchange=renderMembers;
 $('addGroup').onclick=async()=>{const name=prompt('שם הקבוצה החדשה');if(!name?.trim())return;const g={id:id(),name:name.trim(),to:[],cc:[]};data.groups.push(g);current=g.id;if(!await persist())return;renderAll();message('הקבוצה נוצרה')};
 $('saveGroup').onclick=async()=>{const name=$('groupName').value.trim();if(!name){message('חסר שם לקבוצה');return}chosenGroup().name=name;if(!await persist())return;renderGroups();message('שם הקבוצה נשמר')};
