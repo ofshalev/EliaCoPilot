@@ -200,7 +200,7 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
     SELECT t.trip_id,t.route_id,t.direction_id,t.shape_id,t.dates,r.route_short_name,r.route_long_name,r.route_desc,r.route_type,r.agency_id,a.agency_name,
     (SELECT jsonb_agg(jsonb_build_object('id',st.stop_id,'lon',s.stop_lon,'lat',s.stop_lat,'arr',st.arrival_time,'dep',st.departure_time) ORDER BY st.stop_sequence)
      FROM elia_gtfs.stop_times st LEFT JOIN elia_gtfs.stops s USING(stop_id) WHERE st.trip_id=t.trip_id) stops
-    FROM candidates t JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id) LIMIT 20001
+    FROM candidates t JOIN elia_gtfs.routes r USING(route_id) LEFT JOIN elia_gtfs.agency a USING(agency_id) WHERE COALESCE(a.agency_name,'') NOT LIKE '%תבל%' LIMIT 20001
    `,[shapeIds,[...dates],calendarFiltered]);
    if(trips.rows.length>20000)throw Error('trip limit');
    await client.query('COMMIT');
@@ -237,7 +237,7 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
    ), service_flags AS MATERIALIZED (
     SELECT service_id,bool_or(NOT carryover) AS same_day,bool_or(carryover) AS prior_day FROM active_services GROUP BY service_id
    ), candidate_trips AS MATERIALIZED (
-    SELECT t.trip_id,t.service_id FROM (SELECT DISTINCT trip_id FROM spatial_hits) h JOIN elia_gtfs.trips t USING(trip_id)
+    SELECT t.trip_id,t.service_id FROM (SELECT DISTINCT trip_id FROM spatial_hits) h JOIN elia_gtfs.trips t USING(trip_id) JOIN elia_gtfs.routes r ON r.route_id=t.route_id LEFT JOIN elia_gtfs.agency a ON a.agency_id=r.agency_id WHERE COALESCE(a.agency_name,'') NOT LIKE '%תבל%'
    ), eligible_trips AS MATERIALIZED (
     SELECT t.trip_id FROM candidate_trips t LEFT JOIN service_flags f USING(service_id)
     WHERE CASE WHEN NOT $4::boolean THEN true WHEN f.same_day THEN true WHEN f.prior_day THEN EXISTS(
