@@ -126,12 +126,13 @@ def route_page(item,rows,part,total,show_instructions=True):
         route_table(slide,rows,rx,ty,rw,th);iy=ty+th+.16
     else:
         textbox(slide,rx,ty,rw,.40,'אין תחנות מבוטלות מתועדות',13);iy=ty+.56
-    textbox(slide,rx,iy,rw,.37,'הנחיות נסיעה',17)
-    instr=item.get('instructions','').strip() or 'טרם הוזנו הנחיות נסיעה'
-    if show_instructions:
-        available=max(.6,bottom-iy-.4);size=14 if len(instr)<230 else 12 if len(instr)<450 else 10
-        textbox(slide,rx,iy+.40,rw,available,instr,size)
-    else:textbox(slide,rx,iy+.40,rw,.5,'הנחיות נסיעה בשקופית הראשונה של הקו',12)
+    if not item.get('omitInstructions',False):
+        textbox(slide,rx,iy,rw,.37,'הנחיות נסיעה',17)
+        instr=item.get('instructions','').strip() or 'טרם הוזנו הנחיות נסיעה'
+        if show_instructions:
+            available=max(.6,bottom-iy-.4);size=14 if len(instr)<230 else 12 if len(instr)<450 else 10
+            textbox(slide,rx,iy+.40,rw,available,instr,size)
+        else:textbox(slide,rx,iy+.40,rw,.5,'הנחיות נסיעה בשקופית הראשונה של הקו',12)
 for item in data['routes']:
     rows=item.get('rows',[])
     chunks=[rows[i:i+5] for i in range(0,len(rows),5)] or [[]]
