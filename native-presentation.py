@@ -178,7 +178,10 @@ for group in summary_groups or [{'label':'','rows':[]}]:
         slide=clone(original[4])
         for s in list(slide.shapes):
             if s.has_table or (s.has_text_frame and s.text.startswith('תחנה ')):remove_shape(s)
-        if group.get('label'):textbox(slide,.65,1.10,9.5,.40,group['label'],15)
+        if group.get('label'):
+            period_box=textbox(slide,.65,1.10,9.5,.40,group['label'],19)
+            for paragraph in period_box.text_frame.paragraphs:
+                for run in paragraph.runs:run.font.bold=True
         chunk=group_rows[start:start+8]
         if chunk:table(slide,chunk,.65,1.55,9.5,4.6)
         else:textbox(slide,.85,2,9.1,1.8,'אין תחנות מבוטלות מתועדות בתוכניות השמורות',22)
