@@ -223,11 +223,11 @@ button.alt{background:#e9eff8;color:#294a6c}
 <script type="module">
 'use strict';
 const $=id=>document.getElementById(id);
-const eventId=new URLSearchParams(location.search).get('event');if(eventId){const link=document.getElementById('backToEvent');link.href='events.html?event='+encodeURIComponent(eventId);link.hidden=false;}
+const batchToken=new URLSearchParams(location.search).get('batchPdf');const batchReply=(type,extra={})=>{if(batchToken&&window.parent!==window)window.parent.postMessage({type,token:batchToken,...extra},location.origin)};const eventId=new URLSearchParams(location.search).get('event');if(eventId){const link=document.getElementById('backToEvent');link.href='events.html?event='+encodeURIComponent(eventId);link.hidden=false;}
 let events=[];
 try{const res=await fetch('/api/events');if(!res.ok)throw Error('load');events=(await res.json()).events;}catch(e){alert('טעינת האירוע נכשלה');}
 const event=events.find(e=>e.id===eventId);
-if(!event){$('missing').hidden=false}else{
+if(!event){$('missing').hidden=false;batchReply('elia-pdf-error',{error:'אירוע לא נמצא'})}else{
  $('workspace').hidden=false;
  const projects={'הקו הסגול':'purple','הקו החום':'brown','הקו הירוק':'green'};
  function routeExcludedDates(overrides,id){return (overrides||[]).filter(x=>String(x.routeId)===String(id)).flatMap(x=>x.dates||[]);}
@@ -407,6 +407,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
   return records[i];
  }
  function storeClosure(){
+  if(batchToken)return;
   try{localStorage.setItem(CLOSURE_KEY,JSON.stringify(records))}
   catch(e){$('mapToolStatus').textContent='לא ניתן לשמור את הסימונים בדפדפן: '+e.message}
  }
@@ -857,7 +858,7 @@ function deviationArrows(map,group,points){
   const blob=await response.blob();if(!blob.size)throw Error('השרת החזיר קובץ ריק');const url=URL.createObjectURL(blob),a=$('pdfDownloadLink');if(a.dataset.url)URL.revokeObjectURL(a.dataset.url);a.dataset.url=url;a.href=url;a.download=name+'.pdf';a.hidden=false;a.textContent='שמור PDF ('+name+'.pdf)';a.click();
  }
  function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
- async function exportPresentation(format,native=false){
+ async function exportPresentation(format,native=false,batch=false){
   if(exporting)return;
   if(!window.html2canvas||(format==='pptx'&&!native&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
@@ -916,19 +917,20 @@ function deviationArrows(map,group,points){
     if(!r.ok)throw Error('HTTP '+r.status);
     const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=name+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
    }else if(format==='pdf'){
-    await printPdfLocally(images,name);
+    if(batch){const body=JSON.stringify({pages:images});if(new Blob([body]).size>39*1024*1024)throw Error('המצגת גדולה מדי להפקה אוטומטית');const response=await fetch('/api/presentation/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body});if(!response.ok)throw Error('יצירת PDF נכשלה (HTTP '+response.status+')');const blob=await response.blob();if(!blob.size||!blob.type.includes('application/pdf'))throw Error('PDF לא תקין');batchReply('elia-pdf-ready',{blob,name:name+'.pdf'});}else await printPdfLocally(images,name);
    }else{
     const pptx=new window.PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=location||section;pptx.subject=project;
     for(const page of images){const slide=pptx.addSlide();slide.addImage({data:page.image,x:0,y:0,w:13.333333,h:7.5});if(page.table){const t=page.table,w=t.w*13.333333;const spans=mergeSummaryCells(t.rows);const rows=t.rows.map((row,i)=>row.map((value,j)=>({value,j})).reverse().filter(({j})=>spans[i][j]>0).map(({value,j:original})=>{const j=5-original;return {text:value,options:{rowSpan:spans[i][original],fill:{color:i?(j<2?'E5F2E9':j>=4?'FAE8E8':'EDF1F4'):(j<2?'247A51':j>=4?'A52B36':'355368')},color:i?'192F4B':'FFFFFF',bold:i===0,rtlMode:j!==1&&j!==5}}}));slide.addTable(rows,{x:t.x*13.333333,y:t.y*7.5,w,colW:[.24,.10,.16,.16,.24,.10].map(f=>f*w),rowH:t.h*7.5/rows.length,fontFace:'Arial',fontSize:13,align:'center',valign:'mid',margin:2,border:{type:'solid',pt:.5,color:'FFFFFF'},autoPage:false});}for(const f of page.fields){slide.addText(f.text,{x:f.x*13.333333,y:f.y*7.5,w:f.w*13.333333,h:Math.max(f.h*7.5,f.size/72*1.25),fontFace:'Arial',fontSize:f.size,bold:f.bold,color:pptColor(f.color),align:f.align,rtlMode:f.direction==='rtl',lang:'he-IL',margin:0,breakLine:false, valign:'top',wrap:true});}}
     await pptx.writeFile({fileName:name+'.pptx'});
    }
    status.textContent=!native&&format==='pdf'?'בחרו שמירה כ-PDF בחלון ההדפסה':native?'הקובץ הוכן · תבנית מקורית':'הקובץ הוכן · '+images.length+' שקופיות';
-  }catch(err){status.textContent='הייצוא נכשל: '+err.message}
+  }catch(err){status.textContent='הייצוא נכשל: '+err.message;if(batch)batchReply('elia-pdf-error',{error:err.message})}
   finally{
    exportPlan=null;exporting=false;panel.style.pointerEvents='';buttons.forEach(b=>b.disabled=false);
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
+ if(batchToken&&window.parent!==window){window.addEventListener('load',()=>{if(!window.html2canvas){batchReply('elia-pdf-error',{error:'ספריית הייצוא לא נטענה'});return}exportPresentation('pdf',false,true);},{once:true});}
  $('nativePptx').onclick=()=>exportPresentation('pptx',true);
  $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
