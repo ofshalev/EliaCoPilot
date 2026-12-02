@@ -171,7 +171,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 </section>
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
-<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><button type="button" id="nativePptx" class="alt">PowerPoint · תבנית מקורית (ניסוי)</button><button type="button" id="nativePdf" class="alt">PDF · תבנית מקורית (ניסוי)</button><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button><button type="button" class="alt" data-slide="summary" aria-pressed="false">טבלה מסכמת</button></div>
+<div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><button type="button" id="nativePptx" class="alt">PowerPoint · תבנית מקורית (ניסוי)</button><button type="button" id="nativePdf" class="alt">PDF · תבנית מקורית (ניסוי)</button><a id="pdfDownloadLink" hidden style="font-weight:bold;color:#245188" download></a><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button><button type="button" class="alt" data-slide="summary" aria-pressed="false">טבלה מסכמת</button></div>
 <div id="routeTools" class="preview-controls" hidden><div id="routeStatus" role="status" class="small"></div><button type="button" class="alt" id="refreshRoutes" hidden>עדכן קווים מושפעים</button><details id="routeSelection" class="route-selection" hidden><summary id="routeSelectionTitle">בחירת מזהי קווים למצגת</summary><p class="small">בטלו סימון של מזהי קווים שאינם פעילים בזמן העבודות. הסינון נשמר לאירוע זה בלבד ואינו משנה את נתוני GTFS.</p><div id="routeSelectionList" class="route-selection-list"></div><div class="actions"><button type="button" class="alt" id="includeAllRoutes">בחר הכל</button><button type="button" id="saveRouteSelection">שמור בחירת קווים</button><span id="routeSelectionStatus" class="small" role="status"></span></div></details><div id="routeNav" class="route-nav"></div><section class="deviation-tools" id="deviationTools" hidden><strong>הגדרת הסטת מסלול</strong><label for="routePattern">רצף תחנות</label><select id="routePattern"></select><div class="small" id="deviationStatus" role="status"></div><div class="actions"><button type="button" class="alt" id="pickExit">תחנת יציאה</button><button type="button" class="alt" id="pickReentry">תחנת חזרה</button><button type="button" class="alt" id="resetDeviation">אפס בחירה</button></div><div id="deviationEndpoints" class="small"></div><div id="cancelledList" class="deviation-list"></div></section><div class="route-legend"><span>מסלול GTFS</span><span>תנועה אסורה (קו בין תחנות)</span></div></div><div id="closurePreviewControls" class="preview-controls" hidden><button type="button" class="alt" id="fitBlockagesPreview">הצג את כל החסימות</button><span class="small" id="polygonSummaryPreview"></span></div><div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
@@ -683,12 +683,12 @@ function deviationArrows(map,group,points){
   $('coverSlide').hidden=n!=='1';
   $('detailsSlide').hidden=n!=='2';
   $('closureSlide').hidden=n!=='3';
-  $('summarySlide').hidden=n!=='summary';$('routeSlide').hidden=n!=='routes';$('routeTools').hidden=n!=='routes'&&n!=='summary';if(n==='summary'){renderSummary(0);if(!routeLoaded&&!routeLoading)loadRouteSlides(true).then(()=>{if(!$('summarySlide').hidden)renderSummary(0)});}else if(n==='routes')buildRouteNav();if(n==='routes'){if(!skipRouteDraw){if(!routeLoaded)loadRouteSlides();else requestAnimationFrame(drawRouteSlide)}}else routeDrawSeq++;
+  $('summarySlide').hidden=n!=='summary';$('routeSlide').hidden=n!=='routes';$('routeTools').hidden=n!=='routes'&&n!=='summary';if(n==='summary'){renderSummary(0);if(!exporting&&!routeLoaded&&!routeLoading)loadRouteSlides(true).then(()=>{if(!$('summarySlide').hidden)renderSummary(0)});}else if(n==='routes')buildRouteNav();if(n==='routes'){if(!skipRouteDraw){if(!routeLoaded)loadRouteSlides();else requestAnimationFrame(drawRouteSlide)}}else routeDrawSeq++;
   $('coverInputs').hidden=n!=='1';
   $('detailsInputs').hidden=n!=='2';
   $('closureTools').hidden=true;
   $('closurePreviewControls').hidden=n!=='3';
-  if(n==='3'){if(!routeLoaded&&!routeLoading)loadRouteSlides(true);else renderClosureAffectedRoutes();}
+  if(n==='3'){if(!exporting&&!routeLoaded&&!routeLoading)loadRouteSlides(true);else renderClosureAffectedRoutes();}
   if(n==='3'&&ensureMap()){
    const r=getRecord(selectedBlock);
    map.setView(r.center||fallbackCenter,r.zoom||14);
@@ -752,7 +752,7 @@ function deviationArrows(map,group,points){
     const ctx=original.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,original.width,original.height);ctx.drawImage(img,0,0);
     return {image:original.toDataURL('image/png'),fields};
    }
-   const canvas=await window.html2canvas(el,{scale:3840/el.clientWidth,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
+   const canvas=await window.html2canvas(el,{scale:Math.min(3,2560/el.clientWidth),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{
     if(table){const t=doc.querySelector('#summarySlide .summary-table');if(t)t.style.visibility='hidden';}
     doc.querySelectorAll('[data-export-text]').forEach(n=>{n.style.setProperty('color','transparent','important');n.style.setProperty('text-shadow','none','important');n.querySelectorAll('*').forEach(c=>{c.style.setProperty('color','transparent','important');c.style.setProperty('text-shadow','none','important')})});
     doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup,.closure-description-item.active').forEach(n=>{if(n.classList.contains('closure-description-item'))n.style.background='transparent';else n.style.display='none'});
@@ -761,10 +761,10 @@ function deviationArrows(map,group,points){
   }finally{nodes.forEach(n=>delete n.dataset.exportText)}
  }
  async function downloadNativePdf(pages,name){
-  const response=await fetch('/api/presentation/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pages})});
+  const body=JSON.stringify({pages});if(new Blob([body]).size>39*1024*1024)throw Error('המצגת גדולה מדי לייצוא PDF. נסו ייצוא תבנית מקורית.');const response=await fetch('/api/presentation/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body});
   if(!response.ok)throw Error('יצירת PDF נכשלה (HTTP '+response.status+')');
   if(!response.headers.get('content-type')?.includes('application/pdf'))throw Error('השרת לא החזיר קובץ PDF');
-  const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const blob=await response.blob();if(!blob.size)throw Error('השרת החזיר קובץ ריק');const url=URL.createObjectURL(blob),a=$('pdfDownloadLink');if(a.dataset.url)URL.revokeObjectURL(a.dataset.url);a.dataset.url=url;a.href=url;a.download=name+'.pdf';a.hidden=false;a.textContent='שמור PDF ('+name+'.pdf)';a.click();
  }
  function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
  async function exportPresentation(format,native=false){
@@ -781,6 +781,7 @@ function deviationArrows(map,group,points){
   const captureMap=async el=>{await exportFrame();await waitForMapTiles(el);const c=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1600/el.clientWidth)),useCORS:true,backgroundColor:'#fff',logging:false,onclone:doc=>doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')});return c.toDataURL('image/png')};
   const add=async(label,mapEl=null)=>{status.textContent='מכין שקופית '+(images.length+1)+' · '+label;images.push(await captureExportSlide(mapEl))};
   try{
+   status.textContent='בודק נתוני קווים לפני ייצוא…';if(routePairs.size||selectedShapes.size){if(!routeLoaded)await loadRouteSlides(true);if(!routeLoaded)throw Error($('routeStatus').textContent||'טעינת הקווים נכשלה');}
    if(!native){displaySlide('1');await add('שער');
    displaySlide('2');await add('פרטי העבודות');}
    displaySlide('3');
@@ -799,7 +800,7 @@ function deviationArrows(map,group,points){
     [...descriptions.children].forEach(n=>n.hidden=false);
    }
    if(routePairs.size||selectedShapes.size){
-    displaySlide('routes',true);await loadRouteSlides(true);if(!routeLoaded)throw Error('טעינת הקווים המושפעים נכשלה');
+    displaySlide('routes',true);if(!routeLoaded)await loadRouteSlides(true);if(!routeLoaded)throw Error('טעינת הקווים המושפעים נכשלה');
     for(let i=0;i<routeSlides.length;i++){
      routeSelected=i;exportPlan=null;const success=await drawRouteSlide();if(success===false||!routePatterns.length||!routeOriginalShapes.length)throw Error('לא ניתן לטעון את כל נתוני קו '+(activeRoute()?.route_short_name||''));
      await exportFrame();routeMap.invalidateSize({pan:false});
