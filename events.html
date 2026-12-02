@@ -1036,6 +1036,7 @@ function initializeBlockageSchedules(record){
  scheduleDrafts.clear();activeScheduleBlock=null;
  const blocks=[document.querySelector('.primary-blockage'),...$('additionalBlockages').children];
  const stored=record?eventBlockages(record):[];
+ const primary=blocks[0];primary.dataset.sourceEventId=stored[0]?.sourceEventId||'';primary.dataset.requestNumber=stored[0]?.requestNumber||'';primary.dataset.planNumber=stored[0]?.planNumber||'';
  blocks.forEach((block,i)=>{
   scheduleDrafts.set(block,scheduleForBlockage(stored[i],record||{}));
   initMovement(block,stored[i]);
@@ -1053,7 +1054,7 @@ function multiBlockageTitle(blockages){
  return streets.join('-')||'חסימות ('+blockages.length+')';
 }
 function primaryBlockage(){const junction=$('locationType').value==='צומת',options=baseStreetOptions();return {locationType:$('locationType').value,street:options.length===1?options[0]:$('streetChoice').value,fromStreet:junction?'':$('fromStreet').value.trim(),toStreet:junction?'':$('toStreet').value.trim(),crossStreets:junction?crossStreetValues():[],direction:junction?'':$('bothDirections').value,bothDirections:!junction&&$('bothDirections').value==='בשני הכיוונים'}}
-function extraBlockageData(section){const junction=section.querySelector('.extra-type').value==='צומת';return {locationType:junction?'צומת':'רחוב',street:section.querySelector('.extra-street').value,fromStreet:junction?'':section.querySelector('.extra-from').value.trim(),toStreet:junction?'':section.querySelector('.extra-to').value.trim(),direction:junction?'':section.querySelector('.extra-both select').value,bothDirections:!junction&&section.querySelector('.extra-both select').value==='בשני הכיוונים',crossStreets:junction?[...section.querySelectorAll('.extra-crosses input')].map(x=>x.value.trim()):[]}}
+function extraBlockageData(section){const junction=section.querySelector('.extra-type').value==='צומת';return {sourceSegment:section.dataset.sourceSegment||$('segment').value,sourceEventId:section.dataset.sourceEventId||'',requestNumber:section.dataset.requestNumber||'',planNumber:section.dataset.planNumber||'',locationType:junction?'צומת':'רחוב',street:section.querySelector('.extra-street').value,fromStreet:junction?'':section.querySelector('.extra-from').value.trim(),toStreet:junction?'':section.querySelector('.extra-to').value.trim(),direction:junction?'':section.querySelector('.extra-both select').value,bothDirections:!junction&&section.querySelector('.extra-both select').value==='בשני הכיוונים',crossStreets:junction?[...section.querySelectorAll('.extra-crosses input')].map(x=>x.value.trim()):[]}}
 function refreshPrimaryRemoval(){
  const button=$('removePrimaryBlockage');
  button.hidden=!$('additionalBlockages').children.length;
@@ -1064,8 +1065,10 @@ function promoteNextBlockage(){
  if(!section)return;
  // Capture both the location and the full independent day-by-day schedule.
  const next=extraBlockageData(section);
+ if(next.sourceSegment&&[...$('segment').options].some(o=>o.value===next.sourceSegment))$('segment').value=next.sourceSegment;
  const schedule=structuredClone(scheduleDrafts.get(section)||workScheduleFromLegacy());
  const primary=document.querySelector('.primary-blockage');
+ primary.dataset.sourceEventId=next.sourceEventId||'';primary.dataset.requestNumber=next.requestNumber||'';primary.dataset.planNumber=next.planNumber||'';
  $('locationType').value=next.locationType;
  $('street').value=next.street;
  $('streetChoice').value=next.street;
@@ -1105,7 +1108,7 @@ function makeExtraBlockage(initial={}){
  const row=document.createElement('div');row.className='extra-row';section.append(row);
  function labeled(title,control){const label=document.createElement('label');label.textContent=title;label.append(control);row.append(label);return label}
  const type=document.createElement('select');type.className='extra-type';for(const value of ['רחוב','צומת']){const op=document.createElement('option');op.value=value;op.textContent=value;type.append(op)}type.value=b.locationType;labeled('סוג מיקום',type);
- const street=document.createElement('select');street.className='extra-street';const options=baseStreetOptions();
+ const street=document.createElement('select');street.className='extra-street';section.dataset.sourceSegment=b.sourceSegment||$('segment').value;section.dataset.sourceEventId=b.sourceEventId||'';section.dataset.requestNumber=b.requestNumber||'';section.dataset.planNumber=b.planNumber||'';const options=[...new Set([...(SEGMENT_STREETS[section.dataset.sourceSegment]||[]),...(b.street?[b.street]:[])])];
  if(options.length!==1){const op=document.createElement('option');op.value='';op.textContent='בחר רחוב';street.append(op)}
  options.forEach(value=>{const op=document.createElement('option');op.value=value;op.textContent=value;street.append(op)});
  street.value=options.includes(b.street)?b.street:options.length===1?options[0]:'';
@@ -1392,11 +1395,12 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  result.direction=$('locationType').value==='רחוב'?$('bothDirections').value:'';
  result.bothDirections=result.direction==='בשני הכיוונים';
  recordActiveSchedule();
- result.blockages=[primaryBlockage(),...[...$('additionalBlockages').children].map(extraBlockageData)];
+ const primaryNode=document.querySelector('.primary-blockage');
+ result.blockages=[{...primaryBlockage(),sourceSegment:result.segment,sourceEventId:primaryNode.dataset.sourceEventId||'',requestNumber:primaryNode.dataset.requestNumber||'',planNumber:primaryNode.dataset.planNumber||''},...[...$('additionalBlockages').children].map(extraBlockageData)];
  const blocks=[document.querySelector('.primary-blockage'),...$('additionalBlockages').children];
  result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());const range=scheduleDatesOf(b);b.dateFrom=range.from;b.dateTo=range.to;b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis&&(b.affectedRouteAnalysis.data?.timeMethod!=='stop_brackets_v2'||JSON.stringify(b.affectedRouteAnalysis.data.windows)!==JSON.stringify(impactWindows({schedule:b}))))b.affectedRouteAnalysis=null;});
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
- const prior=events.find(e=>e.id===editing);result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?prior.mergedTitle:result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
+ const prior=events.find(e=>e.id===editing);if(prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?prior.mergedTitle:result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
  result.dateFrom=ranges.length?ranges.map(r=>r.from).sort()[0]:'';
  result.dateTo=ranges.length?ranges.map(r=>r.to).sort().at(-1):'';
@@ -1515,7 +1519,7 @@ function renderEventDetails(row,e){
  const close=tag(actions,'button','alt');close.type='button';close.textContent='סגור';close.onclick=()=>{inspectedEvent=null;panel.remove()};
  const grid=tag(panel,'div','inspection-grid');
  const field=(parent,label,value,empty='—')=>{const cell=tag(parent,'div','inspection-field');txt(tag(cell,'span'),label);txt(tag(cell,'strong'),value||empty)};
- field(grid,'פרויקט',e.railLine);field(grid,'מקטע',e.segment);field(grid,'עיר',e.city);field(grid,'סטטוס',e.eventStatus||'מתוכנן');field(grid,'מספר עבודה / בקשה',eventRequestNumber(e),noRequestSection(e.segment)?'':'—');field(grid,'מספר תוכנית',eventPlanNumber(e));field(grid,'השפעה על תח״צ',e.noTransitImpact===true?'לא':'כן');
+ field(grid,'פרויקט',e.railLine);field(grid,'מקטע',sectionLabel(e));field(grid,'עיר',e.city);field(grid,'סטטוס',e.eventStatus||'מתוכנן');field(grid,'מספר עבודה / בקשה',eventRequestNumber(e),noRequestSection(e.segment)?'':'—');field(grid,'מספר תוכנית',eventPlanNumber(e));field(grid,'השפעה על תח״צ',e.noTransitImpact===true?'לא':'כן');
  if(e.eventStatus==='בוטל'&&e.cancellationComment){txt(tag(panel,'h4'),'סיבת הביטול');txt(tag(panel,'p','cancellation-comment'),e.cancellationComment)}
  if(e.description){txt(tag(panel,'h4'),'תיאור העבודה');txt(tag(panel,'p','inspection-description'),e.description)}
  const blocks=eventBlockages(e);
@@ -1724,7 +1728,7 @@ function openEventStatus(e){
  form.onsubmit=async ev=>{ev.preventDefault();if(saving)return;const value=select.value,comment=reason.value.trim();if(value==='בוטל'&&!comment){reason.setCustomValidity('יש להזין סיבת ביטול');reason.reportValidity();return}const target=events.find(x=>x.id===e.id);if(!target)return;const stamp=new Date().toISOString();if(value===target.eventStatus&&(value!=='בוטל'||comment===target.cancellationComment)){dialog.close();return}const wasCancelled=target.eventStatus==='בוטל';target.eventStatus=value;target.updatedAt=stamp;if(value==='בוטל'){target.cancellationComment=comment;if(!wasCancelled||!target.cancelledAt)target.cancelledAt=stamp;}else{delete target.cancellationComment;delete target.cancelledAt}saveBtn.disabled=cancel.disabled=true;if(await safeSave()){dialog.close();if($('statusFilter').value&&$('statusFilter').value!==value)$('statusFilter').value='';render()}else{saveBtn.disabled=cancel.disabled=false;dialog.close()}};
  reason.oninput=()=>reason.setCustomValidity('');dialog.append(form);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
-function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).map(e=>e.segment).filter(Boolean)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
+function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).flatMap(eventSections)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
 const selectedCopyEvents=new Set();let visibleCopyEvents=[],eventSelectionMode=false;
 function refreshCopyControls(){
  $('toggleEventSelection').textContent=eventSelectionMode?'סיים סימון':'סמן אירועים';$('toggleEventSelection').setAttribute('aria-pressed',String(eventSelectionMode));$('selectVisibleEventsLabel').hidden=!eventSelectionMode;$('copyEventDetails').hidden=!eventSelectionMode;
@@ -1742,9 +1746,20 @@ function suggestMergedTitle(blocks){
  }
  return blocks.map(blockageTitle).filter(Boolean).join(' / ')||multiBlockageTitle(blocks);
 }
+function eventSections(e){return [...new Set((e.sections?.length?e.sections:[e.segment]).filter(Boolean))]}
+function sectionLabel(e){return eventSections(e).join('+')}
+function mergeSections(chosen){return [...new Set(chosen.flatMap(eventSections))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}
+function adjacentSections(a,b,line){
+ const list=LINE_SEGMENTS[line]||[],i=list.indexOf(a),j=list.indexOf(b);
+ if(i<0||j<0||Math.abs(i-j)!==1||cityForSegment(a)!==cityForSegment(b))return false;
+ const brown=/^B(\d+)(?:\.(\d+))?$/;const x=a.match(brown),y=b.match(brown);
+ if(x&&y)return Math.abs(+x[1]-+y[1])===1&&!x[2]&&!y[2]||x[1]===y[1]&&Math.abs(+(x[2]||0)-+(y[2]||0))===1;
+ return true;
+}
 function mergeEligibility(chosen){
  if(chosen.length<2)return 'יש לבחור לפחות שני אירועים';
- if(chosen.some(e=>e.railLine!==chosen[0].railLine||e.segment!==chosen[0].segment||e.city!==chosen[0].city))return 'ניתן למזג רק אירועים מאותו פרויקט, מקטע ועיר';
+ if(chosen.some(e=>e.railLine!==chosen[0].railLine||e.city!==chosen[0].city))return 'ניתן למזג רק אירועים מאותו פרויקט ועיר';
+ const sections=mergeSections(chosen);if(sections.some((v,i)=>i>0&&!adjacentSections(sections[i-1],v,chosen[0].railLine)))return 'ניתן למזג אירועים מאותו מקטע או ממקטעים סמוכים בלבד';
  if(chosen.some(e=>!['מתוכנן','בטיפול','ממתין לאישור'].includes(e.eventStatus||'מתוכנן')||e.distributionHistory?.length||e.hasPpt||e.hasSigns||e.hasEmail||e.hasTable||e.hasWord))return 'לא ניתן למזג אירועים שהופצו, אושרו או שכבר הופקו עבורם תוצרים';
  if(chosen.some(e=>!!e.noTransitImpact!==!!chosen[0].noTransitImpact))return 'יש לבחור אירועים בעלי אותו סוג השפעה על תח״צ';
  return '';
@@ -1753,13 +1768,13 @@ $('mergeSelectedEvents').onclick=()=>{
  if(saving||revision===null)return;
  if(editing!==null||!$('formPanel').hidden){alert('יש לסיים עריכת אירוע לפני המיזוג');return}
  const chosen=visibleCopyEvents.filter(e=>selectedCopyEvents.has(e.id)),error=mergeEligibility(chosen);if(error){alert(error);return}
- const blocks=chosen.flatMap(e=>eventBlockages(e).map(b=>({...structuredClone(b),...scheduleForBlockage(b,e),sourceEventId:e.id,requestNumber:b.requestNumber||eventRequestNumber(e),planNumber:b.planNumber||eventPlanNumber(e)})));
- const dialog=document.createElement('dialog');dialog.className='event-status-dialog';const form=document.createElement('form');dialog.append(form);txt(tag(form,'h3'),'מיזוג אירועים');txt(tag(form,'p'),[chosen[0].railLine,chosen[0].segment,chosen[0].city].join(' | '));const label=tag(form,'label');label.textContent='שם האירוע הממוזג';const input=tag(label,'textarea');input.rows=3;input.required=true;input.maxLength=1000;input.value=suggestMergedTitle(blocks);
+ const blocks=chosen.flatMap(e=>eventBlockages(e).map(b=>({...structuredClone(b),...scheduleForBlockage(b,e),sourceEventId:b.sourceEventId||e.id,sourceSegment:b.sourceSegment||e.segment,requestNumber:b.requestNumber||eventRequestNumber(e),planNumber:b.planNumber||eventPlanNumber(e)})));
+ const dialog=document.createElement('dialog');dialog.className='event-status-dialog';const form=document.createElement('form');dialog.append(form);txt(tag(form,'h3'),'מיזוג אירועים');txt(tag(form,'p'),[chosen[0].railLine,mergeSections(chosen).join('+'),chosen[0].city].join(' | '));const label=tag(form,'label');label.textContent='שם האירוע הממוזג';const input=tag(label,'textarea');input.rows=3;input.required=true;input.maxLength=1000;input.value=suggestMergedTitle(blocks);
  for(const [i,b] of blocks.entries())txt(tag(form,'p'),'חסימה '+(i+1)+': '+blockageTitle(b)+' | '+(b.selectedDates||[]).map(displaySiteDate).join(', ')+' | '+b.timeFrom+'–'+b.timeTo);
  txt(tag(form,'p','note'),'כל החסימות, הפוליגונים וההסטות נשמרים. הזיהוי המשותף יידרש מחדש. עותקי המקור יישמרו בתוך האירוע הממוזג.');const actions=tag(form,'div','actions');const confirmBtn=txt(tag(actions,'button'),'אשר מיזוג');confirmBtn.type='submit';const cancel=txt(tag(actions,'button','alt'),'ביטול');cancel.type='button';cancel.onclick=()=>dialog.close();
  form.onsubmit=async ev=>{ev.preventDefault();if(saving||!input.value.trim())return;const current=chosen.map(e=>events.find(x=>x.id===e.id));if(current.some((e,i)=>!e||JSON.stringify(e)!==JSON.stringify(chosen[i]))){alert('האירועים השתנו. יש לפתוח את המיזוג מחדש.');return}const problem=mergeEligibility(current);if(problem){alert(problem);return}
  const stamp=new Date().toISOString(),first=chosen[0],ranges=blocks.map(scheduleDatesOf).filter(x=>x.from&&x.to),ids=new Set(chosen.map(e=>e.id));
- const merged={...structuredClone(first),id:crypto.randomUUID(),eventTitle:input.value.trim(),mergedTitle:input.value.trim(),mergedSources:structuredClone(chosen),mergedAt:stamp,createdAt:stamp,updatedAt:stamp,blockages:blocks,eventImpactAnalysis:null,workType:'עבודות מרובות',eventStatus:chosen.some(e=>e.eventStatus==='ממתין לאישור')?'ממתין לאישור':'בטיפול',description:chosen.map(e=>e.description||e.eventTitle).join('\n\n'),dateFrom:ranges.map(r=>r.from).sort()[0]||first.dateFrom,dateTo:ranges.map(r=>r.to).sort().at(-1)||first.dateTo,selectedDates:[...new Set(blocks.flatMap(b=>b.selectedDates||[]))].sort(),timeFrom:blocks[0].timeFrom,timeTo:blocks[0].timeTo,workId:'',requestNumber:'',planNumber:'',distributionHistory:[],importKey:'',hasPpt:false,hasSigns:false,hasTable:false,hasWord:false,hasEmail:false};
+ const merged={...structuredClone(first),id:crypto.randomUUID(),eventTitle:input.value.trim(),mergedTitle:input.value.trim(),mergedSources:structuredClone(chosen),sections:mergeSections(chosen),mergedAt:stamp,createdAt:stamp,updatedAt:stamp,blockages:blocks,eventImpactAnalysis:null,workType:'עבודות מרובות',eventStatus:chosen.some(e=>e.eventStatus==='ממתין לאישור')?'ממתין לאישור':'בטיפול',description:chosen.map(e=>e.description||e.eventTitle).join('\n\n'),dateFrom:ranges.map(r=>r.from).sort()[0]||first.dateFrom,dateTo:ranges.map(r=>r.to).sort().at(-1)||first.dateTo,selectedDates:[...new Set(blocks.flatMap(b=>b.selectedDates||[]))].sort(),timeFrom:blocks[0].timeFrom,timeTo:blocks[0].timeTo,workId:'',requestNumber:'',planNumber:'',distributionHistory:[],importKey:'',hasPpt:false,hasSigns:false,hasTable:false,hasWord:false,hasEmail:false};
  events=[...events.filter(e=>!ids.has(e.id)),merged];confirmBtn.disabled=cancel.disabled=true;if(await safeSave()){dialog.close();selectedCopyEvents.clear();eventSelectionMode=false;render()}else{confirmBtn.disabled=cancel.disabled=false;dialog.close()}};
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 };
@@ -1809,7 +1824,7 @@ function render(){
   if(!isEventInWeek(e,firstDay))return false;
   if(e.noTransitImpact===true&&e.eventStatus!=='בוטל'&&!$('showNoTransitImpact').checked&&e.id!==editing)return false;
   if(project&&e.railLine!==project)return false;
-  if($('sectionFilter').value&&e.segment!==$('sectionFilter').value)return false;
+  if($('sectionFilter').value&&!eventSections(e).includes($('sectionFilter').value))return false;
   if(status&&e.eventStatus!==status)return false;
   return !term||[e.eventTitle,e.street,e.segment,e.workId,e.description,e.city,...eventBlockages(e).map(blockageTitle)].join(' ').toLowerCase().includes(term);
  });
@@ -1825,7 +1840,7 @@ function render(){
   const row=tag(items,'article','event-card '+cls),info=tag(row,'div','event-card-details');row.dataset.eventId=e.id;row.classList.toggle('no-transit-impact',e.noTransitImpact===true);
   const heading=tag(info,'div','event-heading');const pick=tag(heading,'input','event-copy-check');pick.type='checkbox';pick.hidden=!eventSelectionMode;pick.value=e.id;pick.checked=selectedCopyEvents.has(e.id);pick.setAttribute('aria-label','בחר להעתקה: '+(e.eventTitle||e.segment));pick.onchange=()=>{if(pick.checked)selectedCopyEvents.add(e.id);else selectedCopyEvents.delete(e.id);refreshCopyControls();$('eventCopyStatus').textContent=''};
   txt(tag(heading,'span','project-code'),code);
-  txt(tag(heading,'span','segment-label'),e.segment||'מקטע לא הוגדר');
+  txt(tag(heading,'span','segment-label'),sectionLabel(e)||'מקטע לא הוגדר');
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
   const name=eventBlockages(e).length>1?(e.mergedTitle||multiBlockageTitle(eventBlockages(e)))
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
