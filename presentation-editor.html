@@ -855,6 +855,9 @@ function deviationArrows(map,group,points){
  // Do not serialize inactive slides: their Leaflet tiles can be stale or revoked blob URLs.
  for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
  for(const img of [...clone.querySelectorAll('img')]){if(img.closest('[hidden]')||img.style.display==='none'||img.style.visibility==='hidden')img.remove();else if(!img.getAttribute('src')||img.getAttribute('src')==='data:,')throw Error('תמונת מפה לא תקינה');}
+ // Hidden slide frames may contain stale Leaflet tiles or revoked blob URLs; never transfer them to the print document.
+ for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
+ for(const img of clone.querySelectorAll('img')){if(img.closest('[hidden]')){img.remove();continue;}if(!img.getAttribute('src')){img.remove();continue;}}
  return {html:clone.outerHTML,width:rect.width,height:rect.height};
  }
  function printHtmlPdfLocally(pages,name){
