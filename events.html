@@ -296,6 +296,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 <div id="newEventEditorHome"></div><section class="card" id="formPanel" hidden>
  <div class="event-editor-heading"><h2 id="formHeading">צור אירוע חדש</h2><label class="event-impact-toggle"><input id="noTransitImpact" form="eventForm" type="checkbox"> ללא השפעה על תח״צ</label></div>
  <form id="eventForm">
+ <label id="mergedTitleField" hidden style="display:none;margin-bottom:12px">שם האירוע הממוזג<input id="mergedTitleInput" type="text" maxlength="1000" style="width:100%"></label>
  <div class="formgrid">
  
  <div class="project-fields full" dir="rtl">
@@ -1372,7 +1373,7 @@ $('workType').addEventListener('change',()=>{applyWorkHours();if(isContinuous())
 function moveEditorHome(){const panel=$('formPanel');const old=panel.closest('.event-card');if(old)old.classList.remove('is-editing');$('newEventEditorHome').after(panel)}
 function closeEventEditor(){closeEventDeviation();editorWeek=null; showLinkedBackground($('editorBackgroundPanel'),null);$('formPanel').hidden=true;moveEditorHome();editing=null;clearExtraBlockages();}
 function mountEditor(row){if(!row)return;row.append($('formPanel'));row.classList.add('is-editing');requestAnimationFrame(()=>{for(const el of row.querySelectorAll('.movement-map'))el.dispatchEvent(new Event('resize'));});}
-function openNew(){editorWeek=selectedEventWeek;moveEditorHome();editing=null;showLinkedBackground($('editorBackgroundPanel'),null);clearExtraBlockages();continuousStart='';continuousEnd='';calendarMonthOffset=0;$('eventForm').reset();refreshImpactDeliverables();applyWorkHours();$('formHeading').textContent='צור אירוע חדש';$('saveEvent').textContent='שמור אירוע';$('saveAndCloseEvent').hidden=true;updateSegments();updateLocationType();updateStreetChoices();showCity('');resetCrossStreets();$('fromStreet').value='';$('toStreet').value='';$('bothDirections').value='';renderDates();initializeBlockageSchedules();$('formPanel').hidden=false;$('formStatus').textContent='';$('formPanel').scrollIntoView({block:'start',behavior:'smooth'})}
+function openNew(){$('mergedTitleField').hidden=true;$('mergedTitleField').style.display='none';editorWeek=selectedEventWeek;moveEditorHome();editing=null;showLinkedBackground($('editorBackgroundPanel'),null);clearExtraBlockages();continuousStart='';continuousEnd='';calendarMonthOffset=0;$('eventForm').reset();refreshImpactDeliverables();applyWorkHours();$('formHeading').textContent='צור אירוע חדש';$('saveEvent').textContent='שמור אירוע';$('saveAndCloseEvent').hidden=true;updateSegments();updateLocationType();updateStreetChoices();showCity('');resetCrossStreets();$('fromStreet').value='';$('toStreet').value='';$('bothDirections').value='';renderDates();initializeBlockageSchedules();$('formPanel').hidden=false;$('formStatus').textContent='';$('formPanel').scrollIntoView({block:'start',behavior:'smooth'})}
 $('toggleForm').onclick=()=>{if(editing!==null||$('formPanel').hidden)openNew();else closeEventEditor()};
 $('cancelForm').onclick=closeEventEditor;
 function generateEventTitle(record){
@@ -1400,7 +1401,8 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  const blocks=[document.querySelector('.primary-blockage'),...$('additionalBlockages').children];
  result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());const range=scheduleDatesOf(b);b.dateFrom=range.from;b.dateTo=range.to;b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis&&(b.affectedRouteAnalysis.data?.timeMethod!=='stop_brackets_v2'||JSON.stringify(b.affectedRouteAnalysis.data.windows)!==JSON.stringify(impactWindows({schedule:b}))))b.affectedRouteAnalysis=null;});
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
- const prior=events.find(e=>e.id===editing);if(prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?prior.mergedTitle:result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
+ const prior=events.find(e=>e.id===editing);if(prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?($('mergedTitleInput').value.trim()||suggestMergedTitle(result.blockages)):result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
+ if(prior?.mergedTitle)result.mergedTitle=result.blockages.length>1?result.eventTitle:'';
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
  result.dateFrom=ranges.length?ranges.map(r=>r.from).sort()[0]:'';
  result.dateTo=ranges.length?ranges.map(r=>r.to).sort().at(-1):'';
@@ -1410,6 +1412,7 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  result.workType=result.blockages.length===1?result.blockages[0].workType:'עבודות מרובות';
  return result}
 function putForm(record){
+ $('mergedTitleField').hidden=!record.mergedTitle;$('mergedTitleField').style.display=record.mergedTitle?'block':'none';$('mergedTitleInput').value=record.mergedTitle?effectiveMergedTitle(record):'';
  $('noTransitImpact').checked=record.noTransitImpact===true;refreshImpactDeliverables();
  for(const f of fields)if(f!=='segment'&&f!=='timeFrom'&&f!=='timeTo')$(f).value=record[f]??'';
  const restoredStart=Number.parseInt(record.timeFrom,10),restoredEnd=Number.parseInt(record.timeTo,10);
@@ -1740,12 +1743,13 @@ function refreshCopyControls(){
 function suggestMergedTitle(blocks){
  const norm=x=>String(x||'').trim().replace(/[׳’]/g,"'").replace(/\s+/g,' ');
  const directions=new Set(blocks.map(closureDirection)),direction=directions.size===1?[...directions][0]:'';
- if(blocks.length>1&&directions.size===1&&blocks.every(b=>b.locationType==='רחוב'&&b.street&&b.fromStreet&&b.toStreet)){
+ if(blocks.length>1&&new Set(blocks.map(b=>norm(b.street))).size===1&&blocks.every(b=>b.locationType==='רחוב'&&b.street&&b.fromStreet&&b.toStreet)){
   const starts=blocks.filter(b=>!blocks.some(c=>c!==b&&norm(c.toStreet)===norm(b.fromStreet)));
-  if(starts.length===1){const chain=[starts[0]],remaining=blocks.filter(b=>b!==starts[0]);while(remaining.length){const matches=remaining.filter(b=>norm(b.fromStreet)===norm(chain.at(-1).toStreet));if(matches.length!==1)break;const next=matches[0];chain.push(next);remaining.splice(remaining.indexOf(next),1)}if(!remaining.length)return [...new Set(chain.map(b=>b.street))].join('/')+' מ'+chain[0].fromStreet+' עד '+chain.at(-1).toStreet+(direction?' — '+direction:'');}
+  if(starts.length===1){const chain=[starts[0]],remaining=blocks.filter(b=>b!==starts[0]);while(remaining.length){const matches=remaining.filter(b=>norm(b.fromStreet)===norm(chain.at(-1).toStreet));if(matches.length!==1)break;const next=matches[0];chain.push(next);remaining.splice(remaining.indexOf(next),1)}if(!remaining.length)return [...new Set(chain.map(b=>b.street))].join('/')+' מ'+chain[0].fromStreet+' עד '+chain.at(-1).toStreet+(directions.size>1?' — חסימות משתנות':direction?' — '+direction:'');}
  }
  return blocks.map(blockageTitle).filter(Boolean).join(' / ')||multiBlockageTitle(blocks);
 }
+function effectiveMergedTitle(e){const blocks=eventBlockages(e),legacy=blocks.map(blockageTitle).filter(Boolean).join(' / ');return e.mergedTitle===legacy?suggestMergedTitle(blocks):e.mergedTitle;}
 function eventSections(e){return [...new Set((e.sections?.length?e.sections:[e.segment]).filter(Boolean))]}
 function sectionLabel(e){return eventSections(e).join('+')}
 function mergeSections(chosen){return [...new Set(chosen.flatMap(eventSections))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}
@@ -1842,7 +1846,7 @@ function render(){
   txt(tag(heading,'span','project-code'),code);
   txt(tag(heading,'span','segment-label'),sectionLabel(e)||'מקטע לא הוגדר');
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
-  const name=eventBlockages(e).length>1?(e.mergedTitle||multiBlockageTitle(eventBlockages(e)))
+  const name=eventBlockages(e).length>1?(effectiveMergedTitle(e)||multiBlockageTitle(eventBlockages(e)))
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
   txt(tag(info,'strong','event-title'),name);if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
   txt(tag(info,'div','event-meta'),e.city||'');
