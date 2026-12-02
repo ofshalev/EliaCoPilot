@@ -170,13 +170,18 @@ for stop,operator,route,alternative in summary:
     groups.setdefault((stop,operator,alternative),set()).add(route)
 unique=[(stop,operator,', '.join(sorted(routes,key=lambda v:(int(v) if v.isdigit() else int(''.join(c for c in v if c.isdigit()) or '0'),v))),alternative)
         for (stop,operator,alternative),routes in sorted(groups.items())]
-for start in range(0,max(1,len(unique)),8):
-    slide=clone(original[4])
-    for s in list(slide.shapes):
-        if s.has_table or (s.has_text_frame and s.text.startswith('תחנה ')):remove_shape(s)
-    chunk=unique[start:start+8]
-    if chunk:table(slide,chunk,.65,1.55,9.5,4.6)
-    else:textbox(slide,.85,2,9.1,1.8,'אין תחנות מבוטלות מתועדות בתוכניות השמורות',22)
+summary_groups=data.get('summaryGroups')
+if summary_groups is None:summary_groups=[{'label':'','rows':unique}]
+for group in summary_groups or [{'label':'','rows':[]}]:
+    group_rows=group['rows']
+    for start in range(0,max(1,len(group_rows)),8):
+        slide=clone(original[4])
+        for s in list(slide.shapes):
+            if s.has_table or (s.has_text_frame and s.text.startswith('תחנה ')):remove_shape(s)
+        if group.get('label'):textbox(slide,.65,1.10,9.5,.40,group['label'],15)
+        chunk=group_rows[start:start+8]
+        if chunk:table(slide,chunk,.65,1.55,9.5,4.6)
+        else:textbox(slide,.85,2,9.1,1.8,'אין תחנות מבוטלות מתועדות בתוכניות השמורות',22)
 if len(original)>5:clone(original[5])
 for i in range(len(original)-1,1,-1):
     ids=prs.slides._sldIdLst;sid=ids[i];prs.part.drop_rel(sid.rId);ids.remove(sid)
