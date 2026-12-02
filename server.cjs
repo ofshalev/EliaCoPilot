@@ -210,16 +210,20 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
     const stops=trip.stops||[],k=JSON.stringify([trip.shape_id,stops.map(s=>s.id)]);
     if(!cache.has(k))cache.set(k,shapes.has(trip.shape_id)&&stops.length?passageRanges(shapes.get(trip.shape_id),stops,ring):null);
     const ranges=cache.get(k);let unknown=!ranges,match=false;const matchedWindows=new Set();const unknownWindows=new Set();
-    if(ranges)for(const [a,b] of ranges){
-     const lo=secs(stops[a].arr)??secs(stops[a].dep),hi=secs(stops[b].dep)??secs(stops[b].arr);
+    if(ranges)for(const [a,b,entry,exit,positions] of ranges){
+     const passage=(distance,isExit)=>{
+      for(let j=0;j<positions.length;j++){if(Math.abs(positions[j]-distance)<=1)return isExit?(secs(stops[a+j].dep)??secs(stops[a+j].arr)):(secs(stops[a+j].arr)??secs(stops[a+j].dep));}
+      for(let j=1;j<positions.length;j++){if(distance<positions[j-1]||distance>positions[j]||positions[j]<=positions[j-1])continue;const from=secs(stops[a+j-1].dep)??secs(stops[a+j-1].arr),to=secs(stops[a+j].arr)??secs(stops[a+j].dep);if(from===null||to===null||to<from)return null;return from+(to-from)*(distance-positions[j-1])/(positions[j]-positions[j-1]);}return null;
+     };
+     const lo=passage(entry,false),hi=passage(exit,true);
      if(lo===null||hi===null||hi<lo){unknown=true;continue}
      const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));
-     for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];if(bases.some(base=>base+lo*1000<y&&base+hi*1000>=x)){match=true;matchedWindows.add(wi)}}
+     for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];if(bases.some(base=>base+lo*1000<y&&base+hi*1000>x)){match=true;matchedWindows.add(wi)}}
     }
     if(unknown){const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));const known=stops.flatMap(st=>[secs(st.arr),secs(st.dep)]).filter(x=>x!==null);const lo=known.length?Math.min(...known):null,hi=known.length?Math.max(...known):null;for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];if(lo===null||hi===null||bases.some(base=>base+lo*1000<y&&base+hi*1000>=x))unknownWindows.add(wi)}}unknown=unknownWindows.size>0;if(!match&&!unknown)continue;if(unknown&&!match)unresolved++;
     hits.add(trip.trip_id);const key=JSON.stringify([trip.route_id,trip.direction_id,trip.shape_id]);if(!groups.has(key)){const {stops,dates,trip_id,...v}=trip;groups.set(key,{...v,trip_count:0,movements:[],unresolved_count:0,window_counts:windows.map(()=>0),window_unresolved:windows.map(()=>0)})}const v=groups.get(key);v.trip_count++;if(unknown&&!match)v.unresolved_count++;for(const wi of matchedWindows)v.window_counts[wi]++;for(const wi of unknownWindows)if(!matchedWindows.has(wi))v.window_unresolved[wi]++;
    }
-   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],windows,hourFiltered:true,timeMethod:'stop_brackets_v2',unresolvedTripCount:unresolved,tripCount:hits.size,variants:[...groups.values()]});
+   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],windows,hourFiltered:true,timeMethod:'shape_interpolation_v3',unresolvedTripCount:unresolved,tripCount:hits.size,variants:[...groups.values()]});
   }
   const result=await client.query({text:`
    WITH pairs AS (SELECT DISTINCT x.from_id,x.to_id FROM jsonb_to_recordset($1::jsonb) AS x(from_id text,to_id text)),
