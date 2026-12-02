@@ -74,7 +74,7 @@ function passageRanges(coords,stops,ring){
  // Difference in local projection is negligible, but use the identical scale above.
  const ranges=[];
  for(const clip of clips){let a=-1,b=-1;for(let i=0;i<positions.length;i++){if(positions[i]<=clip.entryDistance+1)a=i;if(b<0&&positions[i]>=clip.exitDistance-1)b=i}
-  if(a<0||b<0||a>b)return null;ranges.push([a,b,clip.entryDistance,clip.exitDistance,positions.slice(a,b+1)]);
+  if(a<0||b<0||a>b)return null;ranges.push([a,b]);
  }
  return ranges;
 }
