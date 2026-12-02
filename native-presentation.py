@@ -132,7 +132,11 @@ for item in data['routes']:
     for i,chunk in enumerate(chunks,1):route_page(item,chunk,i,len(chunks),i==1)
     summary.extend(rows)
 # Native summary slides, with pagination; distinguish unknown from zero.
-unique=list(dict.fromkeys(tuple(r) for r in summary))
+groups={}
+for stop,operator,route,alternative in summary:
+    groups.setdefault((stop,operator,alternative),set()).add(route)
+unique=[(stop,operator,', '.join(sorted(routes,key=lambda v:(int(v) if v.isdigit() else int(''.join(c for c in v if c.isdigit()) or '0'),v))),alternative)
+        for (stop,operator,alternative),routes in sorted(groups.items())]
 for start in range(0,max(1,len(unique)),8):
     slide=clone(original[4])
     for s in list(slide.shapes):
