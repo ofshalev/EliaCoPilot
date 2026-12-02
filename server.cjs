@@ -79,6 +79,12 @@ app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=
  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});nativeBusy=false}
 });
 
+app.post('/api/presentation/arial-pptx',express.raw({type:'application/vnd.openxmlformats-officedocument.presentationml.presentation',limit:'60mb'}),async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ if(!Buffer.isBuffer(req.body)||!req.body.length)return res.sendStatus(400);
+ const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),run=require('node:util').promisify(execFile);let tmp;
+ try{tmp=await fs.mkdtemp(path.join(os.tmpdir(),'elia-font-'));const input=path.join(tmp,'in.pptx'),output=path.join(tmp,'out.pptx');await fs.writeFile(input,req.body);await run('python',[path.join(__dirname,'arial-pptx.py'),input,output],{timeout:30000});res.type('application/vnd.openxmlformats-officedocument.presentationml.presentation').send(await fs.readFile(output));}catch(e){console.error('PPTX font normalization failed',e.message);res.sendStatus(500)}finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{})}
+});
 app.get('/health',(req,res)=>res.json({status:'ok'}));
 app.get('/ready',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ready'});}catch{res.status(503).json({status:'not_ready'});}});
 app.get('/',async(req,res)=>{if(await user(req))return res.redirect('/events.html');return res.send(login());});

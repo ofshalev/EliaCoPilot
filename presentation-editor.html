@@ -123,7 +123,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 #closureAffectedRoutes{max-height:none;overflow:visible;font-size:1.65cqw;gap:.35cqw}
 #closureAffectedRoutes .affected-operator{padding:.35cqw 0;gap:.55cqw}
 .closure-map-number-icon{background:transparent;border:0}.closure-map-number{display:flex;align-items:center;justify-content:center;width:22px;height:22px;box-sizing:border-box;border:2px solid white;border-radius:50%;color:white;font:700 12px Arial;box-shadow:0 1px 4px #0008}
-</style><style>#summarySlide .summary-title,#summarySlide #summaryPeriod,#summarySlide .summary-table th,#closureSlide .closure-slide-header,#routeSlide .route-slide-head,#routeSlide .route-info-heading{font-family:Arial,sans-serif!important;font-weight:700}</style></head>
+</style><style>#summarySlide .summary-title,#summarySlide #summaryPeriod,#summarySlide .summary-table th,#closureSlide .closure-slide-header,#routeSlide .route-slide-head,#routeSlide .route-info-heading{font-family:Arial,sans-serif!important;font-weight:700}</style><style>#slide,#slide *{font-family:Arial,sans-serif!important}</style></head>
 <body>
 <header><div><h1>Elia CoPilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a id="backToEvent" href="events.html" hidden>חזרה לאירוע</a><a href="events.html">חזרה לאירועים</a></div></header>
 <main>
@@ -920,7 +920,7 @@ function deviationArrows(map,group,points){
    }else{
     const pptx=new window.PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.title=location||section;pptx.subject=project;
     for(const page of images){const slide=pptx.addSlide();slide.addImage({data:page.image,x:0,y:0,w:13.333333,h:7.5});if(page.table){const t=page.table,w=t.w*13.333333;const spans=mergeSummaryCells(t.rows);const rows=t.rows.map((row,i)=>row.map((value,j)=>({value,j})).reverse().filter(({j})=>spans[i][j]>0).map(({value,j:original})=>{const j=5-original;return {text:value,options:{rowSpan:spans[i][original],fill:{color:i?(j<2?'E5F2E9':j>=4?'FAE8E8':'EDF1F4'):(j<2?'247A51':j>=4?'A52B36':'355368')},color:i?'192F4B':'FFFFFF',bold:i===0,rtlMode:j!==1&&j!==5}}}));slide.addTable(rows,{x:t.x*13.333333,y:t.y*7.5,w,colW:[.24,.10,.16,.16,.24,.10].map(f=>f*w),rowH:t.h*7.5/rows.length,fontFace:'Arial',fontSize:13,align:'center',valign:'mid',margin:2,border:{type:'solid',pt:.5,color:'FFFFFF'},autoPage:false});}for(const f of page.fields){slide.addText(f.text,{x:f.x*13.333333,y:f.y*7.5,w:f.w*13.333333,h:Math.max(f.h*7.5,f.size/72*1.25),fontFace:'Arial',fontSize:f.size,bold:f.bold,color:pptColor(f.color),align:f.align,rtlMode:f.direction==='rtl',lang:'he-IL',margin:0,breakLine:false, valign:'top',wrap:true});}}
-    await pptx.writeFile({fileName:name+'.pptx'});
+    const pptBlob=await pptx.write({outputType:'blob'});const fixedResponse=await fetch('/api/presentation/arial-pptx',{method:'POST',headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:pptBlob});if(!fixedResponse.ok)throw Error('תיקון גופנים נכשל (HTTP '+fixedResponse.status+')');const fixedBlob=await fixedResponse.blob();const fixedUrl=URL.createObjectURL(fixedBlob),download=document.createElement('a');download.href=fixedUrl;download.download=name+'.pptx';download.click();setTimeout(()=>URL.revokeObjectURL(fixedUrl),60000);
    }
    status.textContent=!native&&format==='pdf'?'בחרו שמירה כ-PDF בחלון ההדפסה':native?'הקובץ הוכן · תבנית מקורית':'הקובץ הוכן · '+images.length+' שקופיות';
   }catch(err){status.textContent='הייצוא נכשל: '+err.message}

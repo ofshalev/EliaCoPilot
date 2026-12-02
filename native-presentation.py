@@ -199,4 +199,16 @@ for i in range(len(original)-1,1,-1):
 for i,slide in enumerate(prs.slides,1):
     for s in slide.shapes:
         if s.is_placeholder and s.has_text_frame and 'Slide Number' in s.name:set_text(s,str(i))
+# Set Latin, East Asian and complex-script typefaces explicitly, including Hebrew.
+for slide in prs.slides:
+    for node in slide._element.iter():
+        if node.tag.split('}')[-1] not in ('rPr','defRPr','endParaRPr'):
+            continue
+        for kind in ('latin','ea','cs'):
+            tag='{http://schemas.openxmlformats.org/drawingml/2006/main}'+kind
+            child=node.find(tag)
+            if child is None:
+                child=OxmlElement('a:'+kind)
+                node.insert_element_before(child,'a:sym','a:hlinkClick','a:hlinkMouseOver','a:extLst')
+            child.set('typeface','Arial')
 prs.save(sys.argv[2])
