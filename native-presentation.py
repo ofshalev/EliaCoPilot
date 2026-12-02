@@ -179,11 +179,12 @@ for group in summary_groups or [{'label':'','rows':[]}]:
         for s in list(slide.shapes):
             if s.has_table or (s.has_text_frame and s.text.startswith('תחנה ')):remove_shape(s)
         if group.get('label'):
-            period_box=textbox(slide,.65,1.10,9.5,.40,group['label'],19)
+            period_box=textbox(slide,.65,1.20,9.5,.40,group['label'],19)
             for paragraph in period_box.text_frame.paragraphs:
+                paragraph.alignment=PP_ALIGN.CENTER
                 for run in paragraph.runs:run.font.bold=True
         chunk=group_rows[start:start+8]
-        if chunk:table(slide,chunk,.65,1.55,9.5,4.6)
+        if chunk:table(slide,chunk,.65,1.72 if group.get('label') else 1.55,9.5,4.43 if group.get('label') else 4.6)
         else:textbox(slide,.85,2,9.1,1.8,'אין תחנות מבוטלות מתועדות בתוכניות השמורות',22)
 if len(original)>5:clone(original[5])
 for i in range(len(original)-1,1,-1):
