@@ -766,7 +766,7 @@ function deviationArrows(map,group,points){
  for(const page of pages){const p=d.createElement('section');p.className='p';const bg=d.createElement('img');bg.className='bg';bg.src=page.image;p.append(bg);
  for(const f of page.fields){const n=d.createElement('div');n.textContent=f.text;n.dir=f.direction;n.style.cssText='position:absolute;left:'+f.x*100+'%;top:'+f.y*100+'%;width:'+Math.min(1-f.x,f.w+.012)*100+'%;font-size:'+f.size+'pt;color:'+f.color+';font-weight:'+(f.bold?700:400)+';text-align:'+f.align+';line-height:'+f.leading+';white-space:pre-wrap';p.append(n)}
  if(page.table){const t=page.table,el=d.createElement('table');el.dir='rtl';el.style.cssText='position:absolute;left:'+t.x*100+'%;top:'+t.y*100+'%;width:'+t.w*100+'%;height:'+t.h*100+'%;font-size:13pt';const cg=d.createElement('colgroup');for(const w of [10,24,16,16,10,24]){const c=d.createElement('col');c.style.width=w+'%';cg.append(c)}el.append(cg);t.rows.forEach((row,i)=>{const tr=el.insertRow();row.forEach((v,j)=>{const c=d.createElement(i?'td':'th');c.textContent=v;c.dir=j===0||j===4?'ltr':'rtl';c.style.background=i?(j<2?'#fae8e8':j>=4?'#e5f2e9':'#edf1f4'):(j<2?'#a52b36':j>=4?'#247a51':'#355368');c.style.color=i?'#192f4b':'white';tr.append(c)})});p.append(el)}d.body.append(p)}
- return Promise.all([...d.images].map(img=>img.decode())).then(()=>{frame.contentWindow.focus();frame.contentWindow.print();});
+ return Promise.all([...d.images].map(img=>img.decode())).then(()=>{const previousTitle=document.title;document.title=name;const cleanup=()=>{document.title=previousTitle;frame.remove()};frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});try{frame.contentWindow.focus();frame.contentWindow.print();}catch(e){cleanup();throw e;}});
  }
  async function downloadNativePdf(pages,name){
   const body=JSON.stringify({pages});if(new Blob([body]).size>39*1024*1024)throw Error('המצגת גדולה מדי לייצוא PDF. נסו ייצוא תבנית מקורית.');const response=await fetch('/api/presentation/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body});
@@ -828,12 +828,15 @@ function deviationArrows(map,group,points){
     }
    }
    if(!native){displaySlide('summary',true);const pages=renderSummary(0);for(let i=0;i<pages;i++){renderSummary(i);await add('טבלה מסכמת '+(i+1));}}
-   const name=('Elia_'+section+'_'+(first||'')).replace(/[^a-zA-Z0-9_.-]/g,'_');
+   const cleanFilePart=v=>String(v||'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').replace(/^[ .-]+|[ .-]+$/g,'');
+   const fileDate=d=>String(d||'').split('-').reverse().join('.');
+   const fileDates=continuous?(first===last?fileDate(first):fileDate(first)+'-'+fileDate(last)):sortedDates.length?datesText.replace(/\//g,'.'):first===last?fileDate(first):[fileDate(first),fileDate(last)].filter(Boolean).join('-');
+   const name=[cleanFilePart(city),cleanFilePart(typeText),cleanFilePart(location).slice(0,110),cleanFilePart(fileDates)].filter(Boolean).join('_')||'Elia';
    status.textContent='יוצר קובץ…';
    if(native){
     const r=await fetch('/api/presentation/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok)throw Error('HTTP '+r.status);
-    const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=name+'_native.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=name+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
    }else if(format==='pdf'){
     await printPdfLocally(images,name);
    }else{
