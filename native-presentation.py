@@ -70,6 +70,32 @@ def table(slide,rows,x,y,w,h):
             for p in c.text_frame.paragraphs:
                 p.alignment=PP_ALIGN.CENTER;p._p.get_or_add_pPr().set('rtl','0' if i and j in (0,4) else '1')
                 for r in p.runs:r.font.name='Arial';r.font.size=Pt(13 if i else 14);r.font.bold=i==0;r.font.color.rgb=RGBColor.from_string('FFFFFF' if i==0 else '192F4B')
+    i=0
+    while i<len(expanded):
+        end=i+1
+        while end<len(expanded) and expanded[end][:2]==expanded[i][:2]:
+            end+=1
+        if end-i>1:
+            for j in (0,1):
+                c=t.cell(i+1,j);c.merge(t.cell(end,j));c.text=expanded[i][j]
+                c.vertical_anchor=__import__('pptx.enum.text',fromlist=['MSO_ANCHOR']).MSO_ANCHOR.MIDDLE
+                for p in c.text_frame.paragraphs:
+                    p.alignment=PP_ALIGN.CENTER;p._p.get_or_add_pPr().set('rtl','0' if j==0 else '1')
+                    for r in p.runs:r.font.name='Arial';r.font.size=Pt(13);r.font.color.rgb=RGBColor.from_string('192F4B')
+        k=i
+        while k<end:
+            z=k+1
+            while z<end and expanded[z][4:]==expanded[k][4:]:
+                z+=1
+            if z-k>1:
+                for j in (4,5):
+                    c=t.cell(k+1,j);c.merge(t.cell(z,j));c.text=expanded[k][j]
+                    c.vertical_anchor=__import__('pptx.enum.text',fromlist=['MSO_ANCHOR']).MSO_ANCHOR.MIDDLE
+                    for p in c.text_frame.paragraphs:
+                        p.alignment=PP_ALIGN.CENTER;p._p.get_or_add_pPr().set('rtl','0' if j==4 else '1')
+                        for r in p.runs:r.font.name='Arial';r.font.size=Pt(13);r.font.color.rgb=RGBColor.from_string('192F4B')
+            k=z
+        i=end
     return t
 cover=original[0];set_text(cover.shapes[1],data['month']);set_text(cover.shapes[2],data['title'])
 details=original[1];sh=details.shapes[3];tf=sh.text_frame
