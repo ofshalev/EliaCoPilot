@@ -55,14 +55,20 @@ def map_image(slide,placeholder,image):
     factor=min(w/iw,h/ih);ww=int(iw*factor);hh=int(ih*factor)
     slide.shapes.add_picture(io.BytesIO(raw),int(x+(w-ww)/2),int(y+(h-hh)/2),ww,hh)
 def table(slide,rows,x,y,w,h):
-    headers=['תחנה מבוטלת','מפעיל','קווים','תחנה חלופית']
-    t=slide.shapes.add_table(len(rows)+1,4,Inches(x),Inches(y),Inches(w),Inches(h)).table
+    headers=['מק״ט','תחנה מבוטלת','מפעיל','קווים','מק״ט','תחנה חלופית']
+    def split_stop(value):
+        code,sep,name=str(value).partition(' · ')
+        return [code,name] if sep else ['',code]
+    expanded=[split_stop(row[0])+list(row[1:3])+split_stop(row[3]) for row in rows]
+    t=slide.shapes.add_table(len(rows)+1,6,Inches(x),Inches(y),Inches(w),Inches(h)).table
     t._tbl.tblPr.set('rtl','1')
-    for i,row in enumerate([headers]+rows):
+    for j,fraction in enumerate([.10,.24,.16,.16,.10,.24]):
+        t.columns[j].width=Inches(w*fraction)
+    for i,row in enumerate([headers]+expanded):
         for j,v in enumerate(row):
-            c=t.cell(i,j);c.text=str(v);c.fill.solid();c.fill.fore_color.rgb=RGBColor.from_string(('A52B36' if j==0 else '247A51' if j==3 else '334E68') if i==0 else 'F5F7FA')
+            c=t.cell(i,j);c.text=str(v);c.fill.solid();c.fill.fore_color.rgb=RGBColor.from_string(('A52B36' if j<2 else '247A51' if j>=4 else '334E68') if i==0 else ('FAE8E8' if j<2 else 'E5F2E9' if j>=4 else 'F5F7FA'))
             for p in c.text_frame.paragraphs:
-                p.alignment=PP_ALIGN.CENTER;p._p.get_or_add_pPr().set('rtl','1')
+                p.alignment=PP_ALIGN.CENTER;p._p.get_or_add_pPr().set('rtl','0' if i and j in (0,4) else '1')
                 for r in p.runs:r.font.name='Arial';r.font.size=Pt(13 if i else 14);r.font.bold=i==0;r.font.color.rgb=RGBColor.from_string('FFFFFF' if i==0 else '192F4B')
     return t
 cover=original[0];set_text(cover.shapes[1],data['month']);set_text(cover.shapes[2],data['title'])
