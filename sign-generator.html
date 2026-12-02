@@ -436,19 +436,19 @@ function eventSignRows(event){
  const dateLabel=d=>d.split('-').reverse().join('.');
  for(const [index,b] of blocks.entries()){
   const allCandidates=b.affectedRouteAnalysis?.data?.variants||[],allSummaries=event.eventImpactAnalysis?.routes||[],excludedRail=new Set([...allCandidates,...allSummaries].filter(v=>!(v=>!String(v?.agency_name||'').includes('תבל'))(v)).map(v=>String(v.route_id))),candidates=allCandidates.filter(v=>!String(v?.agency_name||'').includes('תבל')),summaries=allSummaries.filter(v=>!String(v?.agency_name||'').includes('תבל')),plans=(b.routeDeviations||[]).filter(p=>!excludedRail.has(String(p.routeId)));
-  const info=new Map([...summaries,...candidates].map(v=>[String(v.route_id),v]));
+  const info=new Map([...summaries,...candidates].map(v=>[String(v.route_id),v]));const dayAllowed=(id,day)=>!(event.routeDateOverrides||[]).some(x=>String(x.routeId)===String(id)&&(x.dates||[]).includes(day));
   const dates=[...new Set(b.selectedDates||event.selectedDates||[])].sort();
   const continuous=(b.workType||event.workType)==='עבודות רצופות';
   if(continuous){warnings.add('חסימה '+(index+1)+': עבודות ברצף דורשות בדיקה והזנה ידנית של תקופת השילוט.');continue}
-  const analysis=b.affectedRouteAnalysis?.data,datesMatch=analysis?.calendarFiltered&&JSON.stringify(analysis.serviceDates)===JSON.stringify(calendarDatesForSchedule({...event,...b}));if(!datesMatch)warnings.add('חסימה '+(index+1)+': סינון תאריכים לא אומת. יש לזהות קווים מחדש באירוע.');const usable=plans.filter(d=>!excluded.has(String(d.routeId))&&(!datesMatch||candidates.some(v=>String(v.route_id)===String(d.routeId)&&(!v.shape_id||String(v.shape_id)===String(d.shapeId)))));
+  const analysis=b.affectedRouteAnalysis?.data,datesMatch=analysis?.calendarFiltered&&JSON.stringify(analysis.serviceDates)===JSON.stringify(calendarDatesForSchedule({...event,...b}));if(!datesMatch)warnings.add('חסימה '+(index+1)+': סינון תאריכים לא אומת. יש לזהות קווים מחדש באירוע.');const usable=plans.filter(d=>!excluded.has(String(d.routeId))&&(!datesMatch||candidates.some(v=>String(v.route_id)===String(d.routeId))));
   const expected=[...new Set([...candidates.map(v=>String(v.route_id)),...summaries.filter(v=>v.blockages?.includes(index+1)).map(v=>String(v.route_id))])].filter(id=>!excluded.has(id));
   if(!expected.length&&!usable.length&&!excludedRail.size)warnings.add('חסימה '+(index+1)+': אין זיהוי קווים או הסטות שמורות.');
-  if(b.affectedRouteAnalysis?.data?.status!=='ready')warnings.add('חסימה '+(index+1)+': יש לוודא שזיהוי הקווים הושלם.');for(const id of expected){const matching=usable.filter(d=>String(d.routeId)===id&&!d.needsReview&&d.exitStop&&d.reentryStop&&d.path?.length>1&&Array.isArray(d.cancelledStops));if(!dates.length||!dates.every(day=>matching.some(d=>d.planDates==null||d.planDates.includes(day))))warnings.add('חסימה '+(index+1)+': חסרה הסטה מלאה למזהה קו '+id+' בחלק מהימים.')}
+  if(b.affectedRouteAnalysis?.data?.status!=='ready')warnings.add('חסימה '+(index+1)+': יש לוודא שזיהוי הקווים הושלם.');for(const id of expected){const matching=usable.filter(d=>String(d.routeId)===id&&!d.needsReview&&d.exitStop&&d.reentryStop&&d.path?.length>1&&Array.isArray(d.cancelledStops));if(!dates.length||!dates.filter(day=>dayAllowed(id,day)).every(day=>matching.some(d=>d.planDates==null||d.planDates.includes(day))))warnings.add('חסימה '+(index+1)+': חסרה הסטה מלאה למזהה קו '+id+' בחלק מהימים.')}
   for(const d of usable){
    const route=String(info.get(String(d.routeId))?.route_short_name||d.routeShortName||d.route_short_name||'').trim();
    if(!route||!/^\d{1,3}[א-תa-zA-Z]?$/.test(route)){warnings.add('מזהה קו '+d.routeId+': חסר מספר קו תקין.');continue}
    if(d.needsReview||!d.exitStop||!d.reentryStop||!(d.path?.length>1)||!Array.isArray(d.cancelledStops)){warnings.add('קו '+route+': הסטה לא מלאה או דורשת בדיקה.');continue}
-   for(const day of dates.filter(day=>d.planDates==null||d.planDates.includes(day))){
+   for(const day of dates.filter(day=>dayAllowed(d.routeId,day)&&(d.planDates==null||d.planDates.includes(day)))){
     const h=b.dailyHours?.[day]||b,start=h.timeFrom||event.timeFrom,end=h.timeTo||event.timeTo;
     if(!/^\d{2}:\d{2}$/.test(start||'')||!/^\d{2}:\d{2}$/.test(end||'')){warnings.add('קו '+route+': חסרות שעות.');continue}
     for(const stop of d.cancelledStops){const code=String(stop.stop_code||'').trim(),alt=stop.alternative;
