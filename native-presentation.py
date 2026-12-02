@@ -178,6 +178,11 @@ for group in summary_groups or [{'label':'','rows':[]}]:
         slide=clone(original[4])
         for s in list(slide.shapes):
             if s.has_table or (s.has_text_frame and s.text.startswith('תחנה ')):remove_shape(s)
+        for shape in slide.shapes:
+            if shape.has_text_frame and 'תחנות מושפעות' in shape.text:
+                for paragraph in shape.text_frame.paragraphs:
+                    for run in paragraph.runs:
+                        run.font.name='Arial';run.font.bold=True
         if group.get('label'):
             period_box=textbox(slide,.65,1.20,9.5,.40,group['label'],19)
             for paragraph in period_box.text_frame.paragraphs:
