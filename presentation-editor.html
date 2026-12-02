@@ -205,7 +205,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <div class="closure-map-box"><div id="closureMap" aria-label="מפת אזור העבודה"></div></div>
 <div class="closure-side">
 <div class="closure-text" id="previewClosureDescription"></div>
-<div class="closure-legend"><div>סימון אזורי העבודה לפי צבע ומספר חסימה</div><div class="closure-route-summary"><strong>קווים מושפעים</strong><div id="closureAffectedRoutes" role="status" aria-live="polite"></div></div></div>
+<div class="closure-legend"><div class="closure-route-summary"><strong>קווים מושפעים</strong><div id="closureAffectedRoutes" role="status" aria-live="polite"></div></div></div>
 </div>
 </div>
 <div class="closure-slide-footer"><span>מפת אזור העבודה</span><span id="closureBrand"></span></div>
@@ -516,13 +516,27 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
    tool==='polygon'?'לחצו על המפה להוספת קודקודים; בסוף לחצו סיים מצולע':
    'לחצו על המפה כדי להציב '+presets[tool].label;
  }
+ function blockageScheduleLines(block,event){
+ const q=block.workType?block:event;
+ const from=q.timeFrom||'',to=q.timeTo||'';
+ if(q.workType==='עבודות רצופות'){
+ const fmt=d=>d?d.split('-').reverse().join('.'):'';
+ const weekday=d=>d?'יום '+['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][new Date(d+'T00:00:00Z').getUTCDay()]:'';
+ return ['עבודות ברצף | '+weekday(q.dateFrom)+' '+fmt(q.dateFrom)+' '+from+' – '+weekday(q.dateTo)+' '+fmt(q.dateTo)+' '+to];
+ }
+ const groups=new Map();for(const d of [...new Set(q.selectedDates||[])].sort()){
+ const h=q.dailyHours?.[d]||q;const start=h.timeFrom||from,end=h.timeTo||to;
+ const hours=start&&end?start+'-'+end:'שעות לא הוגדרו';if(!groups.has(hours))groups.set(hours,[]);groups.get(hours).push(d);
+ }
+ return [...groups].map(([hours,dates])=>slidePlanDates({planDates:dates})+' | '+hours);
+ }
  function renderAllDescriptions(){
   const container=$('previewClosureDescription');
   container.replaceChildren();
   blocks.forEach((block,i)=>{
    const line=document.createElement('div');
    line.className='closure-description-item';
-   line.textContent=(blocks.length>1?'חסימה '+(i+1)+' · ':'')+(blockText(block)||'');line.style.color=blockageColor(i);line.style.borderRight='3px solid '+blockageColor(i);line.style.fontWeight='600';
+   line.style.borderRight='3px solid '+blockageColor(i);const title=document.createElement('div');title.className='closure-description-label';title.textContent=(blocks.length>1?'חסימה '+(i+1)+' · ':'')+(blockText(block)||'');title.style.color=blockageColor(i);title.style.fontWeight='600';line.append(title);for(const text of blockageScheduleLines(block,event)){const period=document.createElement('div');period.className='closure-description-period';period.textContent=text;period.style.cssText='font-size:.92em;font-weight:700;color:#192f4b';line.append(period);}
 
    container.append(line);
   });
@@ -795,7 +809,7 @@ function deviationArrows(map,group,points){
    if(rows.length>1&&rows.every(row=>row.length===6))table={x:(q.left-r.left)/r.width,y:(q.top-r.top)/r.height,w:q.width/r.width,h:q.height/r.height,rows};
   }
   // Keep the basemap, polygons, symbols, and design as graphics; extract slide text as native objects.
-  const selector='.slide-project,.slide-section,.slide-kicker,.slide-title,.slide-subtitle,.slide-bottom>span:not(.project-mark),.details-day-dates,.details-hours,.closure-slide-header,.closure-description-item,.closure-legend>div,.closure-slide-footer>span,.route-slide-head,.route-slide-meta,.route-slide-footer';
+  const selector='.slide-project,.slide-section,.slide-kicker,.slide-title,.slide-subtitle,.slide-bottom>span:not(.project-mark),.details-day-dates,.details-hours,.closure-slide-header,.closure-description-label,.closure-description-period,.closure-legend>div,.closure-slide-footer>span,.route-slide-head,.route-slide-meta,.route-slide-footer';
   const nodes=[...el.querySelectorAll(selector)].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&n.innerText.trim());
   for(const n of nodes){
    const c=getComputedStyle(n),q=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);
@@ -865,7 +879,7 @@ function deviationArrows(map,group,points){
     chooseBlock(i);await exportFrame();map.invalidateSize({pan:false});map.setView(getRecord(i).center||fallbackCenter,getRecord(i).zoom||14,{animate:false});renderAnnotations();
     fitAllBlockages();
     const descriptions=$('previewClosureDescription');[...descriptions.children].forEach((n,j)=>n.hidden=j!==i);fitClosureText();
-    if(native){status.textContent='מכין מפת חסימה '+(i+1);payload.closures.push({image:await captureMap($('closureMap')),description:'חסימה '+(i+1)+' · '+String(blockText(blocks[i])||''),routes:[...$('closureAffectedRoutes').querySelectorAll('.affected-operator')].map(n=>n.innerText).join('\n')});}else await add('חסימה '+(i+1),$('closureMap'));
+    if(native){status.textContent='מכין מפת חסימה '+(i+1);payload.closures.push({image:await captureMap($('closureMap')),description:['חסימה '+(i+1)+' · '+String(blockText(blocks[i])||''),...blockageScheduleLines(blocks[i],event)].join('\n'),routes:[...$('closureAffectedRoutes').querySelectorAll('.affected-operator')].map(n=>n.innerText).join('\n')});}else await add('חסימה '+(i+1),$('closureMap'));
     [...descriptions.children].forEach(n=>n.hidden=false);
    }
    if(routePairs.size||selectedShapes.size){
