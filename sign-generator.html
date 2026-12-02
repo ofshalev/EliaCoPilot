@@ -430,7 +430,7 @@ function calendarDatesForSchedule(a){
  else{for(const d of a.selectedDates||[]){if(!valid(d))return null;const h=a.dailyHours?.[d]||a;const from=h.timeFrom||a.timeFrom,to=h.timeTo||a.timeTo;if(!from||!to)return null;dates.add(d);if(to<=from&&to!=='00:00')dates.add(next(d));}}
  return dates.size&&dates.size<=93?[...dates].sort():null;
 }
-function planHasGeometry(p){return !!(p?.exitStop&&(p.planType==='shortening'?Array.isArray(p.cancelledStops)&&p.cancelledStops.length>0:p.reentryStop&&Array.isArray(p.path)&&p.path.length>1));}
+function planHasGeometry(p){return !!(p&&(p.planType==='shortening'?(p.exitStop||p.firstStop)&&Array.isArray(p.cancelledStops)&&p.cancelledStops.length>0:p.exitStop&&p.reentryStop&&Array.isArray(p.path)&&p.path.length>1));}
 function eventSignRows(event){
  const groups=new Map(),warnings=new Set(),excluded=new Set((event.presentationExcludedRouteIds||[]).map(String)),blocks=event.blockages?.length?event.blockages:[event];
  const src=[event.segment,event.eventTitle].filter(Boolean).join(' · ')||'אירוע';
