@@ -152,6 +152,8 @@ def route_page(item,rows,part,total,show_instructions=True):
         route_table(slide,rows,rx,ty,rw,th);iy=ty+th+.16
     else:
         textbox(slide,rx,ty,rw,.40,'אין תחנות מבוטלות מתועדות',13);iy=ty+.56
+    if item.get('shortening'):
+        textbox(slide,rx,iy,rw,.65,item.get('description',''),14);iy+=.70
     if not item.get('omitInstructions',False):
         textbox(slide,rx,iy,rw,.37,'הנחיות נסיעה',17)
         instr=item.get('instructions','').strip() or 'טרם הוזנו הנחיות נסיעה'
