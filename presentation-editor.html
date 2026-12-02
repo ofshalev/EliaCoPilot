@@ -852,6 +852,9 @@ function deviationArrows(map,group,points){
  clone.style.setProperty('width',rect.width+'px');clone.style.setProperty('height',rect.height+'px');clone.style.setProperty('min-width','0');clone.style.setProperty('max-width','none');clone.style.setProperty('margin','0');clone.style.setProperty('box-shadow','none');clone.style.setProperty('border','0');clone.style.setProperty('position','absolute');clone.style.setProperty('inset','0 auto auto 0');
  if(mapEl){const target=copies[originals.indexOf(mapEl)];const c=await window.html2canvas(mapEl,{scale:Math.max(2,Math.min(4,2000/mapEl.clientWidth)),useCORS:true,allowTaint:false,backgroundColor:'#fff',logging:false,imageTimeout:15000,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});const img=document.createElement('img');img.src=c.toDataURL('image/png');img.style.cssText='display:block;width:100%;height:100%;object-fit:fill';target.replaceChildren(img);c.width=c.height=1;}
  if(projectKey==='purple'&&index>0){const num=document.createElement('div');num.textContent=String(index+1);num.style.cssText='position:absolute;left:11.98%;top:94.26%;width:3.125%;height:3.15%;background:white;color:#304040;font:'+rect.width/96+'px Arial,sans-serif;display:flex;align-items:center;padding-left:3px;z-index:100;direction:ltr';clone.append(num);}
+ // Do not serialize inactive slides: their Leaflet tiles can be stale or revoked blob URLs.
+ for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
+ for(const img of [...clone.querySelectorAll('img')]){if(img.closest('[hidden]')||img.style.display==='none'||img.style.visibility==='hidden')img.remove();else if(!img.getAttribute('src')||img.getAttribute('src')==='data:,')throw Error('תמונת מפה לא תקינה');}
  return {html:clone.outerHTML,width:rect.width,height:rect.height};
  }
  function printHtmlPdfLocally(pages,name){
