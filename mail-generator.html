@@ -153,10 +153,10 @@ function originalDistribution(e){return distributionLog(e).find(x=>x.kind==='ini
 function distributionRecipients(log){return Object.fromEntries(distFields.map(f=>[f,[...(log?.recipients?.[f]||[])]]))}
 function distributionDateBounds(){const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-d.getUTCDay());const plus=n=>{const x=new Date(d);x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};return $('distributionWeek').value==='current'?[plus(0),plus(6)]:[plus(7),plus(13)]}
 function distDay(d){return new Date(d+'T12:00:00Z').getUTCDay()}
-function distDate(d){const [y,m,n]=d.split('-');return Number(n)+'.'+m+'.'+y}
+function distDate(d){const [y,m,n]=d.split('-');return n+'.'+m+'.'+y}
 function distPlus(d,n){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
 function distValid(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))}
-function distRange(a,b){return a===b?distDate(a):a.slice(0,7)===b.slice(0,7)?Number(a.slice(8))+'–'+distDate(b):distDate(a)+'–'+distDate(b)}
+function distRange(a,b){return a===b?distDate(a):a.slice(0,7)===b.slice(0,7)?a.slice(8)+'-'+distDate(b):distDate(a)+'-'+distDate(b)}
 function distributionDateLabel(e){
  const days=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'], dates=new Set(), spans=[],continuous=[];
  const minutes=t=>/^\d{2}:\d{2}$/.test(t||'')?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
@@ -174,7 +174,7 @@ function distributionDateLabel(e){
  const sorted=[...dates].sort(),parts=[];
  if(sorted.length){const ranges=[],labels=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&distPlus(sorted[j],1)===sorted[j+1])j++;ranges.push(distRange(sorted[i],sorted[j]));labels.push(i===j?days[distDay(sorted[i])]:days[distDay(sorted[i])]+'–'+days[distDay(sorted[j])]);i=j+1}
  const hours=spans.length?clock(Math.min(...spans.map(x=>x.start)))+'–'+clock(Math.max(...spans.map(x=>x.end))):'';
- parts.push((sorted.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+ranges.join(' + ')+(hours?', בשעות '+hours:''))}
+ parts.push((sorted.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+'\u2066'+ranges.join(' + ')+'\u2069'+(hours?', בשעות \u2066'+hours.replace('–','-')+'\u2069':''))}
  if(continuous.length){const first=continuous.slice().sort((a,b)=>(a.from+' '+(a.start||'')).localeCompare(b.from+' '+(b.start||'')))[0],last=continuous.slice().sort((a,b)=>(a.to+' '+(a.end||'')).localeCompare(b.to+' '+(b.end||''))).at(-1);parts.push('מיום '+days[distDay(first.from)]+', '+distDate(first.from)+(first.start?' בשעה '+first.start:'')+' עד יום '+days[distDay(last.to)]+', '+distDate(last.to)+(last.end?' בשעה '+last.end:''))}
  return parts.join('; ')||'תאריכים טרם הוגדרו';
 }
