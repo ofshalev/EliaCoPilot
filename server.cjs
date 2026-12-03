@@ -333,5 +333,6 @@ app.get(['/events.html','/memo.html','/municipality-meeting.html','/segments.htm
  if(req.path==='/work-importer.html'){res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("frame-ancestors 'none'","frame-ancestors 'self'"));res.set('X-Frame-Options','SAMEORIGIN');}
  res.sendFile(path.join(__dirname,req.path.slice(1)));
 });
+require('./cloud-operator-drafts.cjs').register(app,pool,user);
 app.use((err,req,res,next)=>{console.error('Request failed');res.status(500).send('Service error');});
 auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>require('./cloud-meeting-background.cjs').initialize(pool)).then(()=>require('./cloud-memo.cjs').initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
