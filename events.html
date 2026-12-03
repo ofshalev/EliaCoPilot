@@ -1827,7 +1827,7 @@ function mashlatTitle(e,name){
  const types=[...new Set(eventBlockages(e).map(b=>scheduleForBlockage(b,e).workType).filter(Boolean))];
  const type=types.length===1?types[0]:types.length>1?'עבודות מרובות':e.workType||'';
  const title=String(name||e.eventTitle||'').trim().replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').replace(/\s*\/\s*/g,'/');
- return [e.city,type,title,widestEventSpan(e).date].map(v=>String(v||'').trim()).filter(Boolean).join(', ');
+ return [e.city,type,title,widestEventSpan(e).date].map(v=>String(v||'').trim()).filter(Boolean).join(', ')+' @';
 }
 function eventDetailsForCopy(e,index){
  const blocks=eventBlockages(e),span=widestEventSpan(e);
