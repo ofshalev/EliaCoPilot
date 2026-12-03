@@ -172,9 +172,9 @@ function distributionDateLabel(e){
   }
  }
  const sorted=[...dates].sort(),parts=[];
- if(sorted.length){const ranges=[],labels=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&distPlus(sorted[j],1)===sorted[j+1])j++;ranges.push(distRange(sorted[i],sorted[j]));labels.push(i===j?days[distDay(sorted[i])]:days[distDay(sorted[i])]+'–'+days[distDay(sorted[j])]);i=j+1}
+ if(sorted.length){const ranges=[],labels=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&distPlus(sorted[j],1)===sorted[j+1])j++;ranges.push([sorted[i],sorted[j]]);labels.push(i===j?days[distDay(sorted[i])]:days[distDay(sorted[i])]+'–'+days[distDay(sorted[j])]);i=j+1}
  const hours=spans.length?clock(Math.min(...spans.map(x=>x.start)))+'–'+clock(Math.max(...spans.map(x=>x.end))):'';
- parts.push((sorted.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+'\u2066'+ranges.join(' + ')+'\u2069'+(hours?', בשעות \u2066'+hours.replace('–','-')+'\u2069':''))}
+ parts.push((sorted.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+'\u2066'+ranges.map(([a,b],i)=>{const next=ranges[i+1];const shared=a.slice(0,7)===b.slice(0,7);const omit=shared&&next&&b.slice(0,7)===next[0].slice(0,7);return omit?(a===b?a.slice(8):a.slice(8)+'-'+b.slice(8)):distRange(a,b)}).join('+')+'\u2069'+(hours?', בשעות \u2066'+hours.replace('–','-')+'\u2069':''))}
  if(continuous.length){const first=continuous.slice().sort((a,b)=>(a.from+' '+(a.start||'')).localeCompare(b.from+' '+(b.start||'')))[0],last=continuous.slice().sort((a,b)=>(a.to+' '+(a.end||'')).localeCompare(b.to+' '+(b.end||''))).at(-1);parts.push('מיום '+days[distDay(first.from)]+', '+distDate(first.from)+(first.start?' בשעה '+first.start:'')+' עד יום '+days[distDay(last.to)]+', '+distDate(last.to)+(last.end?' בשעה '+last.end:''))}
  return parts.join('; ')||'תאריכים טרם הוגדרו';
 }
