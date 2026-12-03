@@ -48,10 +48,10 @@ function register(app,pool,user){
  const crcUpdate=(crc,b)=>{for(let i=0;i<b.length;i++)crc=crcTable[(crc^b[i])&255]^(crc>>>8);return crc>>>0};
  let zipBusy=false;
  app.get('/api/operators/download-all',async(req,res)=>{
- const {project,week}=req.query;if(!projects.has(project)||!validWeek(week))return res.sendStatus(400);
+ const {project,week,operator=''}=req.query;if(!projects.has(project)||!validWeek(week)||typeof operator!=='string'||(operator&&!operatorNames.includes(operator)))return res.sendStatus(400);
  if(zipBusy||activeDownloads>=3)return res.set('Retry-After','10').sendStatus(503);zipBusy=true;activeDownloads++;
  try{
- await ensure();const {rows}=await pool.query('SELECT id,filename,size_bytes FROM operator_document_drafts WHERE project=$1 AND week_start=$2 AND complete=true AND published_at IS NOT NULL ORDER BY filename,id',[project,week]);if(!rows.length)return res.sendStatus(404);
+ await ensure();const {rows}=await pool.query('SELECT id,filename,size_bytes FROM operator_document_drafts WHERE project=$1 AND week_start=$2 AND complete=true AND published_at IS NOT NULL AND ($3=\'\' OR affected_operators IS NULL OR affected_operators=\'[]\'::jsonb OR affected_operators @> jsonb_build_array($3::text)) ORDER BY filename,id',[project,week,operator]);if(!rows.length)return res.sendStatus(404);
  if(rows.length>500||rows.reduce((n,d)=>n+d.size_bytes,0)>MAX_RESERVED)return res.sendStatus(413);
  const names=new Set(),entries=rows.map(d=>{let name=d.filename.replace(/[\/\\\x00-\x1f\x7f]/g,'_');let i=2,base=name;while(names.has(name))name=base.replace(/\.pdf$/i,' ('+(i++)+').pdf');names.add(name);return {...d,name:Buffer.from(name,'utf8')}});
  const archiveSize=entries.reduce((n,d)=>n+30+d.name.length+d.size_bytes+16+46+d.name.length,22);
