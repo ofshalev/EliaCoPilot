@@ -15,6 +15,7 @@ function eventSchedule(d){
  const days=(new Set(dates).size===1?'יום ':'ימים ')+groups.join(' + ');
  // Verified against the 17 published Week 50 PDF schedules; do not assume hours for other weeks.
  let hours='';if(d.project==='purple'&&d.week_start==='2026-12-06'){const type=d.filename.split('_')[1];if(type==='עבודות לילה')hours='22:00–05:00';else if(type==='עבודות יום')hours='09:00–17:00'}
+ if(d.project==='brown'&&d.week_start==='2026-12-06'&&d.filename.split('_')[0]==='ראשון לציון'&&d.filename.split('_')[1]==='עבודות לילה'&&/^(ההסתדרות|ירושלים מיגאל אלון עד ההדרכה.*|לוי אשכול ממשה דיין עד היין לדרום|צומת רוטשילד.*ההדרים)$/.test(d.filename.split('_')[2]))hours='22:00–05:00';
  return {days,hours,dates:[...new Set(dates)].sort(),dateLabel:m[1]+'.'+m[2]+'.'+m[3]};
 }
 function render(){const rows=documents.filter(d=>d.project===project&&d.week_start===$('week').value);const byDays=$('viewMode').value==='days';$('heading').textContent=names[project];$('count').textContent=rows.length+' מסמכים שפורסמו';$('list').replaceChildren();const groups=new Map();
