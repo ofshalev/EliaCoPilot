@@ -11,8 +11,8 @@ function weekLabel(w){const d=new Date(w+'T12:00:00Z');d.setUTCDate(d.getUTCDate
 function eventSchedule(d){
  const m=d.filename.match(/_((?:\d{2}(?:-\d{2})?)(?:\+\d{2}(?:-\d{2})?)*)\.(\d{2})\.(\d{4})\.pdf$/i);if(!m)return null;
  const letters=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],groups=[];
- for(const part of m[1].split('+')){const [a,b=a]=part.split('-').map(Number);if(a<1||b<a||b>31)return null;const day=n=>{const x=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,n,12));return x.getUTCMonth()===Number(m[2])-1?letters[x.getUTCDay()]:null};const first=day(a),last=day(b);if(!first||!last)return null;groups.push(a===b?first:first+'–'+last)}
- const days=(groups.length===1&&!groups[0].includes('–')?'יום ':'ימים ')+groups.join(' + ');
+ for(const part of m[1].split('+')){const [a,b=a]=part.split('-').map(Number);if(a<1||b<a||b>31)return null;const day=n=>{const x=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,n,12));return x.getUTCMonth()===Number(m[2])-1?letters[x.getUTCDay()]:null};const first=day(a),last=day(b);if(!first||!last)return null;for(let n=a;n<=b;n++){const label=day(n);if(!label)return null;groups.push(label)}}
+ const days=(groups.length===1?'יום ':'ימים ')+groups.join(' + ');
  // Verified against the 17 published Week 50 PDF schedules; do not assume hours for other weeks.
  let hours='';if(d.project==='purple'&&d.week_start==='2026-12-06'){const type=d.filename.split('_')[1];if(type==='עבודות לילה')hours='22:00–05:00';else if(type==='עבודות יום')hours='09:00–17:00'}
  return {days,hours};
