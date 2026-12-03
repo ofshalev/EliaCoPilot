@@ -158,20 +158,25 @@ function distPlus(d,n){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDat
 function distValid(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))}
 function distRange(a,b){return a===b?distDate(a):a.slice(0,7)===b.slice(0,7)?Number(a.slice(8))+'–'+distDate(b):distDate(a)+'–'+distDate(b)}
 function distributionDateLabel(e){
- const days=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],parts=[];
+ const days=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'], dates=new Set(), spans=[],continuous=[];
+ const minutes=t=>/^\d{2}:\d{2}$/.test(t||'')?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
+ const clock=m=>String(Math.floor((m%1440)/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  for(const b of e.blockages?.length?e.blockages:[e]){
   const q=b.workType?b:e;
-  if(q.workType==='עבודות רצופות'&&distValid(q.dateFrom)&&distValid(q.dateTo)){parts.push('מיום '+days[distDay(q.dateFrom)]+', '+distDate(q.dateFrom)+(q.timeFrom?' בשעה '+q.timeFrom:'')+' עד יום '+days[distDay(q.dateTo)]+', '+distDate(q.dateTo)+(q.timeTo?' בשעה '+q.timeTo:''));continue}
-  const groups=new Map();
-  for(const d of [...new Set(q.selectedDates?.length?q.selectedDates:[q.dateFrom,q.dateTo])].filter(distValid).sort()){
-   const h=q.dailyHours?.[d]||q,night=q.workType==='עבודות לילה',display=night&&parseInt(h.timeFrom,10)<12?distPlus(d,-1):d;
+  if(q.workType==='עבודות רצופות'&&distValid(q.dateFrom)&&distValid(q.dateTo)){continuous.push({from:q.dateFrom,to:q.dateTo,start:q.timeFrom,end:q.timeTo});continue}
+  for(const d of [...new Set(q.selectedDates?.length?q.selectedDates:[q.dateFrom,q.dateTo])].filter(distValid)){
+   const h=q.dailyHours?.[d]||q,night=q.workType==='עבודות לילה',start=minutes(h.timeFrom),end=minutes(h.timeTo),offset=night&&start<720?1440:0,display=offset?distPlus(d,-1):d;
    if(night&&[5,6].includes(distDay(display)))continue;
-   const key=h.timeFrom&&h.timeTo?h.timeFrom+'–'+h.timeTo:'';
-   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(display);
+   dates.add(display);
+   if(Number.isFinite(start)&&Number.isFinite(end))spans.push({start:start+offset,end:end+offset+(end<=start?1440:0)});
   }
-  for(const [hours,raw] of groups){const dates=[...new Set(raw)].sort(),ranges=[],labels=[];for(let i=0;i<dates.length;){let j=i;while(j+1<dates.length&&distPlus(dates[j],1)===dates[j+1])j++;ranges.push(distRange(dates[i],dates[j]));labels.push(i===j?days[distDay(dates[i])]:days[distDay(dates[i])]+'–'+days[distDay(dates[j])]);i=j+1}parts.push((dates.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+ranges.join(' + ')+(hours?', בשעות '+hours:''))}
  }
- return [...new Set(parts)].join('; ')||'תאריכים טרם הוגדרו';
+ const sorted=[...dates].sort(),parts=[];
+ if(sorted.length){const ranges=[],labels=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&distPlus(sorted[j],1)===sorted[j+1])j++;ranges.push(distRange(sorted[i],sorted[j]));labels.push(i===j?days[distDay(sorted[i])]:days[distDay(sorted[i])]+'–'+days[distDay(sorted[j])]);i=j+1}
+ const hours=spans.length?clock(Math.min(...spans.map(x=>x.start)))+'–'+clock(Math.max(...spans.map(x=>x.end))):'';
+ parts.push((sorted.length===1?'יום ':'ימים ')+labels.join(' + ')+', '+ranges.join(' + ')+(hours?', בשעות '+hours:''))}
+ if(continuous.length){const first=continuous.slice().sort((a,b)=>(a.from+' '+(a.start||'')).localeCompare(b.from+' '+(b.start||'')))[0],last=continuous.slice().sort((a,b)=>(a.to+' '+(a.end||'')).localeCompare(b.to+' '+(b.end||''))).at(-1);parts.push('מיום '+days[distDay(first.from)]+', '+distDate(first.from)+(first.start?' בשעה '+first.start:'')+' עד יום '+days[distDay(last.to)]+', '+distDate(last.to)+(last.end?' בשעה '+last.end:''))}
+ return parts.join('; ')||'תאריכים טרם הוגדרו';
 }
 function distributionEligible(e){return distKind()==='initial'?e.noTransitImpact!==true&&e.eventStatus!=='בוטל':e.noTransitImpact!==true||!!originalDistribution(e)}
 function relevantDistributionEvents(){const [a,z]=distributionDateBounds(),project=$('distributionProject').value;return distributionEvents.filter(e=>distributionEligible(e)&&(!project||e.railLine===project)&&($('distributionWeek').value==='all'||(e.dateFrom&&e.dateTo&&e.dateFrom<=z&&e.dateTo>=a))).sort((a,b)=>String(a.railLine||'').localeCompare(String(b.railLine||''),'he')||String(a.segment||'').localeCompare(String(b.segment||''),'en',{numeric:true})||String(a.dateFrom||'').localeCompare(String(b.dateFrom||'')))}
