@@ -29,6 +29,31 @@ function register(app,pool,user){
  app.get('/api/operators/documents',async(req,res)=>{await ensure();const {rows}=await pool.query("SELECT id,project,week_start::text,filename,size_bytes,published_at FROM operator_document_drafts WHERE complete=true AND published_at IS NOT NULL ORDER BY week_start DESC,filename");res.set('X-Robots-Tag','noindex, nofollow');res.json({documents:rows})});
  // Bound concurrency and stream individual database chunks rather than buffering large PDFs.
  let activeDownloads=0;
+ // Stream a standard uncompressed ZIP: PDFs are already compressed; no archive is buffered in RAM.
+ const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n&1)?(0xedb88320^(n>>>1)):(n>>>1);return n>>>0});
+ const crcUpdate=(crc,b)=>{for(let i=0;i<b.length;i++)crc=crcTable[(crc^b[i])&255]^(crc>>>8);return crc>>>0};
+ let zipBusy=false;
+ app.get('/api/operators/download-all',async(req,res)=>{
+ const {project,week}=req.query;if(!projects.has(project)||!validWeek(week))return res.sendStatus(400);
+ if(zipBusy||activeDownloads>=3)return res.set('Retry-After','10').sendStatus(503);zipBusy=true;activeDownloads++;
+ try{
+ await ensure();const {rows}=await pool.query('SELECT id,filename,size_bytes FROM operator_document_drafts WHERE project=$1 AND week_start=$2 AND complete=true AND published_at IS NOT NULL ORDER BY filename,id',[project,week]);if(!rows.length)return res.sendStatus(404);
+ if(rows.length>500||rows.reduce((n,d)=>n+d.size_bytes,0)>MAX_RESERVED)return res.sendStatus(413);
+ const names=new Set(),entries=rows.map(d=>{let name=d.filename.replace(/[\/\\\x00-\x1f\x7f]/g,'_');let i=2,base=name;while(names.has(name))name=base.replace(/\.pdf$/i,' ('+(i++)+').pdf');names.add(name);return {...d,name:Buffer.from(name,'utf8')}});
+ const archiveSize=entries.reduce((n,d)=>n+30+d.name.length+d.size_bytes+16+46+d.name.length,22);
+ res.set({'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Elia_'+project+'_'+week+'.zip"','Content-Length':String(archiveSize),'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'});
+ if(req.method==='HEAD')return res.end();
+ let offset=0;const central=[];
+ async function write(b){if(res.destroyed)throw Error('download closed');offset+=b.length;if(!res.write(b))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve()};res.once('drain',done);res.once('close',done);if(res.destroyed)done()});if(res.destroyed)throw Error('download closed')}
+ for(const d of entries){const start=offset,h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(0x0808,6);h.writeUInt16LE(0x21,12);h.writeUInt16LE(d.name.length,26);await write(h);await write(d.name);
+ let crc=0xffffffff,actual=0;
+ for(let part=0;part<Math.ceil(d.size_bytes/CHUNK);part++){if(res.destroyed)return;const p=(await pool.query('SELECT c.bytes FROM operator_document_chunks c JOIN operator_document_drafts d ON d.id=c.document_id WHERE d.id=$1 AND c.part=$2 AND d.project=$3 AND d.week_start=$4 AND d.complete=true AND d.published_at IS NOT NULL',[d.id,part,project,week])).rows[0];if(!p||p.bytes.length!==Math.min(CHUNK,d.size_bytes-actual))throw Error('document changed during download');crc=crcUpdate(crc,p.bytes);actual+=p.bytes.length;await write(p.bytes)}
+ crc=(crc^0xffffffff)>>>0;const descriptor=Buffer.alloc(16);descriptor.writeUInt32LE(0x08074b50);descriptor.writeUInt32LE(crc,4);descriptor.writeUInt32LE(actual,8);descriptor.writeUInt32LE(actual,12);await write(descriptor);
+ const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x0808,8);c.writeUInt16LE(0x21,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(actual,20);c.writeUInt32LE(actual,24);c.writeUInt16LE(d.name.length,28);c.writeUInt32LE(start,42);central.push(c,d.name)}
+ const cdStart=offset;for(const b of central)await write(b);const cdSize=offset-cdStart;const e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50);e.writeUInt16LE(entries.length,8);e.writeUInt16LE(entries.length,10);e.writeUInt32LE(cdSize,12);e.writeUInt32LE(cdStart,16);await write(e);res.end();
+ }catch(e){if(res.headersSent||res.destroyed)res.destroy();else{res.removeHeader('Content-Length');res.removeHeader('Content-Disposition');res.removeHeader('Content-Type');throw e}}finally{zipBusy=false;activeDownloads--}
+ });
+
  app.get('/api/operators/documents/:id/pdf',async(req,res)=>{
  const {id}=req.params;if(!validId(id))return res.sendStatus(404);if(activeDownloads>=3)return res.set('Retry-After','5').sendStatus(503);activeDownloads++;
  try{await ensure();const d=(await pool.query('SELECT filename,size_bytes FROM operator_document_drafts WHERE id=$1 AND complete=true AND published_at IS NOT NULL',[id])).rows[0];if(!d)return res.sendStatus(404);
