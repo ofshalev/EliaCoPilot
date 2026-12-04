@@ -126,6 +126,18 @@ function register(app,pool,user){
  }catch(e){if(res.headersSent||res.destroyed)res.destroy();else{res.removeHeader('Content-Length');res.removeHeader('Content-Disposition');res.removeHeader('Content-Type');throw e}}finally{zipBusy=false;activeDownloads--}
  });
 
+ let singlePageBusy=false;
+ app.get('/api/sitemanagers/documents/:id/pages/:page',async(req,res)=>{
+ const {id,page}=req.params;if(!validId(id)||!/^\d{1,4}$/.test(page)||Number(page)<1)return res.sendStatus(404);
+ if(singlePageBusy||activeDownloads>=3)return res.set('Retry-After','5').sendStatus(503);
+ singlePageBusy=true;activeDownloads++;const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util');let dir,handle;
+ try{await ensure();const d=(await pool.query("SELECT size_bytes,sign_pages FROM operator_document_drafts WHERE id=$1 AND project='purple' AND document_type='signage' AND complete=true AND published_at IS NOT NULL",[id])).rows[0];const p=d?.sign_pages?.find(p=>p.page===Number(page));if(!p||!dailyKey(p))return res.sendStatus(404);
+ dir=await fs.mkdtemp(path.join(os.tmpdir(),'elia-sign-'));const file=path.join(dir,'source.pdf');handle=await fs.open(file,'w');
+ for(let i=0;i<Math.ceil(d.size_bytes/CHUNK);i++){if(res.destroyed)return;const chunk=(await pool.query('SELECT c.bytes FROM operator_document_chunks c JOIN operator_document_drafts d ON d.id=c.document_id WHERE d.id=$1 AND c.part=$2 AND d.published_at IS NOT NULL',[id,i])).rows[0];if(!chunk)throw Error('Missing document chunk');await handle.writeFile(chunk.bytes)}
+ await handle.close();handle=null;await promisify(execFile)('pdfseparate',['-f',page,'-l',page,file,path.join(dir,'sign-%d.pdf')],{timeout:45000,maxBuffer:1024*1024});
+ const filename='Sign_'+p.code+'_'+p.dates+'.pdf';res.set({'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+filename+'"','X-Robots-Tag':'noindex, nofollow'});await new Promise((resolve,reject)=>res.sendFile(path.join(dir,'sign-'+Number(page)+'.pdf'),err=>err?reject(err):resolve()));
+ }catch(e){if(res.headersSent)res.destroy();else res.status(503).send('PDF extraction unavailable; use the original PDF.')}finally{if(handle)await handle.close().catch(()=>{});if(dir)await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});singlePageBusy=false;activeDownloads--}
+ });
  app.get(['/api/operators/documents/:id/pdf','/api/sitemanagers/documents/:id/pdf'],async(req,res)=>{
  const {id}=req.params;const site=req.path.startsWith('/api/sitemanagers/');if(!validId(id))return res.sendStatus(404);if(activeDownloads>=3)return res.set('Retry-After','5').sendStatus(503);activeDownloads++;
  try{await ensure();const d=(await pool.query('SELECT filename,size_bytes FROM operator_document_drafts WHERE id=$1 AND complete=true AND published_at IS NOT NULL AND document_type=$2 AND ($2=\'presentation\' OR project=\'purple\')',[id,site?'signage':'presentation'])).rows[0];if(!d)return res.sendStatus(404);
