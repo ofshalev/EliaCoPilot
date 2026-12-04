@@ -464,9 +464,16 @@ function eventSignRows(event){
  }
  const merged=new Map();
  for(const g of groups.values()){const mappings=[...g.mappings.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([code,x])=>({code,name:x.name,routes:[...x.routes].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))}));
-  const routes=[...new Set(mappings.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));if(routes.some(route=>mappings.filter(m=>m.routes.includes(route)).length>1))warnings.add('תחנה '+g.code+': לקו אחד יש כמה חלופות באותו חלון זמן. יש לבדוק.');
-  if(mappings.length>2)warnings.add('תחנה '+g.code+': יותר משתי חלופות בחלון זמן אחד. יש לפצל או לערוך לפני הפקה.');
-  const k=JSON.stringify([g.code,g.start,g.end,mappings]);if(!merged.has(k)){const only=mappings.length===1?mappings[0]:null;merged.set(k,{code:g.code,name:g.name,routes:routes.join(', '),alt:only&&only.code!=='none'?only.code:'',altName:only&&only.code!=='none'?only.name:'',detail:only?(only.code==='none'?'אין תחנה חלופית':''):mappings.map(m=>m.code==='none'?'אין תחנה חלופית '+rowList(m.routes.join(', ')):'תחנה חלופית '+rowList(m.routes.join(', '))+' — '+(m.name?m.name+' — ':'')+m.code).join('\n'),start:g.start,end:g.end,sourceId:'event-'+event.id,sourceName:src,days:[]})}merged.get(k).days.push(g.day)
+  const allRoutes=[...new Set(mappings.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));
+  const conflicts=allRoutes.filter(route=>mappings.filter(m=>m.routes.includes(route)).length>1);
+  if(conflicts.length)warnings.add('תחנה '+g.code+': לקווים '+conflicts.join(', ')+' יש כמה חלופות באותו חלון זמן ('+dateLabel(g.day)+' '+g.start+'–'+g.end+'). יש לבדוק: '+conflicts.map(route=>route+' → '+mappings.filter(m=>m.routes.includes(route)).map(m=>m.code==='none'?'אין חלופה':m.code).join(' / ')).join('; '));
+  // Each physical sign contains at most two alternative groups. Never drop any group.
+  for(let i=0;i<mappings.length;i+=2){
+   const part=mappings.slice(i,i+2),routes=[...new Set(part.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));
+   const k=JSON.stringify([g.code,g.start,g.end,part]);
+   if(!merged.has(k)){const only=part.length===1?part[0]:null;merged.set(k,{code:g.code,name:g.name,routes:routes.join(', '),alt:only&&only.code!=='none'?only.code:'',altName:only&&only.code!=='none'?only.name:'',detail:only?(only.code==='none'?'אין תחנה חלופית':''):part.map(m=>m.code==='none'?'אין תחנה חלופית '+rowList(m.routes.join(', ')):'תחנה חלופית '+rowList(m.routes.join(', '))+' — '+(m.name?m.name+' — ':'')+m.code).join('\n'),start:g.start,end:g.end,sourceId:'event-'+event.id,sourceName:src,days:[]})}
+   merged.get(k).days.push(g.day);
+  }
  }
  const rows=[...merged.values()].map(({days,...row})=>({...row,dates:[...new Set(days)].sort().map(dateLabel).join(' + ')}));
  return {rows,warnings:[...warnings]};
@@ -679,16 +686,16 @@ async function loadBulk(){
  const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&e.noTransitImpact!==true&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
  const rows=[];for(const e of list){const dates=bulkDates(e),codes=String(e.segment||'').toUpperCase().match(/PL[WE]\d+(?:\.\d+)*/g)||[];const candidates=docs.filter(d=>d.sections?.some(c=>codes.includes(c))&&d.filename.split('_')[0]===String(e.city||'').trim()&&JSON.stringify(bulkDocDates(d))===JSON.stringify(dates));const result=e.eventStatus==='בוטל'||e.noTransitImpact===true?{rows:[],warnings:[]}:eventSignRows(e);
  const reasons=[...result.warnings];if(e.eventStatus==='בוטל')reasons.push('בוטל');if(e.noTransitImpact===true)reasons.push('ללא השפעה על תח״צ');if(!result.rows.length)reasons.push('אין שלטים להפקה');if(!candidates.length)reasons.push('לא נמצאה מצגת תואמת במקטע, עיר ותאריכים');if(dates.some(d=>d<bulkWeek||d>end))reasons.push('אירוע חוצה שבועות');
- const item={e,result,candidates,reasons};bulkItems.push(item);
+ const alreadyPublished=candidates.length===1&&pub.documents.some(d=>d.document_type==='signage'&&d.presentation_id===candidates[0].id);const item={e,result,candidates,reasons,alreadyPublished};bulkItems.push(item);
  const line=document.createElement('div');line.style.cssText='border-bottom:1px solid #dce3e8;padding:12px 0';const title=document.createElement('strong');title.textContent=[e.segment,e.city,e.eventTitle||e.street].filter(Boolean).join(' · ');line.append(title);
- const info=document.createElement('p');info.textContent=result.rows.length+' שלטים · '+(reasons.length?reasons.join(' | '):'מוכן לבדיקה');line.append(info);
+ const info=document.createElement('p');info.textContent=result.rows.length+' שלטים · '+(reasons.length?reasons.join(' | '):alreadyPublished?'שלטים כבר פורסמו — ניתן לבחור להחלפה':'מוכן לבדיקה');line.append(info);
  const link=document.createElement('a');link.href='/sign-generator.html?event='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener';link.textContent='פתח אירוע לבדיקה';line.append(link);
  if(!reasons.length){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=false;label.append(check,document.createTextNode(' כלול בפרסום'));const select=document.createElement('select');select.append(new Option('בחר מצגת תואמת',''));for(const d of candidates)select.append(new Option(d.filename,d.id));if(candidates.length===1)select.value=candidates[0].id;check.onchange=select.onchange=()=>{ $('bulkApproval').checked=false;bulkControls()};line.append(label,select);item.check=check;item.select=select;rows.push(...result.rows)}
  host.append(line)}
  setRows(rows);$('date').value='';preview();status.textContent=bulkItems.length+' אירועים · '+bulkItems.filter(x=>x.check).length+' מוכנים לבדיקה ולבחירה';bulkControls();
  }catch(e){status.textContent=e.message}
 }
-$('bulkSelectAll').onclick=()=>{if(bulkBusy)return;const counts=new Map();for(const x of bulkItems)if(x.check&&x.candidates.length===1){const id=x.candidates[0].id;counts.set(id,(counts.get(id)||0)+1)}for(const x of bulkItems)if(x.check)x.check.checked=x.candidates.length===1&&counts.get(x.candidates[0].id)===1;$('bulkApproval').checked=false;bulkControls()};
+$('bulkSelectAll').onclick=()=>{if(bulkBusy)return;const counts=new Map();for(const x of bulkItems)if(x.check&&x.candidates.length===1){const id=x.candidates[0].id;counts.set(id,(counts.get(id)||0)+1)}for(const x of bulkItems)if(x.check)x.check.checked=!x.alreadyPublished&&x.candidates.length===1&&counts.get(x.candidates[0].id)===1;$('bulkApproval').checked=false;bulkControls()};
 $('bulkApproval').onchange=bulkControls;
 $('bulkPublish').onclick=async()=>{
  if(bulkBusy||$('bulkPublish').disabled)return;const chosen=bulkItems.filter(x=>x.check?.checked).map(x=>({...x,target:x.candidates.find(d=>d.id===x.select.value)}));if(!confirm('לפרסם שלטים עבור '+chosen.length+' אירועים באינטרנט?'))return;
@@ -700,7 +707,7 @@ $('bulkPublish').onclick=async()=>{
  for(const item of chosen){try{
  status.textContent='מפיק '+(done+failures.length+1)+'/'+chosen.length+' · '+item.target.filename;
  const eventRows=entries.filter(r=>r.sourceId==='event-'+item.e.id);
- if(eventRows.length!==item.result.rows.length||JSON.stringify(eventRows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail]))!==JSON.stringify(item.result.rows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail])))throw Error('נתוני השלטים השתנו; יש לפרסם מהאירוע בנפרד');
+ if(eventRows.length!==item.result.rows.length||JSON.stringify(eventRows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail]))!==JSON.stringify(item.result.rows.map(hydrateNames).map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail])))throw Error('נתוני השלטים השתנו; יש לפרסם מהאירוע בנפרד');
  preview();const sheets=[...$('pages').querySelectorAll('.sheet')].filter(x=>x.dataset.sourceId==='event-'+item.e.id);if(sheets.length!==eventRows.length||!sheets.length)throw Error('מספר שלטים לא תואם');
  const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});for(let i=0;i<sheets.length;i++){const canvas=await html2canvas(sheets[i],{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false,scrollX:0,scrollY:0});if(i)pdf.addPage('a3','landscape');pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,420,297,undefined,'FAST');canvas.width=canvas.height=0}
  await publishSignBlob(pdf.output('blob'),item.target,status);item.check.checked=false;done++;
