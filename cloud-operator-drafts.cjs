@@ -37,6 +37,22 @@ function register(app,pool,user){
 
  const operatorNames=['אגד','דן','מטרופולין','סופרבוס','קווים','אלקטרה אפיקים','יונייטד טורס','אפיקים','נתיב אקספרס','דן בדרום','דן באר שבע','תנופה','בית שמש אקספרס','דרך אגד','מועצה אזורית גולן','ש.א.מ','נסיעות ותיירות','עירוני בית שמש'];
  let scanBusy=false;
+ app.post('/api/operator-drafts/:id/scan-sections',admin,async(req,res)=>{
+ const {id}=req.params;if(!validId(id))return res.sendStatus(400);if(scanBusy)return res.sendStatus(429);scanBusy=true;
+ const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util');let dir,handle;
+ try{
+ const d=(await pool.query('SELECT size_bytes,digest,project,sections FROM operator_document_drafts WHERE id=$1 AND complete=true',[id])).rows[0];if(!d)return res.sendStatus(404);if(d.sections.length)return res.json({sections:d.sections,existing:true});
+ dir=await fs.mkdtemp(path.join(os.tmpdir(),'elia-sections-'));const file=path.join(dir,'source.pdf');handle=await fs.open(file,'w');
+ for(let i=0;i<Math.ceil(d.size_bytes/CHUNK);i++){const p=(await pool.query('SELECT bytes FROM operator_document_chunks WHERE document_id=$1 AND part=$2',[id,i])).rows[0];if(!p)throw Error('missing PDF chunk');await handle.writeFile(p.bytes)}
+ await handle.close();handle=null;
+ const {stdout}=await promisify(execFile)('pdftotext',['-f','1','-l','2','-layout',file,'-'],{timeout:45000,maxBuffer:2*1024*1024,encoding:'utf8'});
+ const clean=stdout.normalize('NFKC').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
+ const patterns={purple:/\bPL[WE]\s*\d+(?:\s*\.\s*\d+)*\b/gi,brown:/\bB(?:E)?\s*\d+(?:\s*\.\s*\d+)*\b/gi,green:/\bG\s*\d+(?:\s*\.\s*\d+)*\b/gi};
+ const sections=[...new Set((clean.match(patterns[d.project])||[]).map(v=>v.replace(/\s+/g,'').toUpperCase()))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ if(!sections.length||!validSections(sections))return res.status(422).json({error:'לא זוהו מקטעים בעמודי הכותרת; יש להזין ידנית'});
+ const saved=await pool.query("UPDATE operator_document_drafts SET sections=$2::text[] WHERE id=$1 AND digest=$3 AND complete=true AND cardinality(sections)=0",[id,sections,d.digest]);if(!saved.rowCount)return res.sendStatus(409);res.json({sections});
+ }catch(e){res.status(422).json({error:'לא ניתן לחלץ מקטעים מהמסמך'})}finally{if(handle)await handle.close().catch(()=>{});if(dir)await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});scanBusy=false}
+ });
  app.post('/api/operator-drafts/:id/operators',admin,async(req,res)=>{
  const {id}=req.params;if(!validId(id))return res.sendStatus(400);if(scanBusy)return res.sendStatus(429);scanBusy=true;
  const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util');let dir,handle;
