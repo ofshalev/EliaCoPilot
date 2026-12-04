@@ -490,7 +490,7 @@ function eventSignRows(event){
    merged.get(k).days.push(g.day);
   }
  }
- const rows=[...merged.values()].map(({days,...row})=>({...row,dates:[...new Set(days)].sort().map(dateLabel).join(' + ')}));
+ const rows=[...merged.values()].flatMap(({days,...row})=>[...new Set(days)].sort().map(day=>({...row,dates:dateLabel(day)})));
  return {rows,warnings:[...warnings]};
 }
 async function loadEventSigns(){if(!linkedEventId)return;const panel=$('eventSignPanel'),status=$('eventSignStatus'),button=$('reloadEventSigns');panel.hidden=false;button.disabled=true;eventSignsLoaded=false;publicationEvent=null;$('publishSigns').hidden=true;status.textContent='טוען את פרטי האירוע השמורים…';try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw Error('טעינת האירועים נכשלה');const data=await r.json(),event=data.events.find(e=>e.id===linkedEventId);if(!event)throw Error('האירוע לא נמצא');if(event.eventStatus==='בוטל')throw Error('האירוע בוטל. לא נוצרו שלטים.');if(event.noTransitImpact===true)throw Error('האירוע ללא השפעה על תח״צ.');$('eventSignTitle').textContent=[event.segment,event.eventTitle].filter(Boolean).join(' · ');const result=eventSignRows(event);eventSignWarnings=result.warnings;$('date').value='';$('startTime').value=event.timeFrom||'22:00';$('endTime').value=event.timeTo||'05:00';setRows(result.rows);eventSignsLoaded=true;publicationEvent=event;$('publishSigns').hidden=!/סגול/.test(event.railLine||'');status.textContent='נטענו '+result.rows.length+' שלטים מנתוני האירוע השמורים. '+(result.warnings.length?'נדרשת השלמה / בדיקה: '+result.warnings.join(' | '):'יש לבדוק את השלטים לפני הפצה.');$('status').textContent='מקור הנתונים: האירוע השמור (ללא קריאת PDF).';}catch(e){status.textContent=e.message;setRows([])}finally{button.disabled=false}}
@@ -621,7 +621,7 @@ async function choosePublishedPresentation(){
  dialog.append(heading,details,note,select,yes,no);document.body.append(dialog);dialog.showModal();
  });
 }
-function signPageMetadata(sheets){return sheets.map((sheet,i)=>{const row=entries[Number(sheet.dataset.editorIndex)];return {page:i+1,code:String(row.code||'').trim(),name:String(row.name||lookupStopName(row.code)||''),dates:String(row.dates||$('date').value||''),start:String(row.start||$('startTime').value||''),end:String(row.end||$('endTime').value||''),routes:String(row.routes||'')}})}
+function signPageMetadata(sheets){return sheets.map((sheet,i)=>{const row=entries[Number(sheet.dataset.editorIndex)];return {page:i+1,code:String(row.code||'').trim(),name:String(row.name||lookupStopName(row.code)||''),dates:String(row.dates||$('date').value||''),start:String(row.start||$('startTime').value||''),end:String(row.end||$('endTime').value||''),routes:String(row.routes||''),alt:String(row.alt||''),altName:String(row.altName||''),detail:String(row.detail||''),daily:true}})}
 async function publishSignBlob(blob,p,status,pages){
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
  const d=await publicationPost('/api/operator-drafts/init',{project:'purple',week:p.week_start,filename:p.filename,size:blob.size,digest,document_type:'signage'});
@@ -702,7 +702,7 @@ async function loadBulk(){
  const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&e.noTransitImpact!==true&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
  const rows=[];for(const e of list){const dates=bulkDates(e),codes=String(e.segment||'').toUpperCase().match(/PL[WE]\d+(?:\.\d+)*/g)||[];const candidates=docs.filter(d=>d.sections?.some(c=>codes.includes(c))&&d.filename.split('_')[0]===String(e.city||'').trim()&&JSON.stringify(bulkDocDates(d))===JSON.stringify(dates));const result=e.eventStatus==='בוטל'||e.noTransitImpact===true?{rows:[],warnings:[]}:eventSignRows(e);
  const reasons=[...result.warnings];if(e.eventStatus==='בוטל')reasons.push('בוטל');if(e.noTransitImpact===true)reasons.push('ללא השפעה על תח״צ');if(!result.rows.length)reasons.push('אין שלטים להפקה');if(!candidates.length)reasons.push('לא נמצאה מצגת תואמת במקטע, עיר ותאריכים');if(dates.some(d=>d<bulkWeek||d>end))reasons.push('אירוע חוצה שבועות');
- const alreadyPublished=candidates.length===1&&signs.documents.some(d=>d.presentation_id===candidates[0].id&&d.sign_pages?.length);const item={e,result,candidates,reasons,alreadyPublished};bulkItems.push(item);
+ const alreadyPublished=candidates.length===1&&signs.documents.some(d=>d.presentation_id===candidates[0].id&&d.sign_pages?.length&&d.sign_pages.every(p=>p.daily===true));const item={e,result,candidates,reasons,alreadyPublished};bulkItems.push(item);
  const line=document.createElement('div');line.style.cssText='border-bottom:1px solid #dce3e8;padding:12px 0';const title=document.createElement('strong');title.textContent=[e.segment,e.city,e.eventTitle||e.street].filter(Boolean).join(' · ');line.append(title);
  const info=document.createElement('p');info.textContent=result.rows.length+' שלטים · '+(reasons.length?reasons.join(' | '):alreadyPublished?'שלטים כבר פורסמו — ניתן לבחור להחלפה':'מוכן לבדיקה');line.append(info);
  const link=document.createElement('a');link.href='/sign-generator.html?event='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener';link.textContent='פתח אירוע לבדיקה';line.append(link);
