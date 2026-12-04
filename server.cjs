@@ -308,6 +308,14 @@ app.get('/api/gtfs/route-shapes',async(req,res)=>{
   return res.json({shapes:[...shapes].map(([id,points])=>({id,points}))});
  }catch(e){console.error('GTFS route shapes',e.code||e.message);return res.status(503).json({status:'error'})}
 });
+app.post('/api/gtfs/stop-addresses',async(req,res)=>{
+ const u=await user(req);if(!u)return res.sendStatus(401);if(u.role!=='admin')return res.sendStatus(403);
+ const rows=req.body?.rows;if(!Array.isArray(rows)||!rows.length||rows.length>60000||!rows.every(x=>x&&typeof x.id==='string'&&x.id.length<=100&&typeof x.code==='string'&&x.code.length<=30&&typeof x.address==='string'&&x.address.length<=1000))return res.sendStatus(400);
+ const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(77102601)');await c.query('ALTER TABLE elia_gtfs.stops ADD COLUMN IF NOT EXISTS stop_desc text');
+ const valid=rows.filter(x=>x.id&&x.code&&x.address.trim());const result=await c.query("WITH input AS (SELECT id,code,min(address) AS address FROM jsonb_to_recordset($1::jsonb) AS x(id text,code text,address text) GROUP BY id,code HAVING count(DISTINCT address)=1) UPDATE elia_gtfs.stops s SET stop_desc=i.address FROM input i WHERE s.stop_id=i.id AND s.stop_code::text=i.code AND s.stop_desc IS DISTINCT FROM i.address",[JSON.stringify(valid)]);
+ const stats=(await c.query("SELECT count(*)::int AS total,count(*) FILTER (WHERE NULLIF(btrim(stop_desc),'') IS NOT NULL)::int AS addressed FROM elia_gtfs.stops")).rows[0];await c.query('COMMIT');res.json({updated:result.rowCount,...stats});
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});console.error('GTFS address import failed',e.message);res.status(500).json({error:'עדכון כתובות נכשל'})}finally{c.release()}
+});
 app.get('/api/gtfs/status',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const found=await pool.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");
