@@ -676,7 +676,7 @@ async function loadBulk(){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(bulkWeek))throw Error('שבוע לא תקין');const last=new Date(bulkWeek+'T12:00:00Z');last.setUTCDate(last.getUTCDate()+6);const end=last.toISOString().slice(0,10);
  const [ev,pub]=await Promise.all([publicationRequest('/api/events'),publicationRequest('/api/operators/documents')]);
  const docs=pub.documents.filter(d=>d.project==='purple'&&d.week_start===bulkWeek&&(d.document_type||'presentation')==='presentation');
- const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
+ const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&e.noTransitImpact!==true&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
  const rows=[];for(const e of list){const dates=bulkDates(e),codes=String(e.segment||'').toUpperCase().match(/PL[WE]\d+(?:\.\d+)*/g)||[];const candidates=docs.filter(d=>d.sections?.some(c=>codes.includes(c))&&d.filename.split('_')[0]===String(e.city||'').trim()&&JSON.stringify(bulkDocDates(d))===JSON.stringify(dates));const result=e.eventStatus==='בוטל'||e.noTransitImpact===true?{rows:[],warnings:[]}:eventSignRows(e);
  const reasons=[...result.warnings];if(e.eventStatus==='בוטל')reasons.push('בוטל');if(e.noTransitImpact===true)reasons.push('ללא השפעה על תח״צ');if(!result.rows.length)reasons.push('אין שלטים להפקה');if(!candidates.length)reasons.push('לא נמצאה מצגת תואמת במקטע, עיר ותאריכים');if(dates.some(d=>d<bulkWeek||d>end))reasons.push('אירוע חוצה שבועות');
  const item={e,result,candidates,reasons};bulkItems.push(item);
