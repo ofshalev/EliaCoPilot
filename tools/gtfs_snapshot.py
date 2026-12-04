@@ -21,7 +21,7 @@ PROJECTS = {"P":"purple_line", "B":"brown_line", "G":"green_line",
 # Explicit fields keep the database compact. All GTFS times remain text.
 FIELDS = {
     "agency": ("agency_id","agency_name","agency_url","agency_timezone"),
-    "stops": ("stop_id","stop_code","stop_name","stop_lat","stop_lon","location_type","parent_station"),
+    "stops": ("stop_id","stop_code","stop_name","stop_lat","stop_lon","location_type","parent_station","stop_desc"),
     "routes": ("route_id","agency_id","route_short_name","route_long_name","route_type","route_desc"),
     "trips": ("trip_id","route_id","service_id","shape_id","direction_id","trip_headsign"),
     "stop_times": ("trip_id","stop_sequence","stop_id","arrival_time","departure_time","pickup_type","drop_off_type","shape_dist_traveled","timepoint"),
@@ -165,9 +165,11 @@ def publish(db, counts, project_counts, digest, source):
             cols = ",".join(f'"{f}" '+("integer" if f in NUMERIC else "double precision" if f in FLOATS else "text") for f in fields)
             keys = ",".join(f'"{f}"' for f in PRIMARY[name])
             cur.execute(f'CREATE TABLE IF NOT EXISTS elia_gtfs."{name}" ({cols}, PRIMARY KEY ({keys}))')
+        cur.execute("ALTER TABLE elia_gtfs.stops ADD COLUMN IF NOT EXISTS stop_desc text")
         cur.execute("TRUNCATE "+",".join(f'elia_gtfs."{name}"' for name in FIELDS))
         for name, fields in FIELDS.items():
-            with cur.copy(f'COPY elia_gtfs."{name}" FROM STDIN') as copy:
+            columns = ",".join(f'"{f}"' for f in fields)
+            with cur.copy(f'COPY elia_gtfs."{name}" ({columns}) FROM STDIN') as copy:
                 for row in db.execute(f'SELECT * FROM "{name}"'):
                     copy.write_row(tuple(None if v=="" and f in NUMERIC|FLOATS else v for f,v in zip(fields,row)))
         for table, col in (("stop_times","stop_id"),("trips","route_id"),("trips","service_id"),("project_stops","stop_id")):
