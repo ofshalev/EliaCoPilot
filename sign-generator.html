@@ -448,7 +448,7 @@ function eventSignRows(event){
   for(const d of usable){
    const route=String(info.get(String(d.routeId))?.route_short_name||d.routeShortName||d.route_short_name||'').trim();
    if(!route||!/^\d{1,3}[א-תa-zA-Z]?$/.test(route)){warnings.add('מזהה קו '+d.routeId+': חסר מספר קו תקין.');continue}
-   if(d.needsReview||!planHasGeometry(d)||!Array.isArray(d.cancelledStops)){warnings.add('קו '+route+': הסטה לא מלאה או דורשת בדיקה.');continue}
+   if(d.needsReview||!planHasGeometry(d)||!Array.isArray(d.cancelledStops)){const reasons=[];if(d.needsReview)reasons.push('סומן לבדיקה מחדש');if(!planHasGeometry(d)){if(!(d.exitStop||d.planType==='shortening'&&d.firstStop))reasons.push('חסרה תחנת יציאה');if(d.planType!=='shortening'){if(!d.reentryStop)reasons.push('חסרה תחנת חזרה');if(!Array.isArray(d.path)||d.path.length<2)reasons.push('חסר תוואי הסטה')}else if(!d.cancelledStops?.length)reasons.push('אין תחנות מבוטלות בקיצור')}if(!Array.isArray(d.cancelledStops))reasons.push('חסרה רשימת תחנות מבוטלות');const v=info.get(String(d.routeId))||{};warnings.add('חסימה '+(index+1)+' · קו '+route+' · '+[v.agency_name,v.direction_id!=null?'כיוון '+v.direction_id:'','מזהה '+d.routeId].filter(Boolean).join(' · ')+' — '+reasons.join(', ')+'; תחנות שמורות: '+(Array.isArray(d.cancelledStops)?d.cancelledStops.map(s=>s.stop_code).filter(Boolean).join(', ')||'אין':'לא ידוע'));continue}
    for(const day of dates.filter(day=>dayAllowed(d.routeId,day)&&(d.planDates==null||d.planDates.includes(day)))){
     const h=b.dailyHours?.[day]||b,start=h.timeFrom||event.timeFrom,end=h.timeTo||event.timeTo;
     if(!/^\d{2}:\d{2}$/.test(start||'')||!/^\d{2}:\d{2}$/.test(end||'')){warnings.add('קו '+route+': חסרות שעות.');continue}
