@@ -466,7 +466,13 @@ function eventSignRows(event){
  for(const g of groups.values()){const mappings=[...g.mappings.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([code,x])=>({code,name:x.name,routes:[...x.routes].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))}));
   const allRoutes=[...new Set(mappings.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));
   const conflicts=allRoutes.filter(route=>mappings.filter(m=>m.routes.includes(route)).length>1);
-  if(conflicts.length)warnings.add('תחנה '+g.code+': לקווים '+conflicts.join(', ')+' יש כמה חלופות באותו חלון זמן ('+dateLabel(g.day)+' '+g.start+'–'+g.end+'). יש לבדוק: '+conflicts.map(route=>route+' → '+mappings.filter(m=>m.routes.includes(route)).map(m=>m.code==='none'?'אין חלופה':m.code).join(' / ')).join('; '));
+  // Temporary policy: ambiguous direction-specific alternatives are omitted for the entire stop/time group.
+  if(conflicts.length){
+   const k=JSON.stringify([g.code,g.start,g.end,'cancellation-only',allRoutes]);
+   if(!merged.has(k))merged.set(k,{code:g.code,name:g.name,routes:allRoutes.join(', '),alt:'',altName:'',detail:'',start:g.start,end:g.end,sourceId:'event-'+event.id,sourceName:src,days:[]});
+   merged.get(k).days.push(g.day);
+   continue;
+  }
   // Each physical sign contains at most two alternative groups. Never drop any group.
   for(let i=0;i<mappings.length;i+=2){
    const part=mappings.slice(i,i+2),routes=[...new Set(part.flatMap(m=>m.routes))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));
