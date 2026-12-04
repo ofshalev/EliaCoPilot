@@ -621,11 +621,12 @@ async function choosePublishedPresentation(){
  dialog.append(heading,details,note,select,yes,no);document.body.append(dialog);dialog.showModal();
  });
 }
-async function publishSignBlob(blob,p,status){
+function signPageMetadata(sheets){return sheets.map((sheet,i)=>{const row=entries[Number(sheet.dataset.editorIndex)];return {page:i+1,code:String(row.code||'').trim(),name:String(row.name||lookupStopName(row.code)||''),dates:String(row.dates||$('date').value||''),start:String(row.start||$('startTime').value||''),end:String(row.end||$('endTime').value||''),routes:String(row.routes||'')}})}
+async function publishSignBlob(blob,p,status,pages){
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
  const d=await publicationPost('/api/operator-drafts/init',{project:'purple',week:p.week_start,filename:p.filename,size:blob.size,digest,document_type:'signage'});
  if(!d.complete){const saved=new Set(d.parts);for(let i=0,offset=0;offset<blob.size;i++,offset+=d.chunkSize){const end=Math.min(blob.size,offset+d.chunkSize);status.textContent='מעלה שלטים '+Math.round(end/blob.size*100)+'%';if(!saved.has(i))await publicationRequest('/api/operator-drafts/'+d.id+'/chunks/'+i,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:blob.slice(offset,end)})}await publicationPost('/api/operator-drafts/'+d.id+'/finish',{})}
- await publicationPost('/api/operator-drafts/'+d.id+'/link-signage',{presentation_id:p.id,authorized:true});
+ await publicationPost('/api/operator-drafts/'+d.id+'/link-signage',{presentation_id:p.id,authorized:true,pages});
 }
 async function exportSigns(publish=false){
  const button=$('batchZip'),publishButton=$('publishSigns'),status=$('batchStatus');if(button.disabled||!eventExportCheck())return;
@@ -672,7 +673,7 @@ async function exportSigns(publish=false){
     pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,420,297,undefined,'FAST');
     totalSigns++;
    }
-   if(linkedEventId&&groups.length===1){const blob=pdf.output('blob');if(publish){await publishSignBlob(blob,target,status);status.textContent='פורסמו '+totalSigns+' שלטים באתר ההפצה.'}else{saveBlob(blob,cleanBatchFileName(group.name,groupIndex));status.textContent='הופק PDF עם '+totalSigns+' שלטי A3.'}return}zip.file(cleanBatchFileName(group.name,groupIndex),pdf.output('arraybuffer'));
+   if(linkedEventId&&groups.length===1){const blob=pdf.output('blob');if(publish){await publishSignBlob(blob,target,status,signPageMetadata(matching));status.textContent='פורסמו '+totalSigns+' שלטים באתר ההפצה.'}else{saveBlob(blob,cleanBatchFileName(group.name,groupIndex));status.textContent='הופק PDF עם '+totalSigns+' שלטי A3.'}return}zip.file(cleanBatchFileName(group.name,groupIndex),pdf.output('arraybuffer'));
   }
   if(!totalSigns)throw new Error('לא נוצרו שלטים');
   status.textContent='אורז '+groups.length+' קובצי PDF לקובץ ZIP...';
@@ -696,12 +697,12 @@ async function loadBulk(){
  $('bulkPanel').hidden=false;const host=$('bulkList'),status=$('bulkStatus');status.textContent='טוען אירועים ומצגות…';
  try{
  if(!/^\d{4}-\d{2}-\d{2}$/.test(bulkWeek))throw Error('שבוע לא תקין');const last=new Date(bulkWeek+'T12:00:00Z');last.setUTCDate(last.getUTCDate()+6);const end=last.toISOString().slice(0,10);
- const [ev,pub]=await Promise.all([publicationRequest('/api/events'),publicationRequest('/api/operators/documents')]);
+ const [ev,pub,signs]=await Promise.all([publicationRequest('/api/events'),publicationRequest('/api/operators/documents'),publicationRequest('/api/sitemanagers/documents')]);
  const docs=pub.documents.filter(d=>d.project==='purple'&&d.week_start===bulkWeek&&(d.document_type||'presentation')==='presentation');
  const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&e.noTransitImpact!==true&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
  const rows=[];for(const e of list){const dates=bulkDates(e),codes=String(e.segment||'').toUpperCase().match(/PL[WE]\d+(?:\.\d+)*/g)||[];const candidates=docs.filter(d=>d.sections?.some(c=>codes.includes(c))&&d.filename.split('_')[0]===String(e.city||'').trim()&&JSON.stringify(bulkDocDates(d))===JSON.stringify(dates));const result=e.eventStatus==='בוטל'||e.noTransitImpact===true?{rows:[],warnings:[]}:eventSignRows(e);
  const reasons=[...result.warnings];if(e.eventStatus==='בוטל')reasons.push('בוטל');if(e.noTransitImpact===true)reasons.push('ללא השפעה על תח״צ');if(!result.rows.length)reasons.push('אין שלטים להפקה');if(!candidates.length)reasons.push('לא נמצאה מצגת תואמת במקטע, עיר ותאריכים');if(dates.some(d=>d<bulkWeek||d>end))reasons.push('אירוע חוצה שבועות');
- const alreadyPublished=candidates.length===1&&pub.documents.some(d=>d.document_type==='signage'&&d.presentation_id===candidates[0].id);const item={e,result,candidates,reasons,alreadyPublished};bulkItems.push(item);
+ const alreadyPublished=candidates.length===1&&signs.documents.some(d=>d.presentation_id===candidates[0].id&&d.sign_pages?.length);const item={e,result,candidates,reasons,alreadyPublished};bulkItems.push(item);
  const line=document.createElement('div');line.style.cssText='border-bottom:1px solid #dce3e8;padding:12px 0';const title=document.createElement('strong');title.textContent=[e.segment,e.city,e.eventTitle||e.street].filter(Boolean).join(' · ');line.append(title);
  const info=document.createElement('p');info.textContent=result.rows.length+' שלטים · '+(reasons.length?reasons.join(' | '):alreadyPublished?'שלטים כבר פורסמו — ניתן לבחור להחלפה':'מוכן לבדיקה');line.append(info);
  const link=document.createElement('a');link.href='/sign-generator.html?event='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener';link.textContent='פתח אירוע לבדיקה';line.append(link);
@@ -728,7 +729,7 @@ $('bulkPublish').onclick=async()=>{
  if(eventRows.length!==item.result.rows.length||JSON.stringify(eventRows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail]))!==JSON.stringify(item.result.rows.map(hydrateNames).map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail])))throw Error('נתוני השלטים השתנו; יש לפרסם מהאירוע בנפרד');
  preview();const sheets=[...$('pages').querySelectorAll('.sheet')].filter(x=>x.dataset.sourceId==='event-'+item.e.id);if(sheets.length!==eventRows.length||!sheets.length)throw Error('מספר שלטים לא תואם');
  const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});for(let i=0;i<sheets.length;i++){const canvas=await html2canvas(sheets[i],{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false,scrollX:0,scrollY:0});if(i)pdf.addPage('a3','landscape');pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,420,297,undefined,'FAST');canvas.width=canvas.height=0}
- await publishSignBlob(pdf.output('blob'),item.target,status);item.check.checked=false;done++;
+ await publishSignBlob(pdf.output('blob'),item.target,status,signPageMetadata(sheets));item.check.checked=false;done++;
  }catch(e){failures.push(item.target.filename+' — '+e.message)}}
  }catch(e){failures.push(e.message)}finally{lock.forEach(x=>x.disabled=false);bulkBusy=false;$('bulkApproval').checked=false;bulkControls();status.textContent='פורסמו '+done+' מתוך '+chosen.length+' אירועים'+(failures.length?' | שגיאות: '+failures.join(' | '):'')}
 };
