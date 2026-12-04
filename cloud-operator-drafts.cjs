@@ -83,7 +83,13 @@ function register(app,pool,user){
  const routes=norm(p.routes).split(',').map(v=>v.trim()).filter(Boolean).sort();
  return crypto.createHash('sha256').update(JSON.stringify(['purple',p.code,p.dates,p.start,p.end,routes,norm(p.alt),norm(p.altName),norm(p.detail)])).digest('hex');
  }
- async function dailyTask(key){if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))return false;const {rows}=await pool.query("SELECT sign_pages FROM operator_document_drafts WHERE project='purple' AND document_type='signage' AND complete=true AND published_at IS NOT NULL AND sign_pages IS NOT NULL");return rows.some(d=>(d.sign_pages||[]).some(p=>dailyKey(p)===key))}
+ function executionPages(d){return (d.sign_pages||[]).flatMap(p=>{
+ const key=dailyKey(p);if(key)return [{...p,task_key:key,execution_date:p.dates}];
+ const dates=[...new Set(String(p.dates||'').match(/\d{2}\.\d{2}\.\d{4}/g)||[])].filter(v=>{const [day,month,year]=v.split('.');const iso=year+'-'+month+'-'+day;const t=new Date(iso+'T12:00:00Z');return Number.isFinite(t.valueOf())&&t.toISOString().slice(0,10)===iso});
+ if(!dates.length)return [{...p,task_key:null}];
+ return dates.map(date=>({...p,execution_date:date,legacy_notice:true,task_key:crypto.createHash('sha256').update(JSON.stringify(['legacy-execution',d.id,p.page,p.code,date])).digest('hex')}));
+ })}
+ async function dailyTask(key){if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))return false;const {rows}=await pool.query("SELECT id,sign_pages FROM operator_document_drafts WHERE project='purple' AND document_type='signage' AND complete=true AND published_at IS NOT NULL AND sign_pages IS NOT NULL");return rows.some(d=>executionPages(d).some(p=>p.task_key===key))}
  app.get('/api/sitemanagers/session',async(req,res)=>{const u=await user(req);res.json({authenticated:!!u})});
  app.get('/api/sitemanagers/photos/:key',async(req,res)=>{const u=await user(req);if(!u)return res.sendStatus(401);await ensure();if(!await dailyTask(req.params.key))return res.sendStatus(404);const p=(await pool.query('SELECT photo FROM signage_execution_photos WHERE task_key=$1',[req.params.key])).rows[0];if(!p)return res.sendStatus(404);res.set({'Content-Type':'image/jpeg','Cache-Control':'no-store'}).send(p.photo)});
  app.post('/api/sitemanagers/photos/:key',express.raw({type:'image/jpeg',limit:1024*1024}),async(req,res)=>{const u=await user(req);if(!u)return res.sendStatus(401);await ensure();const key=req.params.key,b=req.body;if(!Buffer.isBuffer(b)||b.length<4||b.length>1024*1024||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)return res.sendStatus(400);if(!await dailyTask(key))return res.sendStatus(404);
@@ -95,7 +101,7 @@ function register(app,pool,user){
  let stops=[];if(codes.length){try{stops=(await pool.query("SELECT stop_code,stop_name,stop_lat,stop_lon FROM elia_gtfs.stops WHERE stop_code=ANY($1::text[]) AND (location_type IS NULL OR location_type=0)",[codes])).rows}catch(e){console.error('Site manager stop lookup unavailable',e.message)}}
  const byCode=new Map();for(const st of stops){const code=String(st.stop_code),lat=Number(st.stop_lat),lon=Number(st.stop_lon);if(st.stop_lat==null||st.stop_lon==null||!Number.isFinite(lat)||!Number.isFinite(lon))continue;if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push({lat,lon})}
  for(const d of rows)for(const p of d.sign_pages||[]){const matches=byCode.get(p.code)||[];if(matches.length&&matches.every(m=>Math.abs(m.lat-matches[0].lat)<0.00002&&Math.abs(m.lon-matches[0].lon)<0.00002)){p.lat=matches[0].lat;p.lon=matches[0].lon}}
- const keys=[];for(const d of rows)for(const p of d.sign_pages||[]){p.task_key=dailyKey(p);if(p.task_key)keys.push(p.task_key)}
+ const keys=[];for(const d of rows){if(!Array.isArray(d.sign_pages))continue;d.sign_pages=executionPages(d);for(const p of d.sign_pages)if(p.task_key)keys.push(p.task_key)}
  const u=await user(req);if(u&&keys.length){const photos=(await pool.query('SELECT task_key,uploaded_at FROM signage_execution_photos WHERE task_key=ANY($1::text[])',[keys])).rows;const byKey=new Map(photos.map(p=>[p.task_key,p.uploaded_at]));for(const d of rows)for(const p of d.sign_pages||[])if(byKey.has(p.task_key))p.photo_at=byKey.get(p.task_key)}
  res.set('X-Robots-Tag','noindex, nofollow');res.json({documents:rows,authenticated:!!u});
  });
