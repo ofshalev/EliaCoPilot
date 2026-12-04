@@ -9,7 +9,7 @@ let documents=[],project='purple';
 const kind=d=>d.document_type||'presentation';
 function eventStem(d){let name=d.filename.normalize('NFC').replace(/\.pdf$/i,'');if(kind(d)==='signage')name=name.replace(/_Signs$/i,'').replace(/^\d{2,3}_/,'');return name;}
 function sameEvent(a,b){if(a.project!==b.project||a.week_start!==b.week_start||eventStem(a)!==eventStem(b))return false;const x=a.sections||[],y=b.sections||[];return !x.length||!y.length||x.some(v=>y.includes(v));}
-function related(d,target){if(kind(d)===target)return d;const found=documents.filter(p=>kind(p)===target&&sameEvent(d,p));if(found.length!==1)return null;const reverse=documents.filter(p=>kind(p)===kind(d)&&sameEvent(p,found[0]));return reverse.length===1?found[0]:null;}
+function related(d,target){if(kind(d)===target)return d;const explicit=documents.filter(p=>kind(p)===target&&(target==='signage'?p.presentation_id===d.id:d.presentation_id===p.id));if(explicit.length)return explicit.length===1?explicit[0]:null;if(d.presentation_id)return null;const found=documents.filter(p=>kind(p)===target&&!p.presentation_id&&sameEvent(d,p));if(found.length!==1)return null;const reverse=documents.filter(p=>kind(p)===kind(d)&&sameEvent(p,found[0]));return reverse.length===1?found[0]:null;}
 const titleDoc=d=>kind(d)==='signage'?(related(d,'presentation')||{...d,filename:eventStem(d)+'.pdf'}):d;
 const cityOf=d=>titleDoc(d).filename.split('_')[0];
 function options(id,values,label){const el=$(id),prior=el.value;el.replaceChildren(new Option(label,''));for(const v of values)el.append(new Option(v,v));if(values.includes(prior))el.value=prior;}
