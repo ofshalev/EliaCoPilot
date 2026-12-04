@@ -356,7 +356,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
- <div class="event-copy-toolbar"><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
+ <div class="event-copy-toolbar"><button type="button" class="alt" id="bulkSignage">הפקת שלטים מרוכזת</button><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
 </section>
 </main>
 <script>
@@ -1854,6 +1854,7 @@ function eventDetailsForCopy(e,index){
  }
  return lines.map((line,i)=>i?'   '+line:line).join('\n\n');
 }
+$('bulkSignage').onclick=()=>location.href='/sign-generator.html?bulkWeek='+encodeURIComponent(selectedEventWeek==='next'?nextStart:currentStart);
 $('toggleEventSelection').onclick=()=>{eventSelectionMode=!eventSelectionMode;if(!eventSelectionMode)selectedCopyEvents.clear();refreshCopyControls();$('eventCopyStatus').textContent=''};
 $('selectVisibleEvents').onchange=()=>{selectedCopyEvents.clear();if($('selectVisibleEvents').checked)for(const e of visibleCopyEvents)selectedCopyEvents.add(e.id);refreshCopyControls()};
 $('clearEventSelection').onclick=()=>{selectedCopyEvents.clear();refreshCopyControls();$('eventCopyStatus').textContent=''};
