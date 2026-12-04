@@ -115,6 +115,17 @@ cloudContacts.register(app,pool,user);
 cloudTasks.register(app,pool,user);
 require('./cloud-memo.cjs').register(app,pool,user);
 cloudRequests.register(app,pool,user);
+app.post('/api/gtfs/sign-details',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ const ids=req.body?.routeIds,codes=req.body?.stopCodes;
+ if(!Array.isArray(ids)||ids.length>500||!ids.every(x=>typeof x==='string'&&x.length<=200)||!Array.isArray(codes)||codes.length>1000||!codes.every(x=>typeof x==='string'&&/^\d{4,5}$/.test(x)))return res.sendStatus(400);
+ const c=await pool.connect();try{await c.query('BEGIN READ ONLY');await c.query("SET LOCAL statement_timeout='20s'");
+ const routes=(await c.query(`SELECT r.route_id,r.route_short_name,a.agency_name,r.route_long_name FROM elia_gtfs.routes r LEFT JOIN elia_gtfs.agency a USING(agency_id) WHERE r.route_id=ANY($1::text[])`,[ids])).rows;
+ const stops=(await c.query(`SELECT stop_id,stop_code,stop_name,to_jsonb(s)->>'stop_desc' AS address FROM elia_gtfs.stops s WHERE stop_code=ANY($1::text[])`,[codes])).rows;
+ const terminals=(await c.query(`WITH patterns AS (SELECT DISTINCT ON (route_id,shape_id,direction_id,trip_headsign) route_id,trip_id,shape_id,direction_id,trip_headsign FROM elia_gtfs.trips WHERE route_id=ANY($1::text[]) ORDER BY route_id,shape_id,direction_id,trip_headsign,trip_id) SELECT DISTINCT p.route_id,p.shape_id,p.direction_id,p.trip_headsign,s.stop_name,s.stop_code,to_jsonb(s)->>'stop_desc' AS address FROM patterns p JOIN LATERAL (SELECT stop_id FROM elia_gtfs.stop_times WHERE trip_id=p.trip_id ORDER BY stop_sequence DESC LIMIT 1) last ON true JOIN elia_gtfs.stops s USING(stop_id) LIMIT 5001`,[ids])).rows;
+ if(terminals.length>5000)throw Error('terminal limit');await c.query('COMMIT');res.json({routes,stops,terminals});
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});console.error('sign details',e.message);res.status(503).json({error:'GTFS lookup failed'})}finally{c.release()}
+});
 app.get('/api/gtfs/stops',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const found=await pool.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");
