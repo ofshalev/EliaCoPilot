@@ -90,7 +90,7 @@ main{max-width:2100px}
 </style></head><body>
 <header><strong>Elia CoPilot</strong><p>מחולל שלטים אוטומטי — PDF → A3 אופקי</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
 <nav aria-label="כלי Elia CoPilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html" aria-current="page">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
-<main><section class="card controls">
+<main><section class="card controls" id="bulkPanel" hidden><h2>הפקת שלטים מרוכזת — הקו הסגול</h2><p>בחרו מצגת מדויקת לכל אירוע, בדקו את השלטים בתצוגה המקדימה ואשרו פרסום. אירועים עם אזהרות דורשים טיפול נפרד.</p><div id="bulkList"></div><label><input type="checkbox" id="bulkApproval"> בדקתי את כל השלטים שנבחרו והתקבל אישור ארגוני לפרסומם באינטרנט</label><div class="actions"><button id="bulkPublish" type="button" disabled>הפק ופרסם שלטים</button></div><p id="bulkStatus" role="status"></p></section><section class="card controls">
 <h2>1. העלאת PDF של השפעות על תחבורה ציבורית</h2>
 <div class="notice">המחולל קורא את טבלת ״תחנות מושפעות״ בסוף המצגת, יוצר שורה לכל תחנה מבוטלת ומכין שלט A3 אופקי לכל תחנה. יש לבדוק את השיוכים לפני הפקת השלטים. אין העלאת קבצים לשרת.</div>
 <div class="grid"><div><label for="pdf">קובצי PDF (אפשר כמה)</label><input id="pdf" type="file" accept=".pdf,application/pdf" multiple></div><div><label for="date">תאריכי האירוע — יחיד, רציף או לא רציף</label><input id="date" type="text" value="" placeholder="16.11.2026 / 15–19.11.2026 / 15+17+19.11.2026" dir="ltr"></div></div>
@@ -664,6 +664,50 @@ $('batchZip').onclick=()=>exportSigns(false);$('publishSigns').onclick=()=>expor
 
 $('exportJson').onclick=()=>{const data={version:2,eventDate:$('date').value,startTime:$('startTime').value,endTime:$('endTime').value,entries};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='EliaCoPilot_Sign_Draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.entries))throw Error('קובץ לא תקין');$('date').value=d.eventDate||'';$('startTime').value=d.startTime||'22:00';$('endTime').value=d.endTime||'05:00';setRows(d.entries.filter(x=>x&&typeof x.code==='string').map(x=>({code:x.code,name:x.name||'',routes:x.routes||'',alt:x.alt||'',altName:x.altName||'',detail:x.detail||'',dates:x.dates||'',start:x.start||'',end:x.end||'',sourceId:x.sourceId||'manual',sourceName:x.sourceName||'ידני'})));$('status').textContent='טיוטה נטענה בהצלחה'}catch(err){$('status').textContent='שגיאה בטעינת JSON: '+err.message}};
+
+const bulkWeek=new URLSearchParams(location.search).get('bulkWeek');
+let bulkItems=[],bulkBusy=false;
+function bulkDates(e){return [...new Set((e.blockages?.length?e.blockages:[e]).flatMap(b=>b.selectedDates||e.selectedDates||[]))].sort()}
+function bulkDocDates(d){const m=d.filename.match(/_((?:\d{2}(?:-\d{2})?)(?:\+\d{2}(?:-\d{2})?)*)\.(\d{2})\.(\d{4})\.pdf$/i);if(!m)return [];const out=[];for(const part of m[1].split('+')){const [a,b=a]=part.split('-').map(Number);if(a<1||b>31||a>b)return [];for(let n=a;n<=b;n++)out.push(m[3]+'-'+m[2]+'-'+String(n).padStart(2,'0'))}return [...new Set(out)].sort()}
+function bulkControls(){const chosen=bulkItems.filter(x=>x.check?.checked);const ids=chosen.map(x=>x.select.value);$('bulkPublish').disabled=bulkBusy||!$('bulkApproval').checked||!chosen.length||ids.some(id=>!id)||new Set(ids).size!==ids.length;}
+async function loadBulk(){
+ $('bulkPanel').hidden=false;const host=$('bulkList'),status=$('bulkStatus');status.textContent='טוען אירועים ומצגות…';
+ try{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(bulkWeek))throw Error('שבוע לא תקין');const last=new Date(bulkWeek+'T12:00:00Z');last.setUTCDate(last.getUTCDate()+6);const end=last.toISOString().slice(0,10);
+ const [ev,pub]=await Promise.all([publicationRequest('/api/events'),publicationRequest('/api/operators/documents')]);
+ const docs=pub.documents.filter(d=>d.project==='purple'&&d.week_start===bulkWeek&&(d.document_type||'presentation')==='presentation');
+ const list=ev.events.filter(e=>e.railLine==='הקו הסגול'&&(bulkDates(e).some(d=>d>=bulkWeek&&d<=end)||(e.dateFrom&&e.dateTo&&e.dateFrom<=end&&e.dateTo>=bulkWeek)));
+ const rows=[];for(const e of list){const dates=bulkDates(e),codes=String(e.segment||'').toUpperCase().match(/PL[WE]\d+(?:\.\d+)*/g)||[];const candidates=docs.filter(d=>d.sections?.some(c=>codes.includes(c))&&d.filename.split('_')[0]===String(e.city||'').trim()&&JSON.stringify(bulkDocDates(d))===JSON.stringify(dates));const result=e.eventStatus==='בוטל'||e.noTransitImpact===true?{rows:[],warnings:[]}:eventSignRows(e);
+ const reasons=[...result.warnings];if(e.eventStatus==='בוטל')reasons.push('בוטל');if(e.noTransitImpact===true)reasons.push('ללא השפעה על תח״צ');if(!result.rows.length)reasons.push('אין שלטים להפקה');if(!candidates.length)reasons.push('לא נמצאה מצגת תואמת במקטע, עיר ותאריכים');if(dates.some(d=>d<bulkWeek||d>end))reasons.push('אירוע חוצה שבועות');
+ const item={e,result,candidates,reasons};bulkItems.push(item);
+ const line=document.createElement('div');line.style.cssText='border-bottom:1px solid #dce3e8;padding:12px 0';const title=document.createElement('strong');title.textContent=[e.segment,e.city,e.eventTitle||e.street].filter(Boolean).join(' · ');line.append(title);
+ const info=document.createElement('p');info.textContent=result.rows.length+' שלטים · '+(reasons.length?reasons.join(' | '):'מוכן לבדיקה');line.append(info);
+ const link=document.createElement('a');link.href='/sign-generator.html?event='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener';link.textContent='פתח אירוע לבדיקה';line.append(link);
+ if(!reasons.length){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=false;label.append(check,document.createTextNode(' כלול בפרסום'));const select=document.createElement('select');select.append(new Option('בחר מצגת תואמת',''));for(const d of candidates)select.append(new Option(d.filename,d.id));if(candidates.length===1)select.value=candidates[0].id;check.onchange=select.onchange=()=>{ $('bulkApproval').checked=false;bulkControls()};line.append(label,select);item.check=check;item.select=select;rows.push(...result.rows)}
+ host.append(line)}
+ setRows(rows);$('date').value='';preview();status.textContent=bulkItems.length+' אירועים · '+bulkItems.filter(x=>x.check).length+' מוכנים לבדיקה ולבחירה';bulkControls();
+ }catch(e){status.textContent=e.message}
+}
+$('bulkApproval').onchange=bulkControls;
+$('bulkPublish').onclick=async()=>{
+ if(bulkBusy||$('bulkPublish').disabled)return;const chosen=bulkItems.filter(x=>x.check?.checked).map(x=>({...x,target:x.candidates.find(d=>d.id===x.select.value)}));if(!confirm('לפרסם שלטים עבור '+chosen.length+' אירועים באינטרנט?'))return;
+ bulkBusy=true;bulkControls();const status=$('bulkStatus'),failures=[];let done=0;
+ const lock=[...document.querySelectorAll('main input,main select,main button,main textarea')].filter(x=>!x.disabled);lock.forEach(x=>x.disabled=true);
+ try{
+ const [html2canvas,jsPDF]=await Promise.all([loadClientLibrary('html2canvas',['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js']),loadClientLibrary('jspdf',['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js']).then(v=>v.jsPDF)]);
+ if(document.fonts?.ready)await document.fonts.ready;
+ for(const item of chosen){try{
+ status.textContent='מפיק '+(done+failures.length+1)+'/'+chosen.length+' · '+item.target.filename;
+ const eventRows=entries.filter(r=>r.sourceId==='event-'+item.e.id);
+ if(eventRows.length!==item.result.rows.length||JSON.stringify(eventRows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail]))!==JSON.stringify(item.result.rows.map(r=>[r.code,r.routes,r.dates,r.start,r.end,r.alt,r.detail])))throw Error('נתוני השלטים השתנו; יש לפרסם מהאירוע בנפרד');
+ preview();const sheets=[...$('pages').querySelectorAll('.sheet')].filter(x=>x.dataset.sourceId==='event-'+item.e.id);if(sheets.length!==eventRows.length||!sheets.length)throw Error('מספר שלטים לא תואם');
+ const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});for(let i=0;i<sheets.length;i++){const canvas=await html2canvas(sheets[i],{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false,scrollX:0,scrollY:0});if(i)pdf.addPage('a3','landscape');pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,420,297,undefined,'FAST');canvas.width=canvas.height=0}
+ await publishSignBlob(pdf.output('blob'),item.target,status);item.check.checked=false;done++;
+ }catch(e){failures.push(item.target.filename+' — '+e.message)}}
+ }catch(e){failures.push(e.message)}finally{lock.forEach(x=>x.disabled=false);bulkBusy=false;$('bulkApproval').checked=false;bulkControls();status.textContent='פורסמו '+done+' מתוך '+chosen.length+' אירועים'+(failures.length?' | שגיאות: '+failures.join(' | '):'')}
+};
+if(bulkWeek&&!linkedEventId)loadBulk();
+
 if(linkedEventId){$('batchZip').textContent='הורד PDF שלטים';loadEventSigns()}
 </script><script>
 /* ISO 8601 week numbers, calculated for Israel's local calendar date. */
