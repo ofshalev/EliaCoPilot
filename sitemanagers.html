@@ -6,7 +6,7 @@ const stem=d=>d.filename.replace(/\.pdf$/i,'').replace(/_Signs$/i,'').replace(/^
 const city=d=>stem(d).split('_')[0];
 const pdf=d=>'/api/sitemanagers/documents/'+encodeURIComponent(d.id)+'/pdf';
 const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y,'he',{numeric:true}));
-function option(id,values,all){const e=$(id),old=e.value;e.replaceChildren();if(all)e.append(new Option(all,''));for(const v of values)e.append(new Option(v,v));if(values.includes(old))e.value=old}
+function option(id,values,all){const e=$(id),old=e.value;e.replaceChildren();if(all)e.append(new Option(all,''));for(const v of values){let label=v;if(id==='day'){const [d,m,y]=v.split('.').map(Number),date=new Date(Date.UTC(y,m-1,d));if(Number.isFinite(date.getTime()))label=v+' · יום '+['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][date.getUTCDay()]}e.append(new Option(label,v))};if(values.includes(old))e.value=old}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function link(text,url){const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener';return a}
 let eventMap=null;const dialog=$('mapDialog');$('closeMap').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(eventMap){eventMap.remove();eventMap=null}});
