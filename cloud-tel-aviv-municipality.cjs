@@ -30,7 +30,8 @@ function rowsFor(events,start,end){
    const fmt=d=>d.split('-').reverse().join('.');
    const weekday=d=>'אבגדהוז'[new Date(d+'T12:00:00Z').getUTCDay()]+'׳';
    const shortDate=d=>d.slice(8,10)+'.'+d.slice(5,7);
-   const dateText=groups.map(g=>{const a=g[0],z=g[g.length-1];return a===z?fmt(a):a.slice(0,7)===z.slice(0,7)?a.slice(8,10)+'-'+fmt(z):a.slice(0,4)===z.slice(0,4)?shortDate(a)+'-'+fmt(z):fmt(a)+'-'+fmt(z)}).join(', ');
+   const monthGroups=[];for(const g of groups){const a=g[0],z=g[g.length-1];const same=a.slice(0,7)===z.slice(0,7);const month=same?a.slice(0,7):null;const last=monthGroups[monthGroups.length-1];const part=a===z?a.slice(8,10):a.slice(8,10)+'-'+z.slice(8,10);if(month&&last?.month===month)last.parts.push(part);else if(month)monthGroups.push({month,parts:[part]});else monthGroups.push({month:null,text:a.slice(0,4)===z.slice(0,4)?shortDate(a)+'-'+fmt(z):fmt(a)+'-'+fmt(z)});}
+   const dateText=monthGroups.map(g=>g.month?g.parts.join('+')+'.'+g.month.slice(5,7)+'.'+g.month.slice(0,4):g.text).join(' + ');
    const dayText=groups.map(g=>g.length===1?weekday(g[0]):weekday(g[0])+'–'+weekday(g[g.length-1])).join(' + ');
    const hours=days.length?days.map(d=>{const h=schedule.dailyHours?.[d]||schedule;return [h.timeFrom,h.timeTo].filter(Boolean).join('–')}).filter(Boolean):[];
    const uniqueHours=[...new Set(hours)];
