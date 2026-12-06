@@ -9,18 +9,32 @@ const cloudRequests=require('./cloud-requests.cjs');
 const path=require('node:path');
 const app = express();
 app.disable('x-powered-by');
+if(process.env.APP_ENV==='development'){
+ const db=new URL(process.env.DATABASE_URL||'');
+ if(db.pathname!=='/elia_copilot_dev')throw Error('DEV requires its isolated elia_copilot_dev database');
+}
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
 app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native'].includes(req.path)?next():express.json({limit:'8mb'})(req,res,next));
 app.use(express.urlencoded({extended:false,limit:'8kb'}));
-const origin='https://elia-copilot.onrender.com';
+const origin=(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||'https://elia-copilot.onrender.com');
 app.use((req,res,next)=>{if(req.method==='POST' && req.get('origin')!==origin)return res.sendStatus(403);next();});
 const page=(body)=>'<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elia CoPilot</title><style>body{font-family:Arial;background:#eef2f6;display:grid;place-items:center;min-height:95vh}main{background:white;padding:32px;border-radius:16px;width:min(340px,80vw);box-shadow:0 4px 24px #0001}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #ccd4df;border-radius:8px;font:inherit}button{background:#234b73;color:white;cursor:pointer}h1{direction:ltr;text-align:center}</style><main><h1>Elia CoPilot</h1>'+body+'</main></html>';
 const login=(error='')=>page('<h2>כניסה למערכת</h2>'+error+'<form method="post" action="/login"><label>שם משתמש<input name="username" autocomplete="username" required maxlength="32" dir="ltr"></label><label>סיסמה<input type="password" name="password" autocomplete="current-password" required maxlength="128" dir="ltr"></label><button>כניסה</button></form>');
 const token=req=>(req.headers.cookie||'').match(/(?:^|;\s*)elia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function user(req){const t=token(req);if(!t)return null;return (await pool.query('SELECT u.username,u.role FROM cloud_sessions s JOIN cloud_users u USING(username) WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active',[auth.digest(t)])).rows[0];}
 
+// DEV is private: public production portal routes require a DEV login.
+if(process.env.APP_ENV==='development'){
+ app.use(async(req,res,next)=>{
+  res.set('X-Robots-Tag','noindex, nofollow');
+  if(['/','/login','/health','/ready'].includes(req.path))return next();
+  if(await user(req))return next();
+  if(req.path.startsWith('/api/'))return res.sendStatus(401);
+  return res.redirect('/');
+ });
+}
 let pdfBusy=false;
 app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
@@ -147,7 +161,7 @@ app.get('/api/gtfs/successors',async(req,res)=>{
 
 app.post('/api/gtfs/polygon-movements',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
- if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
+ if(req.get('origin')!==(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||'https://elia-copilot.onrender.com'))return res.sendStatus(403);
  const ring=req.body?.ring;
  if(!Array.isArray(ring)||ring.length<4||ring.length>501||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90)||ring[0].join(',')!==ring.at(-1).join(','))return res.sendStatus(400);
  const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
@@ -176,7 +190,7 @@ app.post('/api/gtfs/polygon-movements',async(req,res)=>{
 
 app.post('/api/gtfs/affected-routes',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
- if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
+ if(req.get('origin')!==(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||'https://elia-copilot.onrender.com'))return res.sendStatus(403);
  const pairs=req.body?.movements;
  const shapeIds=req.body?.shapeIds||[];
  const serviceDates=req.body?.serviceDates??null;
@@ -357,4 +371,4 @@ app.get(['/events.html','/memo.html','/municipality-meeting.html','/segments.htm
 require('./cloud-operator-drafts.cjs').register(app,pool,user);
 require('./cloud-operator-updates.cjs').register(app,pool,user);
 app.use((err,req,res,next)=>{console.error('Request failed');res.status(500).send('Service error');});
-auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>require('./cloud-meeting-background.cjs').initialize(pool)).then(()=>require('./cloud-memo.cjs').initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
+(async()=>{if(process.env.APP_ENV==='development'){const x=await pool.query('SELECT current_database() AS name');if(x.rows[0]?.name!=='elia_copilot_dev')throw Error('DEV database mismatch')}await auth.initialize(pool)})().then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>require('./cloud-meeting-background.cjs').initialize(pool)).then(()=>require('./cloud-memo.cjs').initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
