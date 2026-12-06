@@ -381,6 +381,7 @@ const today=israelToday(),currentStart=weekStart(today),nextStart=dayPlus(curren
 let selectedEventWeek='next';
 function weekNumber(date){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+4-d.getDay());const y=new Date(d.getFullYear(),0,1);return Math.ceil(((d-y)/86400000+1)/7)}
 $('eliaCurrentWeek').textContent=weekNumber(today);$('eliaNextWeek').textContent=weekNumber(nextStart);
+function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
 function noRequestSection(segment){return /^PLW1\.(?:[1-9]|1[0-4])(?:\.\d+)*$/i.test(String(segment||'').trim())}
 function eventRequestNumber(e){return noRequestSection(e.segment)?'':(e.requestNumber||e.workId||'')}
 function eventPlanNumber(e){return e.planNumber||(noRequestSection(e.segment)&&(!e.requestNumber||e.workId!==e.requestNumber)?e.workId:'')||''}
@@ -1896,7 +1897,7 @@ function render(){
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
   const name=eventBlockages(e).length>1?(effectiveMergedTitle(e)||multiBlockageTitle(eventBlockages(e)))
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
-  txt(tag(info,'strong','event-title'),name);if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
+  txt(tag(info,'strong','event-title'),withoutNoImpactClosureWording(name,e.noTransitImpact===true)||name);if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
   txt(tag(info,'div','event-meta'),e.city||'');
   const whenEl=tag(info,'div','event-meta');
   const addWhen=(value,red=false)=>{const el=tag(whenEl,'span',red?'time-alert':'');el.textContent=value;};
@@ -2010,7 +2011,7 @@ function initSiteImport(){
   const card=document.createElement('div');card.style.cssText='border:1px solid #cbd9e9;border-radius:9px;padding:12px;background:#f8fbff';
   const label=document.createElement('label');label.style.cssText='display:flex;gap:9px;align-items:flex-start;cursor:pointer;justify-content:flex-start';
   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.style.cssText='width:auto;flex:0 0 auto;margin-top:4px';checkbox.dataset.proposalIndex=String(i);checkbox.checked=!duplicate&&!possibleUpdate&&!p.importIssues?.length;checkbox.disabled=duplicate;
-  const heading=document.createElement('strong');heading.style.cssText='white-space:pre-wrap;text-align:right;line-height:1.5';heading.textContent=[p.segment||'מקטע לא ידוע',noRequestSection(p.segment)?(eventPlanNumber(p)?'תוכנית '+eventPlanNumber(p):''):(p.workId||'ללא מספר בקשה'),p.eventTitle||'אירוע'].filter(Boolean).join(' · ');
+  const heading=document.createElement('strong');heading.style.cssText='white-space:pre-wrap;text-align:right;line-height:1.5';heading.textContent=[p.segment||'מקטע לא ידוע',noRequestSection(p.segment)?(eventPlanNumber(p)?'תוכנית '+eventPlanNumber(p):''):(p.workId||'ללא מספר בקשה'),withoutNoImpactClosureWording(p.eventTitle,p.noTransitImpact===true)||p.eventTitle||'אירוע'].filter(Boolean).join(' · ');
   label.append(checkbox,heading);card.append(label);
   const details=document.createElement('p');details.className='note';details.style.margin='5px 0';details.textContent=(p.city||'עיר חסרה')+' · '+(p.selectedDates||[]).map(displaySiteDate).join(', ')+' · '+'\u2066'+(p.timeFrom||'?')+'–'+(p.timeTo||'?')+'\u2069 · '+(p.street||'רחוב לא זוהה')+(p.fromStreet?' מ'+p.fromStreet:'')+(p.toStreet?' עד '+p.toStreet:'');card.append(details);if(p.blockages?.length>1){for(const [i,b] of p.blockages.entries()){const item=document.createElement('p');item.className='note';item.textContent='חסימה '+(i+1)+': '+(b.sourceDescription||blockageTitle(b))+' · '+b.timeFrom+'–'+b.timeTo+' · '+(b.selectedDates||[]).map(displaySiteDate).join(', ');card.append(item)}}if(p.description&&p.description!==p.eventTitle){const source=document.createElement('div');source.className='note';source.style.cssText='white-space:pre-wrap;line-height:1.5;margin:6px 0';source.textContent=p.description;card.append(source)}
   const warning=document.createElement('p');warning.className='note';warning.style.margin='5px 0';warning.style.color=duplicate?'#426883':'#8a5700';
