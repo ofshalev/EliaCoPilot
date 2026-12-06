@@ -41,6 +41,11 @@ if(process.env.APP_ENV==='development'){
  const devBanner='<div id="elia-dev-banner" role="status">DEV — סביבת פיתוח · לא לשימוש תפעולי</div>';
  const markDev=html=>{
   if(!/<html[\s>]/i.test(html)||html.includes('id="elia-dev-banner"'))return html;
+  // Keep DEV portal navigation local to this host.
+  html=html.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi,nav=>{
+   if(!nav.includes('href="/events.html"')||nav.includes('href="/dev/portals"'))return nav;
+   return nav.replace(/<\/nav>$/i,'<a href="/dev/portals">🌐 פורטלים</a></nav>');
+  });
   html=html.replace(/<title([^>]*)>([\s\S]*?)<\/title>/i,'<title$1>DEV | $2</title>');
   if(/<\/head>/i.test(html))html=html.replace(/<\/head>/i,devStyle+'</head>');
   else html=html.replace(/<main\b/i,devStyle+'<main');
@@ -64,6 +69,10 @@ if(process.env.APP_ENV==='development'){
   };
   next();
  });
+}
+
+if(process.env.APP_ENV==='development'){
+ app.get('/dev/portals',(req,res)=>res.send('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>פורטלים | Elia CoPilot</title><style>body{margin:0;background:#eef2f6;font-family:Arial,sans-serif;color:#152638}header{padding:24px;text-align:center;background:#152638;color:white}nav,main{max-width:1050px;margin:auto;padding:24px}nav a,.portal a{color:#234b73;font-weight:bold;text-decoration:none}nav a{background:white;padding:10px 14px;border-radius:8px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}.portal{background:white;border:1px solid #dce3eb;border-radius:14px;padding:24px}.portal a{display:inline-block;background:#edf2f8;padding:12px;border-radius:8px}.portal p{line-height:1.6;color:#536578}</style></head><body><header><h1>Elia CoPilot</h1><p>פורטלים — סביבת פיתוח</p></header><nav><a href="/events.html">חזרה לאירועים</a><a href="/dev/portals" aria-current="page">🌐 פורטלים</a></nav><main><h2>פורטלים לבדיקה</h2><p>כל הקישורים מובילים לסביבת הפיתוח בלבד.</p><div class="cards"><section class="portal"><h2>🚌 פורטל מפעילים</h2><p>אירועים, עדכונים וביטולים למפעילי תחבורה ציבורית.</p><a href="/operators" target="_blank" rel="noopener">פתח פורטל</a></section><section class="portal"><h2>🛣️ פורטל מנהלי מקטעים</h2><p>תצוגת עבודות ומידע למנהלי מקטעים.</p><a href="/sitemanagers" target="_blank" rel="noopener">פתח פורטל</a></section><section class="portal"><h2>🏙️ פורטל עיריית תל אביב</h2><p>תצוגת עבודות שבועית לעירייה.</p><a href="/municipality/tel-aviv" target="_blank" rel="noopener">פתח פורטל</a></section></div></main></body></html>'));
 }
 
 let pdfBusy=false;
