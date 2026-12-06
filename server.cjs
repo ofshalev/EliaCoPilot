@@ -35,6 +35,37 @@ if(process.env.APP_ENV==='development'){
   return res.redirect('/');
  });
 }
+// Mark interactive DEV HTML only, never exported documents or API responses.
+if(process.env.APP_ENV==='development'){
+ const devStyle='<style id="elia-dev-style">body{border-top:0!important}header{background:#a84908!important;color:white!important}#elia-dev-banner{position:sticky;top:0;z-index:9999;background:#c45509;color:white;font:700 16px Arial,sans-serif;text-align:center;padding:9px 12px;box-sizing:border-box;width:100%;direction:rtl;grid-column:1/-1;align-self:start}body:has(>main>h1){display:flex;flex-direction:column;align-items:center;justify-content:flex-start;margin:0}body:has(>main>h1)>main{margin:auto} @media print{#elia-dev-banner{display:none}}</style>';
+ const devBanner='<div id="elia-dev-banner" role="status">DEV — סביבת פיתוח · לא לשימוש תפעולי</div>';
+ const markDev=html=>{
+  if(!/<html[\s>]/i.test(html)||html.includes('id="elia-dev-banner"'))return html;
+  html=html.replace(/<title([^>]*)>([\s\S]*?)<\/title>/i,'<title$1>DEV | $2</title>');
+  if(/<\/head>/i.test(html))html=html.replace(/<\/head>/i,devStyle+'</head>');
+  else html=html.replace(/<main\b/i,devStyle+'<main');
+  if(/<body(?:\s[^>]*)?>/i.test(html))return html.replace(/<body(?:\s[^>]*)?>/i,m=>m+devBanner);
+  return html.replace(/<main\b/i,devBanner+'<main');
+ };
+ app.use((req,res,next)=>{
+  const send=res.send.bind(res),sendFile=res.sendFile.bind(res);
+  res.send=function(body){
+   if(typeof body==='string'&&!req.path.startsWith('/api/'))body=markDev(body);
+   return send(body);
+  };
+  res.sendFile=function(file,options,callback){
+   if(typeof file!=='string'||!/\.html$/i.test(file)||req.path.startsWith('/api/')||typeof options==='function'||callback)return sendFile(file,options,callback);
+   const full=path.isAbsolute(file)?file:path.resolve(options?.root||__dirname,file);
+   require('node:fs').readFile(full,'utf8',(err,html)=>{
+    if(err)return next(err);
+    res.type('html').send(html);
+   });
+   return res;
+  };
+  next();
+ });
+}
+
 let pdfBusy=false;
 app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
