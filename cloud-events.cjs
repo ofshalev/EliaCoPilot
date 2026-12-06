@@ -43,7 +43,7 @@ function register(app,pool,user){
  app.get('/api/event-log',async(req,res)=>{if(!await user(req))return res.sendStatus(401);const id=req.query.event;if(id!==undefined&&(typeof id!=='string'||id.length>300||!id))return res.sendStatus(400);const before=req.query.before;if(before!==undefined&&(typeof before!=='string'||!/^\d{1,18}$/.test(before)))return res.sendStatus(400);const {rows}=await pool.query('SELECT id::text,event_id,event_title,segment,actor,action,changes,recorded_at FROM cloud_event_audit WHERE ($1::text IS NULL OR event_id=$1) AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 101',[id||null,before||null]);const creation=id?(await pool.query("SELECT actor,recorded_at FROM cloud_event_audit WHERE event_id=$1 AND action='created' ORDER BY id ASC LIMIT 1",[id])).rows[0]||null:null;res.json({entries:rows.slice(0,100),next:rows.length>100?rows[99].id:null,creation})});
  app.put('/api/events',async(req,res)=>{
   const u=await user(req);if(!u)return res.sendStatus(401);
-  if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
+  if(req.get('origin')!==(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||'https://elia-copilot.onrender.com'))return res.sendStatus(403);
   const {revision,events}=req.body||{};
   if(typeof revision!=='string'||!/^\d{1,18}$/.test(revision)||!Array.isArray(events)||events.length>20000||events.some(e=>!e||typeof e.id!=='string'||!e.id||typeof e.eventTitle!=='string')||new Set(events.map(e=>e.id)).size!==events.length)return res.sendStatus(400);
   const client=await pool.connect();try{await client.query('BEGIN');
