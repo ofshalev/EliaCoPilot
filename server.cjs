@@ -110,6 +110,7 @@ app.post('/admin/users/password',adminOnly,(req,res)=>changeAccount(req,res,fals
 app.post('/admin/users/disable',adminOnly,(req,res)=>changeAccount(req,res,true));
 require('./cloud-shape-movements.cjs').register(app,pool,user);
 cloudEvents.register(app,pool,user);
+require('./cloud-tel-aviv-municipality.cjs').register(app,pool,user);
 require('./cloud-meeting-background.cjs').register(app,pool,user);
 cloudContacts.register(app,pool,user);
 cloudTasks.register(app,pool,user);
