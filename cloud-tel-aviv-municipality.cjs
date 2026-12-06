@@ -40,7 +40,7 @@ function register(app,pool,user){
   res.set('X-Robots-Tag','noindex, nofollow');
   const secret=process.env.TEL_AVIV_MUNICIPALITY_PASSWORD;
   if(!await user(req)){
-   if(!secret)return res.status(403).send('External access is not enabled.');
+   if(!secret)return res.status(403).type('html').send('<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>פורטל עיריית תל אביב</title><h2>נדרשת כניסה למערכת</h2><p>לצפייה פנימית, פתחו את פורטל העירייה מתוך תפריט האירועים לאחר הכניסה למערכת.</p><p><a href="/events.html">כניסה לאירועים</a></p><p>הגישה החיצונית טרם הופעלה.</p></html>');
    const auth=req.get('authorization')||'';
    let supplied='';if(auth.startsWith('Basic ')){const raw=Buffer.from(auth.slice(6),'base64').toString();if(raw.startsWith('municipality:'))supplied=raw.slice(13)}
    const digest=s=>crypto.createHash('sha256').update(s).digest();
