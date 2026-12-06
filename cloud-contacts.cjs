@@ -15,7 +15,7 @@ function register(app,pool,user){
  });
  app.put('/api/contacts',async(req,res)=>{
  const u=await user(req);if(!u)return res.sendStatus(401);
- if(req.get('origin')!=='https://elia-copilot.onrender.com')return res.sendStatus(403);
+ if(req.get('origin')!==(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||'https://elia-copilot.onrender.com'))return res.sendStatus(403);
  const {revision,data}=req.body||{};
  if(typeof revision!=='string'||!/^\d{1,18}$/.test(revision)||!valid(data))return res.sendStatus(400);
  const {rows}=await pool.query('UPDATE cloud_contacts SET data=$1::jsonb,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=1 AND revision=$3 RETURNING revision::text',[JSON.stringify(data),u.username,revision]);
