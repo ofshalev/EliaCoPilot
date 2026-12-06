@@ -162,7 +162,7 @@ function resolveImportSegment(r){
  return normalizeImportSegment($('segmentDefault').value,line);
 }
 
-function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
+function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/(^|\s)(?:בין|לאורך)(?=\s|$)/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
 function cleanImportDescription(desc,segment){
  if(!segment)return desc;
  const stripped=value(desc).replace(/^\s*(?:מקטע|קטע)\s*[:#]?\s*(?:(?:PLW|PLE|BE[_]?|B|G)\s*)?\d+(?:[._-]\d+)*\s*[:–—-]?\s*/i,'');
