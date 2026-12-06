@@ -381,7 +381,7 @@ const today=israelToday(),currentStart=weekStart(today),nextStart=dayPlus(curren
 let selectedEventWeek='next';
 function weekNumber(date){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+4-d.getDay());const y=new Date(d.getFullYear(),0,1);return Math.ceil(((d-y)/86400000+1)/7)}
 $('eliaCurrentWeek').textContent=weekNumber(today);$('eliaNextWeek').textContent=weekNumber(nextStart);
-function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
+function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/(^|\s)(?:בין|לאורך)(?=\s|$)/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
 function noRequestSection(segment){return /^PLW1\.(?:[1-9]|1[0-4])(?:\.\d+)*$/i.test(String(segment||'').trim())}
 function eventRequestNumber(e){return noRequestSection(e.segment)?'':(e.requestNumber||e.workId||'')}
 function eventPlanNumber(e){return e.planNumber||(noRequestSection(e.segment)&&(!e.requestNumber||e.workId!==e.requestNumber)?e.workId:'')||''}
