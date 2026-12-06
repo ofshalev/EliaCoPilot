@@ -1,5 +1,4 @@
 'use strict';
-const crypto=require('node:crypto');
 const sectionOK=s=>/^PLW1\.(?:[1-9]|1[0-4])(?:\.\d+)*$/i.test(String(s||'').trim());
 const iso=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
 const plus=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -45,14 +44,6 @@ function rowsFor(events,start,end){
 function register(app,pool,user){
  app.get('/municipality/tel-aviv',async(req,res)=>{
   res.set('X-Robots-Tag','noindex, nofollow');
-  const secret=process.env.TEL_AVIV_MUNICIPALITY_PASSWORD;
-  if(!await user(req)){
-   if(!secret)return res.status(403).type('html').send('<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>פורטל עיריית תל אביב</title><h2>נדרשת כניסה למערכת</h2><p>לצפייה פנימית, פתחו את פורטל העירייה מתוך תפריט האירועים לאחר הכניסה למערכת.</p><p><a href="/events.html">כניסה לאירועים</a></p><p>הגישה החיצונית טרם הופעלה.</p></html>');
-   const auth=req.get('authorization')||'';
-   let supplied='';if(auth.startsWith('Basic ')){const raw=Buffer.from(auth.slice(6),'base64').toString();if(raw.startsWith('municipality:'))supplied=raw.slice(13)}
-   const digest=s=>crypto.createHash('sha256').update(s).digest();
-   if(!crypto.timingSafeEqual(digest(supplied),digest(secret))){res.set('WWW-Authenticate','Basic realm="Tel Aviv municipality", charset="UTF-8"');return res.sendStatus(401)}
-  }
   const [start,end]=week();
   const result=await pool.query('SELECT events FROM cloud_event_state WHERE id=1');
   const rows=rowsFor(result.rows[0]?.events||[],start,end);
