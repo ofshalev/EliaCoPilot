@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: elia-copilot-dev
+    runtime: docker
+    branch: development-week51
+    region: frankfurt
+    plan: starter
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: development
+      - key: DATABASE_URL
+        fromDatabase:
+          name: elia-db-dev
+          property: connectionString
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+databases:
+  - name: elia-db-dev
+    databaseName: elia_copilot_dev
+    user: elia_dev
+    region: frankfurt
+    plan: basic-256mb
+    diskSizeGB: 5
+    ipAllowList: []
