@@ -43,7 +43,9 @@ if(process.env.APP_ENV==='development'){
   if(!/<html[\s>]/i.test(html)||html.includes('id="elia-dev-banner"'))return html;
   // Keep DEV portal navigation local to this host.
   html=html.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi,nav=>{
-   if(!nav.includes('href="/events.html"')||nav.includes('href="/dev/portals"'))return nav;
+   if(!nav.includes('href="/events.html"'))return nav;
+   if(!nav.includes('href="/dev/events-v2"'))nav=nav.replace(/<\/nav>$/i,'<a href="/dev/events-v2">אירועים 2.0</a></nav>');
+   if(nav.includes('href="/dev/portals"'))return nav;
    return nav.replace(/<\/nav>$/i,'<a href="/dev/portals">🌐 פורטלים</a></nav>');
   });
   html=html.replace(/<title([^>]*)>([\s\S]*?)<\/title>/i,'<title$1>DEV | $2</title>');
