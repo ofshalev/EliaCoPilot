@@ -1860,7 +1860,7 @@ function eventDetailsForCopy(e,index){
 function prepareSelectedExcelRows(chosen,week,received){
  const rows=[],warnings=[],seen=new Set(),last=dayPlus(week,6),iso=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||''),time=x=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x||''),date=x=>iso(x)?x.split('-').reverse().join('/'):'';
  const line=e=>({'הקו הסגול':'P','הקו הירוק':'G','הקו החום':'B','הקו האדום':'R','מטרו M1':'M1','מטרו M3':'M3'})[e.railLine]||'';
- const cell=x=>String(x??'').replace(/[\t\r\n]+/g,' ').trim().replace(/^[=+@-]/,"'$('bulkSignage').onclick=");
+ const cell=x=>String(x??'').replace(/[\t\r\n]+/g,' ').trim().replace(/^[=+@-]/,m=>"'"+m);
  for(const e of chosen){
   if(e.eventStatus==='בוטל'){warnings.push('לא נכלל אירוע מבוטל: '+e.eventTitle);continue}
   for(const b of eventBlockages(e)){
