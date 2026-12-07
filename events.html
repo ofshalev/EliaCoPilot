@@ -356,7 +356,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
- <div class="event-copy-toolbar"><button type="button" class="alt" id="bulkSignage">הפקת שלטים מרוכזת</button><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
+ <div class="event-copy-toolbar"><button type="button" class="alt" id="bulkSignage">הפקת שלטים מרוכזת</button><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="prepareExcelRows" hidden disabled>הכן שורות לאקסל</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
 </section>
 </main>
 <script>
@@ -1780,7 +1780,7 @@ function refreshCopyControls(){
  $('toggleEventSelection').textContent=eventSelectionMode?'סיים סימון':'סמן אירועים';$('toggleEventSelection').setAttribute('aria-pressed',String(eventSelectionMode));$('selectVisibleEventsLabel').hidden=!eventSelectionMode;$('copyEventDetails').hidden=!eventSelectionMode;
  const visibleIds=new Set(visibleCopyEvents.map(e=>e.id));for(const id of selectedCopyEvents)if(!visibleIds.has(id))selectedCopyEvents.delete(id);
  const count=selectedCopyEvents.size,all=$('selectVisibleEvents');$('mergeSelectedEvents').hidden=!eventSelectionMode;$('mergeSelectedEvents').disabled=count<2;all.disabled=!visibleCopyEvents.length;all.checked=!!count&&count===visibleCopyEvents.length;all.indeterminate=count>0&&count<visibleCopyEvents.length;
- $('copyEventDetails').disabled=!count;$('copyEventDetails').textContent='העתק פרטי אירועים ('+count+')';$('clearEventSelection').hidden=!eventSelectionMode||!count;
+ $('prepareExcelRows').hidden=!eventSelectionMode;$('prepareExcelRows').disabled=!count;$('copyEventDetails').disabled=!count;$('copyEventDetails').textContent='העתק פרטי אירועים ('+count+')';$('clearEventSelection').hidden=!eventSelectionMode||!count;
  for(const cb of $('eventsList').querySelectorAll('.event-copy-check')){cb.hidden=!eventSelectionMode;cb.checked=selectedCopyEvents.has(cb.value);}
 }
 function suggestMergedTitle(blocks){
@@ -1856,6 +1856,56 @@ function eventDetailsForCopy(e,index){
  }
  return lines.map((line,i)=>i?'   '+line:line).join('\n\n');
 }
+function prepareSelectedExcelRows(chosen,week,received){
+ const rows=[],warnings=[],seen=new Set(),last=dayPlus(week,6),iso=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||''),time=x=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x||''),date=x=>iso(x)?x.split('-').reverse().join('/'):'';
+ const line=e=>({'הקו הסגול':'P','הקו הירוק':'G','הקו החום':'B','הקו האדום':'R','מטרו M1':'M1','מטרו M3':'M3'})[e.railLine]||'';
+ const cell=x=>String(x??'').replace(/[\t\r\n]+/g,' ').trim().replace(/^[=+@-]/,m=>"'"+m);
+ for(const e of chosen){
+  if(e.eventStatus==='בוטל'){warnings.push('לא נכלל אירוע מבוטל: '+e.eventTitle);continue}
+  for(const b of eventBlockages(e)){
+   const a=scheduleForBlockage(b,e),seg=b.sourceSegment||e.segment||'',name=withoutNoImpactClosureWording(blockageTitle(b)||b.sourceDescription||e.eventTitle||'',e.noTransitImpact===true);
+   const request=noRequestSection(seg)?'':(b.requestNumber||e.requestNumber||''),plan=b.planNumber||eventPlanNumber(e)||'',project=line(e);
+   const validRequest=/^\d{4,5}$/.test(request)?request:'';
+   if(!project||!seg||!name||!plan||(!noRequestSection(seg)&&!validRequest))warnings.push('בדיקת פרטי מקטע / בקשה / תוכנית: '+seg+' · '+name+(request&&!validRequest?' · בקשה במקור: '+request:''));
+   function add(d,finish,from,to,workDay){
+    if(!iso(d)||!iso(finish)||!time(from)||!time(to)){warnings.push('תאריך או שעה חסרים: '+name);return}
+    const arr=[date(received),project,seg,name,validRequest,plan,b.arrangementNumber||e.arrangementNumber||'','','',String(weekNumber(workDay)),date(d),date(finish),from,to,e.noTransitImpact===true?'0':'1'].map(cell);
+    const key=JSON.stringify(arr);if(!seen.has(key)){seen.add(key);rows.push(arr)}
+   }
+   if(a.workType==='עבודות רצופות'){
+    if(iso(a.dateFrom)&&iso(a.dateTo)&&a.dateFrom<=last&&a.dateTo>=week)add(a.dateFrom,a.dateTo,a.timeFrom,a.timeTo,week);
+    else warnings.push('מועדי עבודה ברצף דורשים בדיקה: '+name);
+   }else for(const d of [...new Set(a.selectedDates||[])].sort()){
+    const h=a.dailyHours?.[d]||a,day=nightDisplayDate(d,a,h),weekday=new Date(day+'T12:00:00Z').getUTCDay();
+    if(day<week||day>last||a.workType==='עבודות לילה'&&(weekday===5||weekday===6))continue;
+    add(d,h.timeTo<=h.timeFrom?dayPlus(d,1):d,h.timeFrom,h.timeTo,day);
+   }
+  }
+ }
+ return {rows,warnings:[...new Set(warnings)]};
+}
+function openSelectedExcelRows(){
+ const chosen=visibleCopyEvents.filter(e=>selectedCopyEvents.has(e.id));if(!chosen.length)return;
+ const week=selectedEventWeek==='next'?nextStart:currentStart;
+ const dialog=document.createElement('dialog');dialog.style.cssText='width:min(95vw,1150px);max-height:85vh;border:1px solid #ccd5e0;border-radius:12px;padding:20px;direction:rtl;color:#172b40';document.body.append(dialog);
+ txt(tag(dialog,'h2'),'הכן שורות לאקסל');
+ const note=txt(tag(dialog,'p'),'שורות A–O מתוך האירועים שנבחרו בשבוע המוצג. תאריך קבלה אחיד — יש לבדוק לפני העתקה.');
+ const label=txt(tag(dialog,'label'),'תאריך קבלה '),received=tag(label,'input');received.type='date';received.value=israelToday();
+ const status=tag(dialog,'p','note'),warning=tag(dialog,'p','note');warning.style.cssText='white-space:pre-wrap;color:#925200';
+ const wrap=tag(dialog,'div');wrap.style.cssText='overflow:auto;max-height:45vh;margin:12px 0';const table=tag(wrap,'table');table.style.cssText='border-collapse:collapse;white-space:nowrap;font-size:13px';
+ const copy=txt(tag(dialog,'button','alt'),'העתק שורות A–O'),close=txt(tag(dialog,'button','alt'),'סגור');close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());
+ let data=[];
+ function renderRows(){
+  const result=prepareSelectedExcelRows(chosen,week,received.value);data=result.rows;status.textContent=data.length+' שורות מתוך '+chosen.length+' אירועים מסומנים';warning.textContent=result.warnings.join('\n');table.replaceChildren();
+  const heads=['תאריך קבלה','קו','מקטע','תיאור','בקשה','תכנית','הסדר','','','שבוע','מתאריך','עד תאריך','משעה','עד שעה','מושפע תח״צ'];
+  const head=tag(table,'tr');for(const v of heads){const c=txt(tag(head,'th'),v);c.style.cssText='padding:7px;border:1px solid #ccd5e0;background:#eef3f9'}
+  for(const row of data){const tr=tag(table,'tr');for(const v of row){const c=txt(tag(tr,'td'),v);c.style.cssText='padding:6px;border:1px solid #dce3eb'}}
+  copy.disabled=!data.length||!received.value;
+ }
+ received.onchange=renderRows;copy.onclick=async()=>{const t=data.map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t);status.textContent='הועתקו '+data.length+' שורות ללא כותרות — ניתן להדביק באקסל'}catch{const area=tag(dialog,'textarea');area.style.cssText='width:100%;height:120px;direction:ltr';area.value=t;area.focus();area.select();status.textContent='העתיקו ידנית את השורות המסומנות'}};
+ renderRows();dialog.showModal();
+}
+$('prepareExcelRows').onclick=openSelectedExcelRows;
 $('bulkSignage').onclick=()=>location.href='/sign-generator.html?bulkWeek='+encodeURIComponent(selectedEventWeek==='next'?nextStart:currentStart);
 $('toggleEventSelection').onclick=()=>{eventSelectionMode=!eventSelectionMode;if(!eventSelectionMode)selectedCopyEvents.clear();refreshCopyControls();$('eventCopyStatus').textContent=''};
 $('selectVisibleEvents').onchange=()=>{selectedCopyEvents.clear();if($('selectVisibleEvents').checked)for(const e of visibleCopyEvents)selectedCopyEvents.add(e.id);refreshCopyControls()};
