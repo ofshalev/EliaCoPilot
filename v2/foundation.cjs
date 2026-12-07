@@ -33,6 +33,7 @@ function splitIntervals(windows){
  return result;
 }
 function register(app,pool,user){
+ require('./events.cjs').register(app,pool,user);
  app.get('/api/v2/status',async(req,res)=>{
   const u=await user(req);if(!u||u.role!=='admin')return res.sendStatus(403);
   const result=await pool.query("SELECT version,applied_at FROM elia_v2.schema_migrations ORDER BY version");
