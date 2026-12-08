@@ -2008,11 +2008,11 @@ function parseBrownEmail(input){
  const clean=x=>String(x||'').trim().replace(/[.,;]+$/,'').trim();
  for(let i=0;i<requests.length;i++){
   const match=requests[i],requestNumber=match[1],body=text.slice(match.index+match[0].length,requests[i+1]?.index??text.length).trim();
-  const date=body.match(/תאריך\s*:\s*(\d{1,2})\s*-\s*(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/);
+  const date=body.match(/תאריך\s*:\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/);
   const hours=body.match(/שעות עבודה\s*:[^\n]*?(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
   const loc=body.match(/קטע עבודות\s*:\s*([\s\S]*?)(?=\n\s*תאריך\s*:|$)/);
   if(!date||!hours||!loc){errors.push(requestNumber+': חסרים תאריכים, שעות או קטע עבודות');continue}
-  const year=+date[4]<100?2000+ +date[4]:+date[4],a=iso(year,+date[3],Math.min(+date[1],+date[2])),z=iso(year,+date[3],Math.max(+date[1],+date[2])),start=clock(hours[1]),end=clock(hours[2]);
+  const year=+date[4]<100?2000+ +date[4]:+date[4],a=iso(year,+date[3],Math.min(+date[1],+(date[2]||date[1]))),z=iso(year,+date[3],Math.max(+date[1],+(date[2]||date[1]))),start=clock(hours[1]),end=clock(hours[2]);
   if(!a||!z||!start||!end||start===end){errors.push(requestNumber+': תאריך או שעות לא תקינים');continue}
   const dates=[];for(let d=a;d<=z&&dates.length<32;d=dayPlus(d,1))dates.push(d);
   const overnight=end<start,split=[...loc[1].matchAll(/(?:^|\n)\s*(עד|משעה)\s*(?:שעה\s*)?(\d{1,2}:\d{2})\s+([^\n]+)/g)];
