@@ -2,7 +2,7 @@
 const express=require('express');
 const crypto=require('node:crypto');
 const path=require('node:path');
-const CHUNK=2*1024*1024, MAX_FILE=160*1024*1024, MAX_RESERVED=512*1024*1024;
+const CHUNK=2*1024*1024, MAX_FILE=160*1024*1024, MAX_RESERVED=1024*1024*1024;
 const kinds=new Set(['presentation','signage']);
 const validSections=a=>Array.isArray(a)&&a.length<=20&&a.every(x=>typeof x==='string'&&/^[A-Z][A-Z0-9-]{0,9}(?:[.][0-9]+)*$/.test(x)&&x.length<=30)&&new Set(a).size===a.length;
 const projects=new Set(['purple','brown','green']);
