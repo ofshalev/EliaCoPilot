@@ -226,21 +226,21 @@ app.post('/api/gtfs/affected-routes',async(req,res)=>{
    if(trips.rows.length>20000)throw Error('trip limit');
    await client.query('COMMIT');
    const secs=v=>{const m=String(v||'').match(/^(\d{1,3}):([0-5]\d):([0-5]\d)$/);return m?+m[1]*3600+ +m[2]*60+ +m[3]:null};
-   const cache=new Map(),groups=new Map(),hits=new Set();let unresolved=0;
+   const cache=new Map(),groups=new Map(),hits=new Set(),occurrences=[];const includeOccurrences=req.body?.includeTripOccurrences===true&&calendarFiltered;let unresolved=0;
    for(const trip of trips.rows){
     const stops=trip.stops||[],k=JSON.stringify([trip.shape_id,stops.map(s=>s.id)]);
     if(!cache.has(k))cache.set(k,shapes.has(trip.shape_id)&&stops.length?passageRanges(shapes.get(trip.shape_id),stops,ring):null);
-    const ranges=cache.get(k);let unknown=!ranges,match=false;const matchedWindows=new Set();const unknownWindows=new Set();
+    const ranges=cache.get(k);let unknown=!ranges,match=false;const matchedWindows=new Set();const unknownWindows=new Set(),matchedDates=new Set(),unknownDates=new Set();
     if(ranges)for(const [a,b] of ranges){
      const lo=secs(stops[a].arr)??secs(stops[a].dep),hi=secs(stops[b].dep)??secs(stops[b].arr);
      if(lo===null||hi===null||hi<lo){unknown=true;continue}
      const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));
-     for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];if(bases.some(base=>base+lo*1000<y&&base+hi*1000>=x)){match=true;matchedWindows.add(wi)}}
+     for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];for(const base of bases)if(base+lo*1000<y&&base+hi*1000>=x){match=true;matchedWindows.add(wi);if(includeOccurrences)matchedDates.add(new Date(base).toISOString().slice(0,10))}}
     }
-    if(unknown){const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));const known=stops.flatMap(st=>[secs(st.arr),secs(st.dep)]).filter(x=>x!==null);const lo=known.length?Math.min(...known):null,hi=known.length?Math.max(...known):null;for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];if(lo===null||hi===null||bases.some(base=>base+lo*1000<y&&base+hi*1000>=x))unknownWindows.add(wi)}}unknown=unknownWindows.size>0;if(!match&&!unknown)continue;if(unknown&&!match)unresolved++;
-    hits.add(trip.trip_id);const key=JSON.stringify([trip.route_id,trip.direction_id,trip.shape_id]);if(!groups.has(key)){const {stops,dates,trip_id,...v}=trip;groups.set(key,{...v,trip_count:0,movements:[],unresolved_count:0,window_counts:windows.map(()=>0),window_unresolved:windows.map(()=>0)})}const v=groups.get(key);v.trip_count++;if(unknown&&!match)v.unresolved_count++;for(const wi of matchedWindows)v.window_counts[wi]++;for(const wi of unknownWindows)if(!matchedWindows.has(wi))v.window_unresolved[wi]++;
+    if(unknown){const bases=calendarFiltered?(trip.dates||[]).map(d=>Date.parse(d+'T00:00:00Z')):[...dates].map(d=>Date.parse(d+'T00:00:00Z'));const known=stops.flatMap(st=>[secs(st.arr),secs(st.dep)]).filter(x=>x!==null);const lo=known.length?Math.min(...known):null,hi=known.length?Math.max(...known):null;for(let wi=0;wi<win.length;wi++){const [x,y]=win[wi];for(const base of bases)if(lo===null||hi===null||(base+lo*1000<y&&base+hi*1000>=x)){unknownWindows.add(wi);if(includeOccurrences)unknownDates.add(new Date(base).toISOString().slice(0,10))}}}unknown=unknownWindows.size>0;if(!match&&!unknown)continue;if(unknown&&!match)unresolved++;
+    if(includeOccurrences){for(const date of matchedDates)occurrences.push([trip.trip_id,date,String(trip.route_id),1]);for(const date of unknownDates)if(!matchedDates.has(date))occurrences.push([trip.trip_id,date,String(trip.route_id),0]);}hits.add(trip.trip_id);const key=JSON.stringify([trip.route_id,trip.direction_id,trip.shape_id]);if(!groups.has(key)){const {stops,dates,trip_id,...v}=trip;groups.set(key,{...v,trip_count:0,movements:[],unresolved_count:0,window_counts:windows.map(()=>0),window_unresolved:windows.map(()=>0)})}const v=groups.get(key);v.trip_count++;if(unknown&&!match)v.unresolved_count++;for(const wi of matchedWindows)v.window_counts[wi]++;for(const wi of unknownWindows)if(!matchedWindows.has(wi))v.window_unresolved[wi]++;
    }
-   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],windows,hourFiltered:true,timeMethod:'stop_brackets_v2',unresolvedTripCount:unresolved,tripCount:hits.size,variants:[...groups.values()]});
+   return res.json({status:'ready',calendarFiltered,calendarWarning,serviceDates,snapshot:snap.rows[0],windows,hourFiltered:true,timeMethod:'stop_brackets_v2',unresolvedTripCount:unresolved,tripCount:hits.size,variants:[...groups.values()],...(includeOccurrences?{tripOccurrences:occurrences}:{})});
   }
   const result=await client.query({text:`
    WITH pairs AS (SELECT DISTINCT x.from_id,x.to_id FROM jsonb_to_recordset($1::jsonb) AS x(from_id text,to_id text)),
