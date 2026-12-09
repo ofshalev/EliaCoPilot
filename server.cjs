@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
-app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native'].includes(req.path)?next():express.json({limit:'8mb'})(req,res,next));
+app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native'].includes(req.path)?next():express.json({limit:req.path==='/clients/branded-pdf'?'40mb':'8mb'})(req,res,next));
 app.use(express.urlencoded({extended:false,limit:'8kb'}));
 const origin='https://elia-copilot.onrender.com';
 app.use((req,res,next)=>{if(req.method==='POST' && req.get('origin')!==origin)return res.sendStatus(403);next();});
@@ -358,5 +358,5 @@ app.get(['/events.html','/memo.html','/municipality-meeting.html','/segments.htm
 });
 require('./cloud-operator-drafts.cjs').register(app,pool,user);
 require('./cloud-operator-updates.cjs').register(app,pool,user);
-app.use((err,req,res,next)=>{console.error('Request failed');res.status(500).send('Service error');});
+app.use((err,req,res,next)=>{console.error('Request failed',req.path,err.type||err.code||err.name);if(res.headersSent)return next(err);res.status(err.type==='entity.too.large'?413:500).send(err.type==='entity.too.large'?'PDF payload too large':'Service error');});
 auth.initialize(pool).then(()=>cloudEvents.initialize(pool)).then(()=>cloudContacts.initialize(pool)).then(()=>cloudTasks.initialize(pool)).then(()=>cloudRequests.initialize(pool)).then(()=>require('./cloud-meeting-background.cjs').initialize(pool)).then(()=>require('./cloud-memo.cjs').initialize(pool)).then(()=>app.listen(Number(process.env.PORT||3000),'0.0.0.0')).catch(()=>{console.error('Database initialization failed');process.exit(1);});
