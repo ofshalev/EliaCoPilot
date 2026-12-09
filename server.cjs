@@ -25,6 +25,9 @@ const login=(error='')=>page('<h2>כניסה למערכת</h2>'+error+'<form met
 const token=req=>(req.headers.cookie||'').match(/(?:^|;\s*)elia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function user(req){const t=token(req);if(!t)return null;return (await pool.query('SELECT u.username,u.role FROM cloud_sessions s JOIN cloud_users u USING(username) WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active',[auth.digest(t)])).rows[0];}
 
+// Separate client preview session; never grants internal staff permissions.
+require('./cloud-client-preview.cjs').register(app,pool,user);
+
 // DEV is private: public production portal routes require a DEV login.
 if(process.env.APP_ENV==='development'){
  app.use(async(req,res,next)=>{
