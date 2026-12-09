@@ -895,7 +895,7 @@ function deviationArrows(map,group,points){
   const buttons=[$('exportPptx'),$('exportPdf'),$('nativePptx'),$('nativePdf')];buttons.forEach(b=>b.disabled=true);
   const panel=$('workspace');panel.style.pointerEvents='none';
   const images=[],status=$('exportStatus');
-  const batchPdf=batch&&window.jspdf?.jsPDF?new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:[960,540],compress:true}):null;let batchPages=0;
+  const batchPdf=batch&&!native&&window.jspdf?.jsPDF?new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:[960,540],compress:true}):null;let batchPages=0;
   const payload={project:projectKey,format,month:$('previewMonth').textContent,title:$('previewCoverTitle').textContent,details:$('previewDetailsTitle').textContent,days:$('previewWeekdays').textContent,dates:$('previewDates').textContent,hours:$('previewTimes').textContent,closures:[],routes:[]};
   const captureMap=async el=>{await settleExportMap(el);const c=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1600/el.clientWidth)),useCORS:true,backgroundColor:'#fff',logging:false,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});return c.toDataURL('image/png')};
   const add=async(label,mapEl=null)=>{status.textContent='מכין שקופית '+((batch?batchPages:images.length)+1)+' · '+label;if(!batch||batchHtml){images.push(format==='pdf'?await captureHtmlPdfSlide(mapEl,images.length):await captureExportSlide(mapEl));return}if(!batchPdf)throw Error('ספריית PDF לא נטענה');await contentArtworkReady;await exportFrame();if(mapEl)await settleExportMap(mapEl);if(!$('closureSlide').hidden)fitClosureText();if(document.fonts?.ready)await document.fonts.ready;const el=$('slide');const canvas=await window.html2canvas(el,{scale:Math.min(3,2560/el.clientWidth),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});try{if(batchPages)batchPdf.addPage([960,540],'landscape');batchPdf.addImage(canvas.toDataURL('image/jpeg',.92),'JPEG',0,0,960,540,undefined,'FAST');if(projectKey==='purple'&&batchPages>0){if(batchPages>=2){batchPdf.setFillColor(255,255,255);batchPdf.rect(115,509,30,17,'F');}batchPdf.setFont('helvetica','normal');batchPdf.setFontSize(10);batchPdf.setTextColor(48,64,64);if(batchPages===1)batchPdf.text('eliabs.com',41,521);batchPdf.text(String(batchPages+1),118,521);}batchPages++;}finally{canvas.width=canvas.height=1;}};
@@ -943,7 +943,7 @@ function deviationArrows(map,group,points){
    if(native){
     const r=await fetch('/api/presentation/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok)throw Error('HTTP '+r.status);
-    const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download=name+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const blob=await r.blob();if(batch){if(format!=='pdf'||!blob.size||!blob.type.includes('application/pdf'))throw Error('PDF לא תקין');batchReply('elia-pdf-ready',{blob,name:name+'.pdf'});}else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
    }else if(format==='pdf'){
     if(batchHtml&&batch){if(!images.length)throw Error('לא הופקו שקופיות');batchReply('elia-html-ready',{pages:images,name:name+'.pdf'});}else if(batch){if(!batchPages)throw Error('לא הופקו שקופיות');const blob=batchPdf.output('blob');if(!blob.size||!blob.type.includes('application/pdf'))throw Error('PDF לא תקין');batchReply('elia-pdf-ready',{blob,name:name+'.pdf'});}else await printHtmlPdfLocally(images,name);
    }else{
@@ -958,7 +958,7 @@ function deviationArrows(map,group,points){
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
- if(batchToken&&window.parent!==window){const startBatch=()=>{if(!window.html2canvas){batchReply('elia-pdf-error',{error:'ספריית הייצוא לא נטענה'});return}exportPresentation('pdf',false,true);};if(document.readyState==='complete')startBatch();else window.addEventListener('load',startBatch,{once:true});}
+ if(batchToken&&window.parent!==window){const startBatch=()=>{if(!window.html2canvas){batchReply('elia-pdf-error',{error:'ספריית הייצוא לא נטענה'});return}exportPresentation('pdf',new URLSearchParams(location.search).get('batchNative')==='1',true);};if(document.readyState==='complete')startBatch();else window.addEventListener('load',startBatch,{once:true});}
  $('nativePptx').onclick=()=>exportPresentation('pptx',true);
  $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
