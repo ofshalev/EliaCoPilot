@@ -17,6 +17,22 @@ function dateMatch(e,start,end){return blocks(e).some(b=>{const d=dates(b,e);if(
 function schedule(b,e){return '<div class="closure-schedule">'+routeSchedule({},b,e).replace(/^ · /,'')+'</div>'}
 function closureTitle(b){const street=String(b.street||'').trim(),cross=arr(b.crossStreets).filter(Boolean);if(b.locationType==='צומת'||cross.length)return 'צומת '+[street,...cross].filter(Boolean).join(' / ');const direction=b.bothDirections?'בשני הכיוונים':String(b.direction||'').trim();return [street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:''),direction].filter(Boolean).join(' — ')||'מיקום החסימה לא הוגדר';}
 
+
+function clientLocationTitle(e){
+ const bs=blocks(e);if(bs.length<2)return e.eventTitle||bs.map(closureTitle).join(' / ');
+ const norm=x=>String(x||'').trim().replace(/\s+/g,' ');
+ const titles=new Map();
+ for(const b of bs){
+  if(!norm(b.street))continue;
+  const title=closureTitle(b),cross=arr(b.crossStreets).filter(Boolean);
+  const key=b.locationType==='צומת'||cross.length?'junction:'+JSON.stringify([...new Set([b.street,...cross].map(norm).filter(Boolean))].sort()):'street:'+norm(title);
+  if(!titles.has(key))titles.set(key,title);
+ }
+ const legacy=bs.map(closureTitle).filter(Boolean).join(' / '),oldStreetTitle=[...new Set(bs.map(b=>norm(b.street)).filter(Boolean))].join('-');
+ if(e.mergedTitle&&e.mergedTitle!==legacy&&e.mergedTitle!==oldStreetTitle)return e.mergedTitle;
+ return [...titles.values()].join(' · ')||e.eventTitle||legacy;
+}
+
 // A self-contained geographic overlay, independent of third-party tile availability.
 function point(p){if(!Array.isArray(p)||p.length<2||p[0]==null||p[1]==null)return null;const a=Number(p[0]),b=Number(p[1]);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null}
 function stopPoint(s){return point([s?.stop_lat,s?.stop_lon])}
@@ -122,13 +138,13 @@ function cardSchedule(e){
  return {weekdays:cardWeekdays(allDates),type:types.length===1?(types[0]==='עבודות רצופות'?'עבודות ברצף':types[0]):types.length>1?'עבודות מרובות':e.workType||'',date,schedule:spans.join(' | ')||'תאריכים ושעות טרם הוגדרו'};
 }
 function clientEventHeader(e){
- const p=cardSchedule(e),name=String(e.eventTitle||blocks(e).map(closureTitle).join(' / ')).trim().replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').replace(/\s*\/\s*/g,'/');
+ const p=cardSchedule(e),name=String(clientLocationTitle(e)).trim().replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').replace(/\s*\/\s*/g,'/');
  const title=list(e.city,p.type,name)+(p.date?' · <bdi dir="ltr">'+esc(p.date)+'</bdi>':'')+(e.eventStatus==='בוטל'?' · בוטל':'');
  const operators=eventOperators(e).sort((a,b)=>a.localeCompare(b,'he'));
  return '<span class="client-event-heading">'+title+' <span class="impact-label">'+(e.noTransitImpact===true?'ללא השפעה על תח״צ':'השפעה על תח״צ')+'</span></span><span class="client-event-meta">'+p.schedule+'</span><span class="client-event-meta">'+(e.noTransitImpact===true?'ללא השפעה על תח״צ':'מפעילים מושפעים: '+esc(operators.join(', ')||'טרם זוהו'))+'</span>';
 }
 function event(e,operator='',staff=false,canDownload=true){const noImpact=e.noTransitImpact===true;const projectClass=e.railLine==='הקו הסגול'?'project-p':e.railLine==='הקו החום'?'project-b':e.railLine==='הקו הירוק'?'project-g':'project-other';return '<details class="client-event '+projectClass+' '+(noImpact?'no-impact':'impact')+'" data-event-id="'+esc(e.id)+'" data-city="'+esc(e.city||'עיר לא צוינה')+'" data-date-group="'+esc(cardSchedule(e).date||'')+'" data-weekdays="'+esc(cardSchedule(e).weekdays||'')+'" data-first-date="'+esc(blocks(e).flatMap(b=>dates(b,e).length?dates(b,e):[val(b.dateFrom,e.dateFrom)]).filter(Boolean).sort()[0]||'')+'"><summary>'+clientEventHeader(e)+'</summary>'+(false&&canDownload?'<div class="event-download-actions">'+(staff&&!operator?'<button type="button" class="event-pdf branded-pdf" data-event="'+esc(e.id)+'">הורד PDF</button>':'<button type="button" class="event-pdf">הורד PDF</button>')+'</div>':'')+(e.eventStatus==='בוטל'?'<p class="cancel">אירוע בוטל — לא לביצוע</p>':'')+'<p>'+list(e.railLine,e.segment,e.noTransitImpact===true?'ללא השפעה על תחבורה ציבורית':'השפעה על תחבורה ציבורית')+'</p>'+(noImpact?'':overview(e,operator))+blocks(e).map((b,i)=>'<section><div class="closure-card"><h3>חסימה '+(i+1)+' · '+esc(closureTitle(b))+'</h3>'+schedule(b,e)+mapView(b)+'</div>'+(noImpact?'':'<h3 class="route-section-title">הסדרי תחבורה ציבורית</h3>'+(plans(b,e,operator)||'<p class="muted">אין תוכניות הסטה שמורות לחסימה זו.</p>'))+'</section>').join('')+'</details>'}
-function exportName(e){return [e.city,e.workType,e.eventTitle,cardSchedule(e).date].filter(Boolean).join('_').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,100)||'event'}
+function exportName(e){return [e.city,e.workType,clientLocationTitle(e),cardSchedule(e).date].filter(Boolean).join('_').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,100)||'event'}
 function printMap(g,originals,mapIndex){const clip='clip'+mapIndex,arrow='arrow'+mapIndex;
  const focus=[...g.ring,...g.paths.flat(),...g.markers.map(m=>m.xy)];if(!focus.length)return '';
  const lat=focus.reduce((a,p)=>a+p[0],0)/focus.length,lon=focus.reduce((a,p)=>a+p[1],0)/focus.length,c=Math.cos(lat*Math.PI/180);
