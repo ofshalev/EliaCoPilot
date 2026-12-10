@@ -1095,8 +1095,15 @@ function normalizeBlockage(b){return {...b,locationType:b.locationType||'רחו�
 function eventBlockages(e){return Array.isArray(e.blockages)&&e.blockages.length?e.blockages.map(normalizeBlockage):[normalizeBlockage(e)]}
 function blockageTitle(b){b=normalizeBlockage(b);if(b.locationType==='צומת')return 'צומת '+[b.street,...b.crossStreets].filter(Boolean).join(' / ');return (b.street+(b.fromStreet?' מ'+b.fromStreet:'')+(b.toStreet?' עד '+b.toStreet:'')+(b.direction?' — '+b.direction:'')).trim()}
 function multiBlockageTitle(blockages){
- const streets=[...new Set(blockages.map(b=>(b.street||'').trim()).filter(Boolean))];
- return streets.join('-')||'חסימות ('+blockages.length+')';
+ const titles=new Map();
+ const norm=x=>String(x||'').trim().replace(/\s+/g,' ');
+ for(const b of blockages){
+  if(!norm(b.street))continue;
+  const title=blockageTitle(b);
+  const key=b.locationType==='צומת'?'junction:'+JSON.stringify([...new Set([b.street,...(b.crossStreets||[])].map(norm).filter(Boolean))].sort()):'street:'+norm(title);
+  if(!titles.has(key))titles.set(key,title);
+ }
+ return [...titles.values()].join(' · ')||'חסימות ('+blockages.length+')';
 }
 function primaryBlockage(){const junction=$('locationType').value==='צומת',options=baseStreetOptions();return {locationType:$('locationType').value,street:options.length===1?options[0]:$('streetChoice').value,fromStreet:junction?'':$('fromStreet').value.trim(),toStreet:junction?'':$('toStreet').value.trim(),crossStreets:junction?crossStreetValues():[],direction:junction?'':$('bothDirections').value,bothDirections:!junction&&$('bothDirections').value==='בשני הכיוונים'}}
 function extraBlockageData(section){const junction=section.querySelector('.extra-type').value==='צומת';return {sourceSegment:section.dataset.sourceSegment||$('segment').value,sourceEventId:section.dataset.sourceEventId||'',requestNumber:section.dataset.requestNumber||'',planNumber:section.dataset.planNumber||'',locationType:junction?'צומת':'רחוב',street:section.querySelector('.extra-street').value,fromStreet:junction?'':section.querySelector('.extra-from').value.trim(),toStreet:junction?'':section.querySelector('.extra-to').value.trim(),direction:junction?'':section.querySelector('.extra-both select').value,bothDirections:!junction&&section.querySelector('.extra-both select').value==='בשני הכיוונים',crossStreets:junction?[...section.querySelectorAll('.extra-crosses input')].map(x=>x.value.trim()):[]}}
@@ -1794,7 +1801,7 @@ function suggestMergedTitle(blocks){
  }
  return blocks.map(blockageTitle).filter(Boolean).join(' / ')||multiBlockageTitle(blocks);
 }
-function effectiveMergedTitle(e){const blocks=eventBlockages(e),legacy=blocks.map(blockageTitle).filter(Boolean).join(' / ');return e.mergedTitle===legacy?suggestMergedTitle(blocks):e.mergedTitle;}
+function effectiveMergedTitle(e){const blocks=eventBlockages(e),legacy=blocks.map(blockageTitle).filter(Boolean).join(' / '),oldStreetTitle=[...new Set(blocks.map(b=>(b.street||'').trim()).filter(Boolean))].join('-');return e.mergedTitle===oldStreetTitle?multiBlockageTitle(blocks):e.mergedTitle===legacy?(blocks.every(b=>b.locationType==='צומת')?multiBlockageTitle(blocks):suggestMergedTitle(blocks)):e.mergedTitle;}
 function eventSections(e){return [...new Set((e.sections?.length?e.sections:[e.segment]).filter(Boolean))]}
 function sectionLabel(e){return eventSections(e).join('+')}
 function mergeSections(chosen){return [...new Set(chosen.flatMap(eventSections))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))}
