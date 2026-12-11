@@ -37,15 +37,16 @@ function clientLocationTitle(e){
 function point(p){if(!Array.isArray(p)||p.length<2||p[0]==null||p[1]==null)return null;const a=Number(p[0]),b=Number(p[1]);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null}
 function stopPoint(s){return point([s?.stop_lat,s?.stop_lon])}
 function planShapeRef(p){let route=String(p.routeId??p.route_id??''),shape=String(p.shapeId??p.shape_id??'');if(!shape||!route){try{const k=JSON.parse(p.patternKey||p.key||'null');if(Array.isArray(k)){route=route||String(k[0]??'');shape=shape||String(k[1]??'')}}catch{}}return route&&shape?{routeId:route,shapeId:shape}:null}
+function originalAlternative(p,s){if(!s||s.stop_id==null)return false;const id=String(s.stop_id);try{const k=JSON.parse(p.patternKey||String(p.key||'').split('::')[0]);const ref=planShapeRef(p);if(ref&&Array.isArray(k)&&String(k[0])===ref.routeId&&String(k[1])===ref.shapeId&&Array.isArray(k[2]))return k[2].some(x=>String(x)===id);}catch{}return [p.exitStop,p.reentryStop,p.firstStop].some(t=>t?.stop_id!=null&&String(t.stop_id)===id);}
 function mapView(b,plan=null){
  const ring=arr(b.sitePolygon?.coordinates?.[0]).map(p=>point([p?.[1],p?.[0]])).filter(Boolean);
  const ps=plan?[plan]:[];
  const paths=ps.map(p=>arr(p.path).map(point).filter(Boolean)).filter(p=>p.length>1);
- const markers=[];for(const p of ps){for(const [st,color] of [[p.exitStop,'#2563eb'],[p.reentryStop,'#2563eb'],[p.firstStop,'#2563eb'],...arr(p.cancelledStops).flatMap(s=>[[s,'#bd252e'],[s.alternative,'#15803d']])]){const xy=stopPoint(st);if(xy)markers.push({xy,color,code:st.stop_code||st.stop_id||'',name:st.stop_name||''})}}
+ const markers=[];for(const p of ps){for(const [st,color] of [[p.exitStop,'#2563eb'],[p.reentryStop,'#2563eb'],[p.firstStop,'#2563eb'],...arr(p.cancelledStops).flatMap(s=>[[s,'#bd252e'],[s.alternative,originalAlternative(p,s.alternative)?'#2563eb':'#15803d']])]){const xy=stopPoint(st);if(xy)markers.push({xy,color,code:st.stop_code||st.stop_id||'',name:st.stop_name||''})}}
  const focus=[...ring,...paths.flat(),...markers.map(m=>m.xy)];if(!focus.length)return plan?'':'<p class="muted">לא נשמר מצולע חסימה.</p>';
  const ref=plan?planShapeRef(plan):null;const shapeRefs=ref?[ref]:[];
  const payload={ring,paths,markers,shapeRefs};
- return '<div class="map-preview '+(plan?'route-map':'closure-map')+'"><h3>'+(plan?'מפת הסטה':'מפת החסימה')+'</h3><div class="client-map" dir="ltr" data-route-map="'+(plan?'yes':'no')+'" data-geometry="'+esc(JSON.stringify(payload))+'" style="height:420px;border:1px solid #ccd7e1;background:#eef3f5"></div><p class="muted">'+(plan?'אדום — חסימה / הסטה / תחנה מבוטלת · כחול — מסלול מקורי, יציאה וחזרה · ירוק — תחנה חלופית.':'אדום — תחום החסימה בלבד.')+'</p></div>';
+ return '<div class="map-preview '+(plan?'route-map':'closure-map')+'"><h3>'+(plan?'מפת הסטה':'מפת החסימה')+'</h3><div class="client-map" dir="ltr" data-route-map="'+(plan?'yes':'no')+'" data-geometry="'+esc(JSON.stringify(payload))+'" style="height:420px;border:1px solid #ccd7e1;background:#eef3f5"></div><p class="muted">'+(plan?'אדום — חסימה / הסטה / תחנה מבוטלת · כחול — מסלול מקורי, כולל תחנה חלופית במסלול · ירוק — תחנה חלופית מחוץ למסלול.':'אדום — תחום החסימה בלבד.')+'</p></div>';
 }
 function routeSchedule(p,b,e){
  const days=[...new Set(arr(p.planDates).length?p.planDates:dates(b,e))].sort();
