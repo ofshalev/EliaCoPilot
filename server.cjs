@@ -392,7 +392,12 @@ app.get('/api/gtfs/status',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const found=await pool.query("SELECT to_regclass('elia_gtfs.snapshot') AS name");
  if(!found.rows[0].name)return res.json({status:'not_imported'});
- const result=await pool.query("SELECT imported_at,source,sha256,counts,project_counts FROM elia_gtfs.snapshot WHERE singleton=true");
+ const result=await pool.query(`SELECT s.imported_at,s.source,s.sha256,s.counts,s.project_counts,
+ (SELECT count(DISTINCT stop_id)::int FROM elia_gtfs.project_stops) AS area_stops,
+ (SELECT count(*)::int FROM (SELECT stop_id FROM elia_gtfs.project_stops GROUP BY stop_id HAVING count(DISTINCT project)>1) shared) AS shared_stops,
+ (SELECT min(d) FROM (SELECT min(start_date) AS d FROM elia_gtfs.calendar UNION ALL SELECT min(date) FROM elia_gtfs.calendar_dates) dates) AS calendar_start,
+ (SELECT max(d) FROM (SELECT max(end_date) AS d FROM elia_gtfs.calendar UNION ALL SELECT max(date) FROM elia_gtfs.calendar_dates) dates) AS calendar_end
+ FROM elia_gtfs.snapshot s WHERE singleton=true`);
  return res.json(result.rows.length?{status:'ready',...result.rows[0]}:{status:'not_imported'});
 });
 app.get('/data/geography/:filename',async(req,res)=>{
