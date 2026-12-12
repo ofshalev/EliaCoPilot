@@ -47,6 +47,7 @@ if(process.env.APP_ENV==='development'){
   // Keep DEV portal navigation local to this host.
   html=html.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi,nav=>{
    if(!nav.includes('href="/events.html"'))return nav;
+   if(!nav.includes('href="/dev/site-plans/inbox"')){const link='<a href="/dev/site-plans/inbox">📥 קבצים שהתקבלו</a>';const anchor=/<a\b[^>]*href="\/segments\.html"[^>]*>[\s\S]*?<\/a>/i;nav=anchor.test(nav)?nav.replace(anchor,m=>m+link):nav.replace(/<\/nav>$/i,link+'</nav>');}
    if(!nav.includes('href="/dev/events-v2"'))nav=nav.replace(/<\/nav>$/i,'<a href="/dev/events-v2">אירועים 2.0</a></nav>');
    if(nav.includes('href="/dev/portals"'))return nav;
    return nav.replace(/<\/nav>$/i,'<a href="/dev/portals">🌐 פורטלים</a></nav>');
