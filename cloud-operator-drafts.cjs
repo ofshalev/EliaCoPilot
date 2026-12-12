@@ -114,8 +114,13 @@ function register(app,pool,user){
  const part=t=>parts.find(p=>p.type===t).value,day=[part('year'),part('month'),part('day')].join('-');
  const dt=new Date(day+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()-dt.getUTCDay());const week=dt.toISOString().slice(0,10);
  await structuredEnsure();await ensure();
- const result=await pool.query("SELECT d.signs,d.published_at,s.events FROM daily_sign_publications d CROSS JOIN cloud_event_state s WHERE d.day=$1 AND s.id=1",[day]);
- const pub=result.rows[0];const documents=[];let withheld=0;
+ const result=await pool.query("SELECT events FROM cloud_event_state WHERE id=1");
+ const events=Array.isArray(result.rows[0]?.events)?result.rows[0].events:[];
+ const generated=await require('./automatic-daily-signs.cjs').generate(pool,day,events);
+ const signs=generated.signs.map(p=>({...p,task_key:structuredKey(p)}));
+ if(generated.warnings.length)return res.json({day,week,documents:[],withheld:generated.warnings.length,published:false,automatic:true,authenticated:false,upload_week:null,link_admin:false});
+ if(signs.length)await pool.query("INSERT INTO daily_sign_publications(day,signs,published_by) VALUES($1,$2::jsonb,'automatic') ON CONFLICT(day) DO UPDATE SET signs=EXCLUDED.signs,published_by=EXCLUDED.published_by,published_at=now() WHERE daily_sign_publications.signs IS DISTINCT FROM EXCLUDED.signs",[day,JSON.stringify(signs)]);
+ const pub=signs.length?{signs,events,published_at:null}:null;const documents=[];let withheld=0;
  if(pub){
  const events=Array.isArray(pub.events)?pub.events:[];
  const active=new Set(events.filter(e=>e.eventStatus!=='בוטל'&&!e.noTransitImpact&&/סגול/.test(e.railLine||'')&&(e.selectedDates?.includes(day)||e.blockages?.some(b=>b.selectedDates?.includes(day)))).map(e=>[e.segment,e.eventTitle].filter(Boolean).join(' · ')));
@@ -123,9 +128,9 @@ function register(app,pool,user){
  const codes=[...new Set(documents.map(d=>d.sign_pages[0].code))],keys=documents.map(d=>d.sign_pages[0].task_key);
  if(codes.length){const stops=(await pool.query("SELECT stop_code,stop_lat,stop_lon,COALESCE(to_jsonb(stops)->>'stop_desc','') AS stop_desc FROM elia_gtfs.stops WHERE stop_code=ANY($1::text[]) AND (location_type IS NULL OR location_type=0)",[codes])).rows;for(const d of documents){const p=d.sign_pages[0],matches=stops.filter(s=>String(s.stop_code)===p.code&&s.stop_lat!=null&&s.stop_lon!=null);if(matches.length&&matches.every(m=>Math.abs(Number(m.stop_lat)-Number(matches[0].stop_lat))<0.00002&&Math.abs(Number(m.stop_lon)-Number(matches[0].stop_lon))<0.00002)){p.lat=Number(matches[0].stop_lat);p.lon=Number(matches[0].stop_lon);const addresses=[...new Set(matches.map(m=>String(m.stop_desc||'').trim()).filter(Boolean))];if(addresses.length===1)p.address=addresses[0]}}}
  const access=await uploadAccess(req),u=access?.u;if(keys.length){const photos=(await pool.query('SELECT task_key,uploaded_at,capture_metadata FROM signage_execution_photos WHERE task_key=ANY($1::text[])',[keys])).rows;const byKey=new Map(photos.map(p=>[p.task_key,p]));for(const d of documents){const p=d.sign_pages[0],photo=byKey.get(p.task_key);if(photo&&(!access?.week||access.week===week)){p.photo_at=photo.uploaded_at;if(u)p.photo_metadata=photo.capture_metadata}}}
- return res.json({day,week,documents,withheld,published:true,authenticated:!!u,upload_week:access?.week||null,link_admin:false});
+ return res.json({day,week,documents,withheld,published:true,automatic:true,authenticated:!!u,upload_week:access?.week||null,link_admin:false});
  }
- res.json({day,week,documents,withheld,published:false,authenticated:false,upload_week:null,link_admin:false});
+ res.json({day,week,documents,withheld,published:false,automatic:true,authenticated:false,upload_week:null,link_admin:false});
  });
  app.get('/api/sitemanagers/documents',async(req,res)=>{
  await ensure();
