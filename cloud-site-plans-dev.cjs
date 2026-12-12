@@ -12,5 +12,5 @@ if(!/^[A-Z0-9][A-Z0-9. -]{0,39}$/.test(section)||!/^\d{4}-\d{2}-\d{2}$/.test(wee
 const b=req.body;const magic=b.subarray(0,8).toString('hex');if(!(/\.xlsx$/i.test(filename)?magic.startsWith('504b0304'):magic==='d0cf11e0a1b11ae1'))return res.status(400).send('Invalid Excel signature');
 const id=crypto.randomUUID();await pool.query('INSERT INTO dev_site_plans(id,section,week_start,filename,contents,submitted_by) VALUES($1,$2,$3,$4,$5,$6)',[id,section,week,filename,b,u.username]);res.status(201).json({id});
 });
-app.get(['/dev/site-plans','/dev/site-plans/inbox'],async(req,res)=>{if(!await user(req))return res.sendStatus(401);res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");res.sendFile(require('node:path').join(__dirname,'dev-site-plans.html'))});
+app.get(['/dev/site-plans','/dev/site-plans/inbox'],async(req,res)=>{if(!await user(req))return res.sendStatus(401);res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");res.sendFile(require('node:path').join(__dirname,'dev-site-plans.html'))});
 };
