@@ -1436,6 +1436,20 @@ function generateEventTitle(record){
  const direction=closureDirection(record);const suffix=!junction&&direction?' — '+direction:'';
  return (base+scope+suffix).trim()||'אירוע ללא מיקום';
 }
+// An imported title can contain location details not yet mapped to structured fields.
+function importedLocationTitle(e,generated){
+ if(!e?.importSource||e.mergedTitle)return generated;
+ const blocks=eventBlockages(e);
+ if(blocks.length!==1)return generated;
+ const b=blocks[0];
+ if(b.locationType==='צומת'||b.fromStreet||b.toStreet||!b.street)return generated;
+ const bare=String(b.street).trim(),title=String(generated||'').trim();
+ if(title!==bare&&title!==blockageTitle(b))return generated;
+ const stored=String(e.eventTitle||'').trim();
+ if(stored&&stored!==bare&&stored!==blockageTitle(b))return stored;
+ const source=String(e.description||'').split(/\r?\n/)[0].trim();
+ return source&&source!==bare&&source.includes(bare)?source:generated;
+}
 function refreshImpactDeliverables(){$('eventImpactPanel').hidden=$('noTransitImpact').checked;}
 $('noTransitImpact').addEventListener('change',refreshImpactDeliverables);
 function getForm(){const result={};for(const f of fields)result[f]=$(f).value;result.noTransitImpact=$('noTransitImpact').checked;if(noRequestSection(result.segment)){result.requestNumber='';result.planNumber=result.workId.trim();}
@@ -1455,6 +1469,11 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
  const prior=events.find(e=>e.id===editing);if(prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?($('mergedTitleInput').value.trim()||suggestMergedTitle(result.blockages)):result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
  if(prior?.mergedTitle)result.mergedTitle=result.blockages.length>1?result.eventTitle:'';
+ if(prior?.importSource&&!prior.mergedTitle&&result.blockages.length===1){
+  const a=eventBlockages(prior),b=eventBlockages(result);
+  const locationKey=x=>JSON.stringify([x.locationType,x.street,x.fromStreet,x.toStreet,x.crossStreets,x.direction]);
+  if(a.length===1&&locationKey(a[0])===locationKey(b[0]))result.eventTitle=importedLocationTitle({...prior,...result,eventTitle:prior.eventTitle},result.eventTitle);
+ }
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
  result.dateFrom=ranges.length?ranges.map(r=>r.from).sort()[0]:'';
  result.dateTo=ranges.length?ranges.map(r=>r.to).sort().at(-1):'';
@@ -1957,7 +1976,7 @@ function render(){
   const statusButton=txt(tag(heading,'button','pill event-status-button'),e.eventStatus||'מתוכנן');statusButton.type='button';statusButton.title='שינוי סטטוס';statusButton.onclick=()=>openEventStatus(e);row.classList.toggle('event-cancelled',e.eventStatus==='בוטל');
   const name=eventBlockages(e).length>1?(effectiveMergedTitle(e)||multiBlockageTitle(eventBlockages(e)))
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
-  txt(tag(info,'strong','event-title'),withoutNoImpactClosureWording(name,e.noTransitImpact===true)||name);if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
+  txt(tag(info,'strong','event-title'),withoutNoImpactClosureWording(importedLocationTitle(e,name),e.noTransitImpact===true)||importedLocationTitle(e,name));if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
   txt(tag(info,'div','event-meta'),e.city||'');
   const whenEl=tag(info,'div','event-meta');
   const addWhen=(value,red=false)=>{const el=tag(whenEl,'span',red?'time-alert':'');el.textContent=value;};
