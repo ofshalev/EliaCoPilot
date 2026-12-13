@@ -121,8 +121,12 @@ function register(app,pool,user){
  const generated=await require('./automatic-daily-signs.cjs').generate(pool,day,events);
  const signs=generated.signs.map(p=>({...p,task_key:structuredKey(p)}));
  if(generated.warnings.length)return res.json({day,week,documents:[],withheld:generated.warnings.length,published:false,automatic:true,authenticated:false,upload_week:null,link_admin:false});
- if(signs.length)await pool.query("INSERT INTO daily_sign_publications(day,signs,published_by) VALUES($1,$2::jsonb,'automatic') ON CONFLICT(day) DO UPDATE SET signs=EXCLUDED.signs,published_by=EXCLUDED.published_by,published_at=now() WHERE daily_sign_publications.signs IS DISTINCT FROM EXCLUDED.signs",[day,JSON.stringify(signs)]);
- const pub=signs.length?{signs,events,published_at:null}:null;const documents=[];let withheld=0;
+ let pub=null;
+ if(signs.length){
+  await pool.query("INSERT INTO daily_sign_publications(day,signs,published_by) VALUES($1,$2::jsonb,'automatic') ON CONFLICT(day) DO UPDATE SET signs=EXCLUDED.signs,published_by=EXCLUDED.published_by,published_at=now() WHERE daily_sign_publications.signs IS DISTINCT FROM EXCLUDED.signs",[day,JSON.stringify(signs)]);
+  const saved=(await pool.query("SELECT signs,published_at FROM daily_sign_publications WHERE day=$1",[day])).rows[0];
+  if(saved)pub={signs:saved.signs,events,published_at:saved.published_at};
+ }const documents=[];let withheld=0;
  if(pub){
  const events=Array.isArray(pub.events)?pub.events:[];
  const active=new Set(events.filter(e=>e.eventStatus!=='בוטל'&&!e.noTransitImpact&&/סגול/.test(e.railLine||'')&&(e.selectedDates?.includes(day)||e.blockages?.some(b=>b.selectedDates?.includes(day)))).map(e=>[e.segment,e.eventTitle].filter(Boolean).join(' · ')));
