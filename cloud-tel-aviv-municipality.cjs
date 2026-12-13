@@ -45,9 +45,9 @@ function register(app,pool,user){
  app.get('/municipality/tel-aviv',async(req,res)=>{
   res.set('X-Robots-Tag','noindex, nofollow');
   const [currentStart]=week();
-  const start=currentStart<'2026-12-13'?'2026-12-13':currentStart;
+  const start=plus(currentStart,7);
   const end=plus(start,6);
-  const weekLabel=start<'2026-12-20'?'שבוע 51':'השבוע הנוכחי';
+  const weekLabel='השבוע הבא';
   const result=await pool.query('SELECT events FROM cloud_event_state WHERE id=1');
   const rows=rowsFor(result.rows[0]?.events||[],start,end);
   const columns=['מקטע','מספר תוכנית','מיקום העבודה','ימים','תאריכים','שעות','השפעה על תח״צ'];
