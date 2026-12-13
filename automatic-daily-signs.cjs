@@ -54,7 +54,7 @@ function eventSignRows(event){
 function tableAddress(value){const raw=String(value||'').trim(),street=raw.match(/(?:^|\s)רחוב\s*:\s*(.*?)(?=\s+(?:עיר|רציף|קומה)\s*:|$)/),city=raw.match(/(?:^|\s)עיר\s*:\s*(.*?)(?=\s+(?:רחוב|רציף|קומה)\s*:|$)/);return {street:street?.[1]?.trim()||'',city:city?.[1]?.trim()||'',full:street||city?[street?.[1]?.trim(),city?.[1]?.trim()].filter(Boolean).join(', '):raw}}
 
 exports.generate=async function(pool,day,events){
- const active=events.filter(e=>e.eventStatus==='מאושר'&&!e.noTransitImpact&&/סגול/.test(e.railLine||'')&&(e.selectedDates?.includes(day)||e.blockages?.some(b=>b.selectedDates?.includes(day))));
+ const active=events.filter(e=>e.eventStatus!=='בוטל'&&!e.noTransitImpact&&/סגול/.test(e.railLine||'')&&(e.selectedDates?.includes(day)||e.blockages?.some(b=>b.selectedDates?.includes(day))));
  const records=[],warnings=[];for(const e of active){const result=eventSignRows(e);if(result.warnings.length)warnings.push(...result.warnings.map(w=>[e.segment,e.eventTitle,w].join(' · ')));records.push(...result.dailyInstructions.filter(x=>x.date===day))}
  if(warnings.length||!records.length)return {signs:[],warnings};
  const ids=[...new Set(records.map(r=>r.routeId))],codes=[...new Set(records.flatMap(r=>[r.code,r.alt]).filter(Boolean))];
