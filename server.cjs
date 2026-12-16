@@ -84,7 +84,7 @@ app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=
  if(nativeBusy||pdfBusy)return res.status(429).json({error:'export busy'});
  const d=req.body;
  const str=(v,n=4000)=>typeof v==='string'&&v.length<=n;
- const image=v=>str(v,8000000)&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+ const image=v=>str(v,8000000)&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v);
  if(!d||!['purple','brown','green'].includes(d.project)||!['pptx','pdf'].includes(d.format)||!['month','title','details','days','dates','hours'].every(k=>str(d[k]))||!Array.isArray(d.closures)||!Array.isArray(d.routes)||d.closures.length+d.routes.length>60||!d.closures.every(c=>c&&image(c.image)&&str(c.description)&&str(c.routes))||!d.routes.every(r=>r&&image(r.image)&&str(r.title)&&str(r.description)&&(r.instructions===undefined||str(r.instructions,4000))&&(r.period===undefined||str(r.period,2000))&&Array.isArray(r.rows)&&r.rows.length<=100&&r.rows.every(row=>Array.isArray(row)&&row.length===4&&row.every(v=>str(v,500)))))return res.sendStatus(400);
  if(d.summaryGroups!==undefined&&(!Array.isArray(d.summaryGroups)||d.summaryGroups.length>120||!d.summaryGroups.every(g=>g&&str(g.label,2000)&&Array.isArray(g.rows)&&g.rows.length<=2000&&g.rows.every(row=>Array.isArray(row)&&row.length===4&&row.every(v=>str(v,500))))))return res.sendStatus(400);
  const fs=require('node:fs/promises'),os=require('node:os'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),run=promisify(execFile);
@@ -94,8 +94,22 @@ app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=
   const input=path.join(tmp,'data.json'),ppt=path.join(tmp,'presentation.pptx');
   await fs.writeFile(input,JSON.stringify(d));
   await run('python',[path.join(__dirname,'native-presentation.py'),input,ppt],{timeout:60000,maxBuffer:1024*1024});
-  if(d.format==='pdf')await run('libreoffice',['-env:UserInstallation=file://'+path.join(tmp,'profile'),'--headless','--convert-to','pdf','--outdir',tmp,ppt],{timeout:90000,maxBuffer:1024*1024});
-  const file=path.join(tmp,'presentation.'+d.format),bytes=await fs.readFile(file);
+  const file=path.join(tmp,'presentation.'+d.format);
+  if(d.format==='pdf'){
+   const compact=d.compact===true;
+   const settings=(quality,resolution)=>'pdf:impress_pdf_Export:'+JSON.stringify({UseLosslessCompression:{type:'boolean',value:'false'},Quality:{type:'long',value:String(quality)},ReduceImageResolution:{type:'boolean',value:'true'},MaxImageResolution:{type:'long',value:String(resolution)}});
+   for(const [quality,resolution] of (compact?[[80,150],[65,96],[50,75]]:[[null,null]])){
+    await fs.rm(file,{force:true});
+    await run('libreoffice',['-env:UserInstallation=file://'+path.join(tmp,'profile'),'--headless','--convert-to',compact?settings(quality,resolution):'pdf','--outdir',tmp,ppt],{timeout:90000,maxBuffer:1024*1024});
+    if(!compact||(await fs.stat(file)).size<=5000000)break;
+   }
+   if(compact){
+    if((await fs.stat(file)).size>5000000)return res.status(422).json({error:'PDF exceeds 5 MB after compression'});
+    const extracted=await run('pdftotext',['-enc','UTF-8',file,'-'],{timeout:15000,maxBuffer:8*1024*1024});
+    if(!/[\u0590-\u05ff]/.test(extracted.stdout))return res.status(422).json({error:'PDF Hebrew text could not be extracted'});
+   }
+  }
+  const bytes=await fs.readFile(file);
   res.set('Content-Disposition','attachment; filename="Elia_Presentation.'+d.format+'"');
   res.type(d.format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.presentationml.presentation').send(bytes);
  }catch(e){console.error('Native presentation failed',e.stderr||e.message);res.status(500).json({error:'Native presentation generation failed'})}
