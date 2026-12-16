@@ -1856,13 +1856,20 @@ async function eventPdfZip(files){
 $('downloadEventPdfs').onclick=async()=>{
  const button=$('downloadEventPdfs'),status=$('eventPdfStatus'),chosen=visibleCopyEvents.filter(e=>e.noTransitImpact!==true&&e.eventStatus!=='בוטל'&&presentationProgress(e).score===100);
  const bar=$('eventPdfProgress'),pct=$('eventPdfPercent');$('eventPdfProgressBox').hidden=false;const progress=n=>{bar.value=n;pct.textContent=n+'%'};progress(0);
- if(!chosen.length){status.textContent='אין אירועים עם 100% טיפול בסינון הנוכחי';return}if(chosen.length>65535){status.textContent='יותר מדי אירועים';return}
- button.disabled=true;const files=[],failed=[];
+ if(!chosen.length){status.textContent='אין אירועים עם 100% טיפול בסינון הנוכחי';return}
+ button.disabled=true;let downloaded=0;const failed=[];
  try{
-  for(let i=0;i<chosen.length;i++){const prefix='מפיק PDF '+(i+1)+' מתוך '+chosen.length+' · '+(chosen[i].eventTitle||chosen[i].segment||'');status.textContent=prefix+' · טוען מצגת';try{const file=await batchEventPdf(chosen[i].id,label=>{status.textContent=prefix+' · '+label});files.push(file);status.textContent=prefix+' · '+(file.blob.size/1000000).toFixed(2)+' MB'}catch(e){failed.push((chosen[i].eventTitle||chosen[i].segment||chosen[i].id)+': '+e.message)}progress(Math.floor(99*(i+1)/chosen.length))}
-  if(!files.length)throw Error(failed.join(' | ')||'לא הופקו קבצים');
-  status.textContent='אורז '+files.length+' קבצים ל-ZIP…';await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const zip=await eventPdfZip(files),url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='Elia_events.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  if(!failed.length)progress(100);status.textContent=failed.length?'הורדו '+files.length+' מתוך '+chosen.length+' קבצים; נכשלו '+failed.length+': '+failed.join(' | '):'הקבצים הורדו בהצלחה ('+files.length+')';
+  for(let i=0;i<chosen.length;i++){
+   const title=chosen[i].eventTitle||chosen[i].segment||chosen[i].id,prefix='מפיק PDF '+(i+1)+' מתוך '+chosen.length+' · '+title;
+   status.textContent=prefix+' · טוען מצגת';
+   try{
+    const file=await batchEventPdf(chosen[i].id,label=>{status.textContent=prefix+' · '+label});
+    const url=URL.createObjectURL(file.blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
+    downloaded++;status.textContent='נשלחו להורדה '+downloaded+' מתוך '+chosen.length+' · '+(file.blob.size/1000000).toFixed(2)+' MB';
+   }catch(e){failed.push(title+': '+e.message)}
+   progress(Math.floor(100*(i+1)/chosen.length));
+  }
+  status.textContent='נשלחו להורדה '+downloaded+' מתוך '+chosen.length+' קבצים'+(failed.length?'; נכשלו '+failed.length+': '+failed.join(' | '):' · יש לוודא שהדפדפן מאפשר הורדת קבצים מרובים');
  }catch(e){status.textContent='ההורדה נכשלה: '+e.message}finally{button.disabled=false}
 };
 
