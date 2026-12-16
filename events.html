@@ -1838,7 +1838,7 @@ function batchEventPdf(eventId,onProgress){
   const finish=(error,value)=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();error?reject(error):resolve(value)};
   const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-progress'){onProgress(String(d.label||''));return}if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('PDF לא תקין'));else if(d.blob.size>5000000)finish(Error('הקובץ חורג מ-5 MB'));else finish(null,{blob:d.blob,name:String(d.name||'Elia.pdf')})}};
   const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),420000);
-  window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchNative=1&batchCompact=1';document.body.append(frame);
+  window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchHtml=1&batchVerified=1&batchCompact=1';document.body.append(frame);
  });
 }
 async function eventPdfZip(files){
