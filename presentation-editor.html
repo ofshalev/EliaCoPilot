@@ -959,7 +959,7 @@ function deviationArrows(map,group,points){
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
- if(batchToken&&window.parent!==window)batchReply('elia-pdf-error',{error:'הורדת מצגות מושבתת זמנית'});
+ if(batchToken&&window.parent!==window){if(new URLSearchParams(location.search).get('clientPresentation')==='1'&&batchHtml){const start=()=>exportPresentation('pdf',false,true,false,false);if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});}else batchReply('elia-pdf-error',{error:'הורדת מצגות מושבתת זמנית'});}
  $('nativePptx').onclick=()=>exportPresentation('pptx',true);
  $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
