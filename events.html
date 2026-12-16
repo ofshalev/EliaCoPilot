@@ -1821,9 +1821,9 @@ function printCardPdf(eventId,button){
   try{
    if(!Array.isArray(d.pages)||!d.pages.length)throw Error('לא הופקו שקופיות');
    print=document.createElement('iframe');print.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;border:0';document.body.append(print);
-   const doc=print.contentDocument;doc.open();doc.write('<!doctype html><html lang="he"><head><meta charset="utf-8"><style>@page{size:13.333333in 7.5in;margin:0}body{margin:0;font-family:Arial,sans-serif}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-page{position:relative;width:1280px;height:720px;overflow:hidden;break-after:page}.print-page:last-child{break-after:auto}</style></head><body></body></html>');doc.close();
+   const doc=print.contentDocument;doc.open();doc.write('<!doctype html><html lang="he"><head><meta charset="utf-8"><style>@page{size:10in 5.625in;margin:0}body{margin:0;font-family:Arial,sans-serif}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-page{position:relative;width:960px;height:540px;overflow:hidden;break-after:page}.print-page:last-child{break-after:auto}</style></head><body></body></html>');doc.close();
    doc.title=String(d.name||'Elia').replace(/\.pdf$/i,'');document.title=doc.title;
-   for(const page of d.pages){if(!(page.width>0&&page.height>0))throw Error('מידות שקופית שגויות');const p=doc.createElement('section');p.className='print-page';p.innerHTML=page.html;const slide=p.firstElementChild;slide.style.transformOrigin='top left';slide.style.transform='scale('+1280/page.width+','+720/page.height+')';doc.body.append(p)}
+   for(const page of d.pages){if(!(page.width>0&&page.height>0))throw Error('מידות שקופית שגויות');const p=doc.createElement('section');p.className='print-page';p.innerHTML=page.html;const slide=p.firstElementChild;slide.style.transformOrigin='top left';slide.style.transform='scale('+960/page.width+','+540/page.height+')';doc.body.append(p)}
    await Promise.race([Promise.all([...doc.images].map(img=>img.decode())),new Promise((_,reject)=>setTimeout(()=>reject(Error('טעינת תמונות נכשלה')),30000))]);await doc.fonts?.ready;
    button.textContent='שמור PDF';print.contentWindow.addEventListener('afterprint',cleanup,{once:true});print.contentWindow.focus();print.contentWindow.print();cleanup();
   }catch(err){fail(err.message)}
