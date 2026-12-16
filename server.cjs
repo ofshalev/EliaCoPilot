@@ -51,22 +51,24 @@ app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
 
 
 
-app.post('/api/presentation/html-pdf',express.json({limit:'40mb'}),async(req,res)=>{
+app.post('/api/presentation/html-pdf',(req,res,next)=>{console.log('HTML PDF upload started',req.get('content-length')||'stream',req.get('content-encoding')||'identity');next()},express.json({limit:'100mb'}),async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  if(req.get('origin')!==origin)return res.sendStatus(403);
  if(pdfBusy||nativeBusy)return res.status(429).json({error:'export busy'});
  const pages=req.body?.pages;
- if(!Array.isArray(pages)||!pages.length||pages.length>80||!pages.every(p=>p&&typeof p.html==='string'&&p.html.length<=12000000&&Number.isFinite(p.width)&&Number.isFinite(p.height)&&p.width>=100&&p.width<=5000&&p.height>=100&&p.height<=5000))return res.sendStatus(400);
+ if(!Array.isArray(pages)||!pages.length||pages.length>80||!pages.every(p=>p&&typeof p.html==='string'&&p.html.length<=24000000&&Number.isFinite(p.width)&&Number.isFinite(p.height)&&p.width>=100&&p.width<=5000&&p.height>=100&&p.height<=5000))return res.sendStatus(400);
  let browser;pdfBusy=true;
  try{
+  console.log('HTML PDF render started',pages.length);
   const chromium=require('@sparticuz/chromium'),puppeteer=require('puppeteer-core');
-  browser=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true,timeout:30000});
+  browser=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true,timeout:30000,protocolTimeout:45000});
   const page=await browser.newPage();await page.setJavaScriptEnabled(false);await page.setRequestInterception(true);
   page.on('request',r=>{if(r.url().startsWith('data:image/')||r.url()==='about:blank')r.continue().catch(()=>{});else r.abort().catch(()=>{})});
   const html='<!doctype html><html lang="he"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; base-uri \'none\'; form-action \'none\'"><style>@page{size:13.333333in 7.5in;margin:0}body{margin:0;font-family:Arial,sans-serif}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-page{position:relative;width:1280px;height:720px;overflow:hidden;break-after:page}.print-page:last-child{break-after:auto}.scale-slide{position:absolute;left:0;top:0;transform-origin:top left}</style></head><body>'+pages.map(p=>'<section class="print-page"><div class="scale-slide" style="width:'+p.width+'px;height:'+p.height+'px;transform:scale('+1280/p.width+','+720/p.height+')">'+p.html+'</div></section>').join('')+'</body></html>';
-  await page.setContent(html,{waitUntil:'load',timeout:30000});
+  await page.setContent(html,{waitUntil:'domcontentloaded',timeout:20000});
+  console.log('HTML PDF document loaded');
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:30000});
-  res.type('application/pdf').send(Buffer.from(pdf));
+  console.log('HTML PDF ready',pdf.length);res.type('application/pdf').send(Buffer.from(pdf));
  }catch(e){console.error('HTML presentation PDF failed',e.message);if(!res.headersSent)res.sendStatus(500)}
  finally{if(browser)await browser.close().catch(()=>{});pdfBusy=false}
 });

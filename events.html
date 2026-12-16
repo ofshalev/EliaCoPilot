@@ -1811,7 +1811,7 @@ function batchEventPdf(eventId,onProgress){
   frame.style.cssText='position:fixed;left:-1600px;top:0;width:1440px;height:1000px;border:0';frame.setAttribute('aria-hidden','true');
   const finish=(error,value)=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();error?reject(error):resolve(value)};
   const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-progress'){onProgress(String(d.label||''));return}if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('Invalid PDF'));else finish(null,{blob:d.blob,name:String(d.name||'Elia.pdf')})}};
-  const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),300000);
+  const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),240000);
   window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchHtml=1&batchDirect=1';document.body.append(frame);
  });
 }
