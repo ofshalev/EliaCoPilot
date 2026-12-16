@@ -959,7 +959,7 @@ function deviationArrows(map,group,points){
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
- if(batchToken&&window.parent!==window){const startBatch=()=>{if(!window.html2canvas){batchReply('elia-pdf-error',{error:'ספריית הייצוא לא נטענה'});return}exportPresentation('pdf',new URLSearchParams(location.search).get('batchNative')==='1',true,new URLSearchParams(location.search).has('batchDirect'));};if(document.readyState==='complete')startBatch();else window.addEventListener('load',startBatch,{once:true});}
+ if(batchToken&&window.parent!==window){const startBatch=()=>{if(!window.html2canvas){batchReply('elia-pdf-error',{error:'ספריית הייצוא לא נטענה'});return}exportPresentation('pdf',new URLSearchParams(location.search).get('batchNative')==='1',true,new URLSearchParams(location.search).has('batchDirect')||new URLSearchParams(location.search).has('batchCompact'));};if(document.readyState==='complete')startBatch();else window.addEventListener('load',startBatch,{once:true});}
  $('nativePptx').onclick=()=>exportPresentation('pptx',true);
  $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
