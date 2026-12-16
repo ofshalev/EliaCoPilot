@@ -2060,6 +2060,7 @@ function render(){
    :(e.closureType&&e.eventTitle?e.eventTitle:e.importSource&&eventBlockages(e)[0].street&&(eventBlockages(e)[0].fromStreet&&eventBlockages(e)[0].toStreet||eventBlockages(e)[0].locationType==='צומת'&&eventBlockages(e)[0].crossStreets.length)?blockageTitle(eventBlockages(e)[0]):e.eventTitle||'אירוע ללא שם').replace(/^חסימת\s+(?=צומת(?:\s|$))/,'').trim();
   txt(tag(info,'strong','event-title'),withoutNoImpactClosureWording(importedLocationTitle(e,name),e.noTransitImpact===true)||importedLocationTitle(e,name));if(e.eventStatus==='בוטל'&&e.cancellationComment)txt(tag(info,'div','cancellation-comment'),'סיבת הביטול: '+e.cancellationComment);
   txt(tag(info,'div','event-meta'),e.city||'');
+  const lastSaved=[e.updatedAt,e.createdAt].filter(v=>v&&Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];const lastUpdate=txt(tag(info,'div','event-meta'),'עדכון אחרון: '+(lastSaved?new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(lastSaved)):'לא תועד'));lastUpdate.title='מועד העדכון האחרון השמור של האירוע';
   const whenEl=tag(info,'div','event-meta');
   const addWhen=(value,red=false)=>{const el=tag(whenEl,'span',red?'time-alert':'');el.textContent=value;};
   const span=widestEventSpan(e);
