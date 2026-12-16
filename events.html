@@ -351,7 +351,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  </form>
 </section>
 <section class="card">
- <div class="event-list-heading"><h2>רשימת אירועים</h2><label class="impact-list-toggle"><input type="checkbox" id="showNoTransitImpact"> הצג אירועים ללא השפעה על תח״צ</label></div>
+ <div class="event-list-heading"><h2>רשימת אירועים</h2><button type="button" id="downloadEventPdfs" class="alt">הורד את כל קבצי ה-PDF</button><span id="eventPdfStatus" role="status" aria-live="polite"></span><label class="impact-list-toggle"><input type="checkbox" id="showNoTransitImpact"> הצג אירועים ללא השפעה על תח״צ</label></div>
  <div class="toolbar">
  <div><label for="projectFilter">פרויקט</label><select id="projectFilter"><option value="">כל הפרויקטים</option><option value="הקו הסגול">הקו הסגול</option><option value="הקו החום">הקו החום</option><option value="הקו הירוק">הקו הירוק</option></select></div>
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
@@ -1805,6 +1805,40 @@ function openEventStatus(e){
 }
 function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).flatMap(eventSections)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
 const selectedCopyEvents=new Set();let visibleCopyEvents=[],eventSelectionMode=false;
+function batchEventPdf(eventId){
+ return new Promise((resolve,reject)=>{
+  const token=crypto.randomUUID(),frame=document.createElement('iframe');
+  frame.style.cssText='position:fixed;left:-1600px;top:0;width:1440px;height:1000px;border:0';frame.setAttribute('aria-hidden','true');
+  const finish=(error,value)=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();error?reject(error):resolve(value)};
+  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('Invalid PDF'));else finish(null,{blob:d.blob,name:String(d.name||'Elia.pdf')})}};
+  const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),300000);
+  window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchNative=1';document.body.append(frame);
+ });
+}
+async function eventPdfZip(files){
+ const enc=new TextEncoder(),table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n&1)?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+ const local=[],central=[];let offset=0,centralSize=0;
+ for(let i=0;i<files.length;i++){
+  const f=files[i],name=enc.encode(String(i+1).padStart(2,'0')+'_'+f.name.replace(/[\\/]/g,'-')),bytes=new Uint8Array(await f.blob.arrayBuffer());let crc=0xffffffff;for(const b of bytes)crc=table[(crc^b)&255]^(crc>>>8);crc=(crc^0xffffffff)>>>0;
+  const h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,33,true);v.setUint32(14,crc,true);v.setUint32(18,bytes.length,true);v.setUint32(22,bytes.length,true);v.setUint16(26,name.length,true);
+  const c=new Uint8Array(46),w=new DataView(c.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,0x800,true);w.setUint16(14,33,true);w.setUint32(16,crc,true);w.setUint32(20,bytes.length,true);w.setUint32(24,bytes.length,true);w.setUint16(28,name.length,true);w.setUint32(42,offset,true);
+  local.push(h,name,f.blob);central.push(c,name);offset+=h.length+name.length+bytes.length;centralSize+=c.length+name.length;if(offset+centralSize>0xffffffff)throw Error('ZIP גדול מדי');
+ }
+ const end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);
+ return new Blob([...local,...central,end],{type:'application/zip'});
+}
+$('downloadEventPdfs').onclick=async()=>{
+ const button=$('downloadEventPdfs'),status=$('eventPdfStatus'),chosen=visibleCopyEvents.filter(e=>e.noTransitImpact!==true&&e.eventStatus!=='בוטל');
+ if(!chosen.length){status.textContent='אין מצגות להורדה בסינון הנוכחי';return}if(chosen.length>65535){status.textContent='יותר מדי אירועים';return}
+ button.disabled=true;const files=[],failed=[];
+ try{
+  for(let i=0;i<chosen.length;i++){status.textContent='מפיק PDF '+(i+1)+' מתוך '+chosen.length;try{files.push(await batchEventPdf(chosen[i].id))}catch(e){failed.push((chosen[i].eventTitle||chosen[i].segment||chosen[i].id)+': '+e.message)}}
+  if(!files.length)throw Error(failed.join(' | ')||'לא הופקו קבצים');
+  const zip=await eventPdfZip(files),url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='Elia_events.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent=failed.length?'הורדו '+files.length+' מתוך '+chosen.length+' קבצים; נכשלו '+failed.length+': '+failed.join(' | '):'הקבצים הורדו בהצלחה ('+files.length+')';
+ }catch(e){status.textContent='ההורדה נכשלה: '+e.message}finally{button.disabled=false}
+};
+
 function refreshCopyControls(){
  $('toggleEventSelection').textContent=eventSelectionMode?'סיים סימון':'סמן אירועים';$('toggleEventSelection').setAttribute('aria-pressed',String(eventSelectionMode));$('selectVisibleEventsLabel').hidden=!eventSelectionMode;$('copyEventDetails').hidden=!eventSelectionMode;
  const visibleIds=new Set(visibleCopyEvents.map(e=>e.id));for(const id of selectedCopyEvents)if(!visibleIds.has(id))selectedCopyEvents.delete(id);
