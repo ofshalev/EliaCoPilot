@@ -55,7 +55,7 @@ app.post('/api/presentation/html-pdf',(req,res,next)=>{console.log('HTML PDF upl
  if(!await user(req))return res.sendStatus(401);
  if(req.get('origin')!==origin)return res.sendStatus(403);
  if(pdfBusy||nativeBusy)return res.status(429).json({error:'export busy'});
- const pages=req.body?.pages;
+ const pages=req.body?.pages,verified=req.body?.verified===true;
  if(!Array.isArray(pages)||!pages.length||pages.length>80||!pages.every(p=>p&&typeof p.html==='string'&&p.html.length<=24000000&&Number.isFinite(p.width)&&Number.isFinite(p.height)&&p.width>=100&&p.width<=5000&&p.height>=100&&p.height<=5000))return res.sendStatus(400);
  let browser;pdfBusy=true;
  try{
@@ -68,6 +68,11 @@ app.post('/api/presentation/html-pdf',(req,res,next)=>{console.log('HTML PDF upl
   await page.setContent(html,{waitUntil:'domcontentloaded',timeout:20000});
   console.log('HTML PDF document loaded');
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:30000});
+  if(verified){
+   if(pdf.length>5000000)return res.status(422).json({error:'PDF exceeds 5 MB: '+(pdf.length/1000000).toFixed(2)+' MB'});
+   const fs=require('node:fs/promises'),os=require('node:os'),run=require('node:util').promisify(require('node:child_process').execFile);let tmp;
+   try{tmp=await fs.mkdtemp(path.join(os.tmpdir(),'elia-verify-'));const file=path.join(tmp,'test.pdf');await fs.writeFile(file,pdf);const result=await run('pdftotext',['-layout','-enc','UTF-8',file,'-'],{timeout:15000,maxBuffer:8*1024*1024});const extracted=result.stdout.split('\f');const norm=v=>String(v).normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');const rev=v=>Array.from(v).reverse().join('');let count=0;for(let i=0;i<pages.length;i++){const actual=norm(extracted[i]||'');const expected=Array.isArray(pages[i].expected)?pages[i].expected:[];for(const field of expected){if(typeof field!=='string')continue;const tokens=field.match(/[\p{L}\p{N}]+/gu)||[];for(const token of tokens){if(token.length<2)continue;count++;if(!actual.includes(token)&&!actual.includes(rev(token)))return res.status(422).json({error:'Text verification failed on page '+(i+1)+': '+token});}}}if(!count)return res.status(422).json({error:'No text verification targets'});}finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{})}
+  }
   console.log('HTML PDF ready',pdf.length);res.type('application/pdf').send(Buffer.from(pdf));
  }catch(e){console.error('HTML presentation PDF failed',e.message);if(!res.headersSent)res.sendStatus(500)}
  finally{if(browser)await browser.close().catch(()=>{});pdfBusy=false}
