@@ -351,7 +351,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  </form>
 </section>
 <section class="card">
- <div class="event-list-heading"><h2>רשימת אירועים</h2><button type="button" id="downloadEventPdfs" class="alt">הורד את כל קבצי ה-PDF (100%)</button><span id="eventPdfStatus" role="status" aria-live="polite"></span><label class="impact-list-toggle"><input type="checkbox" id="showNoTransitImpact"> הצג אירועים ללא השפעה על תח״צ</label></div>
+ <div class="event-list-heading"><h2>רשימת אירועים</h2><button type="button" id="downloadEventPdfs" class="alt">הורד את כל קבצי ה-PDF (100%)</button><div id="eventPdfProgressBox" hidden style="min-width:240px;flex:1"><progress id="eventPdfProgress" max="100" value="0" style="width:100%;height:14px;accent-color:#2864e2"></progress><strong id="eventPdfPercent" dir="ltr">0%</strong> <span id="eventPdfStatus" role="status" aria-live="polite"></span></div><label class="impact-list-toggle"><input type="checkbox" id="showNoTransitImpact"> הצג אירועים ללא השפעה על תח״צ</label></div>
  <div class="toolbar">
  <div><label for="projectFilter">פרויקט</label><select id="projectFilter"><option value="">כל הפרויקטים</option><option value="הקו הסגול">הקו הסגול</option><option value="הקו החום">הקו החום</option><option value="הקו הירוק">הקו הירוק</option></select></div>
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
@@ -1805,12 +1805,12 @@ function openEventStatus(e){
 }
 function refreshSectionFilter(){const project=$('projectFilter').value,select=$('sectionFilter'),previous=select.value;const sections=[...new Set([...(project?LINE_SEGMENTS[project]||[]:Object.values(LINE_SEGMENTS).flat()),...events.filter(e=>!project||e.railLine===project).flatMap(eventSections)])].sort((a,b)=>String(a).localeCompare(String(b),'en',{numeric:true}));select.replaceChildren(new Option('כל המקטעים',''));for(const section of sections)select.append(new Option(section,section));if(sections.includes(previous))select.value=previous;}
 const selectedCopyEvents=new Set();let visibleCopyEvents=[],eventSelectionMode=false;
-function batchEventPdf(eventId){
+function batchEventPdf(eventId,onProgress){
  return new Promise((resolve,reject)=>{
   const token=crypto.randomUUID(),frame=document.createElement('iframe');
   frame.style.cssText='position:fixed;left:-1600px;top:0;width:1440px;height:1000px;border:0';frame.setAttribute('aria-hidden','true');
   const finish=(error,value)=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();error?reject(error):resolve(value)};
-  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('Invalid PDF'));else finish(null,{blob:d.blob,name:String(d.name||'Elia.pdf')})}};
+  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-progress'){onProgress(String(d.label||''));return}if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('Invalid PDF'));else finish(null,{blob:d.blob,name:String(d.name||'Elia.pdf')})}};
   const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),300000);
   window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchHtml=1&batchDirect=1';document.body.append(frame);
  });
@@ -1829,13 +1829,14 @@ async function eventPdfZip(files){
 }
 $('downloadEventPdfs').onclick=async()=>{
  const button=$('downloadEventPdfs'),status=$('eventPdfStatus'),chosen=visibleCopyEvents.filter(e=>e.noTransitImpact!==true&&e.eventStatus!=='בוטל'&&presentationProgress(e).score===100);
+ const bar=$('eventPdfProgress'),pct=$('eventPdfPercent');$('eventPdfProgressBox').hidden=false;const progress=n=>{bar.value=n;pct.textContent=n+'%'};progress(0);
  if(!chosen.length){status.textContent='אין אירועים עם 100% טיפול בסינון הנוכחי';return}if(chosen.length>65535){status.textContent='יותר מדי אירועים';return}
  button.disabled=true;const files=[],failed=[];
  try{
-  for(let i=0;i<chosen.length;i++){status.textContent='מפיק PDF '+(i+1)+' מתוך '+chosen.length;try{files.push(await batchEventPdf(chosen[i].id))}catch(e){failed.push((chosen[i].eventTitle||chosen[i].segment||chosen[i].id)+': '+e.message)}}
+  for(let i=0;i<chosen.length;i++){const prefix='מפיק PDF '+(i+1)+' מתוך '+chosen.length+' · '+(chosen[i].eventTitle||chosen[i].segment||'');status.textContent=prefix+' · טוען מצגת';try{files.push(await batchEventPdf(chosen[i].id,label=>{status.textContent=prefix+' · '+label}))}catch(e){failed.push((chosen[i].eventTitle||chosen[i].segment||chosen[i].id)+': '+e.message)}progress(Math.floor(99*(i+1)/chosen.length))}
   if(!files.length)throw Error(failed.join(' | ')||'לא הופקו קבצים');
-  const zip=await eventPdfZip(files),url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='Elia_events.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  status.textContent=failed.length?'הורדו '+files.length+' מתוך '+chosen.length+' קבצים; נכשלו '+failed.length+': '+failed.join(' | '):'הקבצים הורדו בהצלחה ('+files.length+')';
+  status.textContent='אורז '+files.length+' קבצים ל-ZIP…';await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const zip=await eventPdfZip(files),url=URL.createObjectURL(zip),link=document.createElement('a');link.href=url;link.download='Elia_events.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(!failed.length)progress(100);status.textContent=failed.length?'הורדו '+files.length+' מתוך '+chosen.length+' קבצים; נכשלו '+failed.length+': '+failed.join(' | '):'הקבצים הורדו בהצלחה ('+files.length+')';
  }catch(e){status.textContent='ההורדה נכשלה: '+e.message}finally{button.disabled=false}
 };
 

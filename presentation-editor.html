@@ -890,18 +890,18 @@ function deviationArrows(map,group,points){
   if(exporting)return;
   if(!window.html2canvas||(format==='pptx'&&!native&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
-  if(savingRouteSelection){$('exportStatus').textContent='יש לסיים שמירת בחירת הקווים לפני הייצוא.';return}if(routeLoading){$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}
+  if(savingRouteSelection){$('exportStatus').textContent='יש לסיים שמירת בחירת הקווים לפני הייצוא.';return}if(routeLoading){if(batch){batchReply('elia-pdf-progress',{label:'ממתין לטעינת הקווים…'});for(let i=0;i<120&&routeLoading;i++)await new Promise(r=>setTimeout(r,500));if(routeLoading){batchReply('elia-pdf-error',{error:'טעינת הקווים לא הסתיימה'});return}}else{$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}}
   exporting=true;
   const previousSlide=document.querySelector('[data-slide].active')?.dataset.slide||'1',previousBlock=selectedBlock,previousRoute=routeSelected,previousPattern=patternIndex;
   const buttons=[$('exportPptx'),$('exportPdf'),$('nativePptx'),$('nativePdf'),$('compactPdf')];buttons.forEach(b=>b.disabled=true);
   const panel=$('workspace');panel.style.pointerEvents='none';
-  const images=[],status=$('exportStatus'),artCache=new Map();
+  const images=[],status=$('exportStatus'),artCache=new Map();const report=label=>{status.textContent=label;if(batch)batchReply('elia-pdf-progress',{label})};
   const batchPdf=batch&&!native&&window.jspdf?.jsPDF?new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:[960,540],compress:true}):null;let batchPages=0;
   const payload={project:projectKey,format,month:$('previewMonth').textContent,title:$('previewCoverTitle').textContent,details:$('previewDetailsTitle').textContent,days:$('previewWeekdays').textContent,dates:$('previewDates').textContent,hours:$('previewTimes').textContent,closures:[],routes:[]};
   const captureMap=async el=>{await settleExportMap(el);const c=await window.html2canvas(el,{scale:Math.max(2,Math.min(4,1600/el.clientWidth)),useCORS:true,backgroundColor:'#fff',logging:false,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});return c.toDataURL('image/png')};
-  const add=async(label,mapEl=null)=>{status.textContent='מכין שקופית '+((batch?batchPages:images.length)+1)+' · '+label;if(!batch||batchHtml){images.push(format==='pdf'?await captureHtmlPdfSlide(mapEl,images.length,compact,artCache):await captureExportSlide(mapEl));return}if(!batchPdf)throw Error('ספריית PDF לא נטענה');await contentArtworkReady;await exportFrame();if(mapEl)await settleExportMap(mapEl);if(!$('closureSlide').hidden)fitClosureText();if(document.fonts?.ready)await document.fonts.ready;const el=$('slide');const canvas=await window.html2canvas(el,{scale:Math.min(3,2560/el.clientWidth),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});try{if(batchPages)batchPdf.addPage([960,540],'landscape');batchPdf.addImage(canvas.toDataURL('image/jpeg',.92),'JPEG',0,0,960,540,undefined,'FAST');if(projectKey==='purple'&&batchPages>0){if(batchPages>=2){batchPdf.setFillColor(255,255,255);batchPdf.rect(115,509,30,17,'F');}batchPdf.setFont('helvetica','normal');batchPdf.setFontSize(10);batchPdf.setTextColor(48,64,64);if(batchPages===1)batchPdf.text('eliabs.com',41,521);batchPdf.text(String(batchPages+1),118,521);}batchPages++;}finally{canvas.width=canvas.height=1;}};
+  const add=async(label,mapEl=null)=>{report('מכין שקופית '+((batchHtml||!batch?images.length:batchPages)+1)+' · '+label);if(!batch||batchHtml){images.push(format==='pdf'?await captureHtmlPdfSlide(mapEl,images.length,compact,artCache):await captureExportSlide(mapEl));return}if(!batchPdf)throw Error('ספריית PDF לא נטענה');await contentArtworkReady;await exportFrame();if(mapEl)await settleExportMap(mapEl);if(!$('closureSlide').hidden)fitClosureText();if(document.fonts?.ready)await document.fonts.ready;const el=$('slide');const canvas=await window.html2canvas(el,{scale:Math.min(3,2560/el.clientWidth),useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:15000,onclone:doc=>{freezeMapTransforms(doc);doc.querySelectorAll('.leaflet-control-zoom,.leaflet-popup').forEach(n=>n.style.display='none')}});try{if(batchPages)batchPdf.addPage([960,540],'landscape');batchPdf.addImage(canvas.toDataURL('image/jpeg',.92),'JPEG',0,0,960,540,undefined,'FAST');if(projectKey==='purple'&&batchPages>0){if(batchPages>=2){batchPdf.setFillColor(255,255,255);batchPdf.rect(115,509,30,17,'F');}batchPdf.setFont('helvetica','normal');batchPdf.setFontSize(10);batchPdf.setTextColor(48,64,64);if(batchPages===1)batchPdf.text('eliabs.com',41,521);batchPdf.text(String(batchPages+1),118,521);}batchPages++;}finally{canvas.width=canvas.height=1;}};
   try{
-   status.textContent='בודק נתוני קווים לפני ייצוא…';if(routePairs.size||selectedShapes.size){if(!routeLoaded)await loadRouteSlides(true);if(!routeLoaded)throw Error($('routeStatus').textContent||'טעינת הקווים נכשלה');}
+   report('בודק נתוני קווים לפני ייצוא…');if(routePairs.size||selectedShapes.size){if(!routeLoaded)await loadRouteSlides(true);if(!routeLoaded)throw Error($('routeStatus').textContent||'טעינת הקווים נכשלה');}
    if(!native){displaySlide('1');await add('שער');
    displaySlide('2');await add('פרטי העבודות');}
    displaySlide('3');
@@ -916,7 +916,7 @@ function deviationArrows(map,group,points){
    if(routePairs.size||selectedShapes.size){
     displaySlide('routes',true);if(!routeLoaded)await loadRouteSlides(true);if(!routeLoaded)throw Error('טעינת הקווים המושפעים נכשלה');
     for(let i=0;i<routeSlides.length;i++){
-     routeSelected=i;exportPlan=null;const success=await drawRouteSlide();if(success===false||!routePatterns.length||!routeOriginalShapes.length)throw Error('לא ניתן לטעון את כל נתוני קו '+(activeRoute()?.route_short_name||''));
+     routeSelected=i;exportPlan=null;report('טוען מפה לקו '+(i+1)+' מתוך '+routeSlides.length);const success=await drawRouteSlide();if(success===false||!routePatterns.length||!routeOriginalShapes.length)throw Error('לא ניתן לטעון את כל נתוני קו '+(activeRoute()?.route_short_name||''));
      await exportFrame();routeMap.invalidateSize({pan:false});
      const savedForRoute=savedSlidePlans(activeRoute());const hasSaved=savedForRoute.length>0;
      for(let j=0;j<routePatterns.length;j++){
@@ -940,7 +940,7 @@ function deviationArrows(map,group,points){
    const fileDate=d=>String(d||'').split('-').reverse().join('.');
    const fileDates=continuous?(first===last?fileDate(first):fileDate(first)+'-'+fileDate(last)):sortedDates.length?datesText.replace(/\//g,'.'):first===last?fileDate(first):[fileDate(first),fileDate(last)].filter(Boolean).join('-');
    const name=[cleanFilePart(city),cleanFilePart(typeText),cleanFilePart(location).slice(0,110),cleanFilePart(fileDates)].filter(Boolean).join('_')||'Elia';
-   status.textContent='יוצר קובץ…';
+   report('יוצר קובץ PDF בשרת…');
    if(native){
     const r=await fetch('/api/presentation/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok)throw Error('HTTP '+r.status);
