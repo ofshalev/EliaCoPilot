@@ -64,16 +64,28 @@ function routeSchedule(p,b,e){
  const groups=[];for(const day of days.length?days:['continuous']){const h=hours(day),g=groups.at(-1);if(g&&iso(day)&&iso(g.last)&&Date.parse(day)-Date.parse(g.last)===86400000&&g.h[0]===h[0]&&g.h[1]===h[1])g.last=day;else groups.push({first:day,last:day,h})}
  return ' · '+groups.map(g=>{const d=g.first==='continuous'?'<bdi>'+esc([displayDate(val(b.dateFrom,e.dateFrom)),displayDate(val(b.dateTo,e.dateTo))].filter(Boolean).join(' – '))+'</bdi>':iso(g.first)&&iso(g.last)?compact(g.first,g.last):'<bdi>'+esc(displayDate(g.first))+'</bdi>';return d+' '+timeLabel(g.h)}).join(' | ');
 }
-function routeVariants(b,e){return [...arr(b.affectedRouteAnalysis?.data?.variants),...arr(e.eventImpactAnalysis?.data?.variants)]}
+function routeVariants(b,e){
+ const local=b.affectedRouteAnalysis?.data;
+ if(local?.status==='ready'&&Array.isArray(local.variants))return local.variants;
+ return [...arr(local?.variants),...arr(e.eventImpactAnalysis?.data?.variants)];
+}
+function activeRoutePlan(p,b,e){
+ if(!activePlanDates(p,b,e).length)return false;
+ const local=b.affectedRouteAnalysis?.data;
+ if(local?.status==='ready'&&Array.isArray(local.variants))return local.variants.some(v=>String(v.route_id)===String(p.routeId));
+ const global=e.eventImpactAnalysis?.data;
+ if(blocks(e).length===1&&global?.status==='ready'&&Array.isArray(global.variants))return global.variants.some(v=>String(v.route_id)===String(p.routeId));
+ return true;
+}
 function planOperator(p,b,e){const v=routeVariants(b,e).find(x=>String(x.route_id)===String(p.routeId))||{};return String(val(v.agency_name,p.agencyName,p.operatorName,'מפעיל לא ידוע')).trim()}
-function eventOperators(e){if(e.noTransitImpact===true)return [];return [...new Set(blocks(e).flatMap(b=>[...routeVariants(b,e).map(v=>v.agency_name),...arr(b.routeDeviations).map(p=>planOperator(p,b,e))]).filter(Boolean).map(x=>String(x).trim()))]}
-function plans(b,e,operator=''){const variants=[...arr(b.affectedRouteAnalysis?.data?.variants),...arr(e.eventImpactAnalysis?.data?.variants)];const routeLabel=p=>{const v=variants.find(x=>String(x.route_id)===String(p.routeId))||{};return String(val(v.route_short_name,p.routeShortName,p.routeNumber,p.routeId))};return arr(b.routeDeviations).filter(p=>activePlanDates(p,b,e).length&&(!operator||planOperator(p,b,e)===operator)).sort((a,b)=>routeLabel(a).localeCompare(routeLabel(b),'he',{numeric:true})).map(p=>{const v=variants.find(x=>String(x.route_id)===String(p.routeId))||{};const identity=String(v.route_desc||p.route_desc||'').match(/^(\d{5})-([123])-(.+)$/);const direction=val(identity?.[2],v.direction,p.direction,'לא ידוע');const alternative=val(identity?.[3],v.alternative,p.alternative,'לא ידועה');const route=val(v.route_short_name,p.routeShortName,p.routeNumber,p.routeId);const agency=val(v.agency_name,p.agencyName,p.operatorName);const rows=arr(p.cancelledStops).map(s=>{const a=s.alternative;const alt=a?.none===true?['אין','']:a&&(a.stop_id||a.stop_code)?stop(a):['טרם נקבעה',''];return '<tr><td>'+stop(s).join('</td><td>')+'</td><td>'+alt.join('</td><td>')+'</td></tr>'}).join('');return '<details><summary>'+list(agency,'קו '+route,'כיוון '+direction,'חלופה '+alternative)+routeSchedule(p,b,e)+'</summary>'+(p.needsReview?'<p class="warn">נדרשת בדיקה מחדש — לא לביצוע</p>':'')+mapView(b,p)+(p.drivingInstructions?'<p>'+esc(p.drivingInstructions)+'</p>':'')+(rows?'<div class="table"><table><thead><tr><th>קוד תחנה מבוטלת</th><th>שם תחנה מבוטלת</th><th>קוד תחנה חלופית</th><th>שם תחנה חלופית</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">אין תחנות מבוטלות שמורות בתוכנית זו.</p>')+'</details>'}).join('')}
+function eventOperators(e){if(e.noTransitImpact===true)return [];return [...new Set(blocks(e).flatMap(b=>[...routeVariants(b,e).map(v=>v.agency_name),...arr(b.routeDeviations).filter(p=>activeRoutePlan(p,b,e)).map(p=>planOperator(p,b,e))]).filter(Boolean).map(x=>String(x).trim()))]}
+function plans(b,e,operator=''){const variants=routeVariants(b,e);const routeLabel=p=>{const v=variants.find(x=>String(x.route_id)===String(p.routeId))||{};return String(val(v.route_short_name,p.routeShortName,p.routeNumber,p.routeId))};return arr(b.routeDeviations).filter(p=>activeRoutePlan(p,b,e)&&(!operator||planOperator(p,b,e)===operator)).sort((a,b)=>routeLabel(a).localeCompare(routeLabel(b),'he',{numeric:true})).map(p=>{const v=variants.find(x=>String(x.route_id)===String(p.routeId))||{};const identity=String(v.route_desc||p.route_desc||'').match(/^(\d{5})-([123])-(.+)$/);const direction=val(identity?.[2],v.direction,p.direction,'לא ידוע');const alternative=val(identity?.[3],v.alternative,p.alternative,'לא ידועה');const route=val(v.route_short_name,p.routeShortName,p.routeNumber,p.routeId);const agency=val(v.agency_name,p.agencyName,p.operatorName);const rows=arr(p.cancelledStops).map(s=>{const a=s.alternative;const alt=a?.none===true?['אין','']:a&&(a.stop_id||a.stop_code)?stop(a):['טרם נקבעה',''];return '<tr><td>'+stop(s).join('</td><td>')+'</td><td>'+alt.join('</td><td>')+'</td></tr>'}).join('');return '<details><summary>'+list(agency,'קו '+route,'כיוון '+direction,'חלופה '+alternative)+routeSchedule(p,b,e)+'</summary>'+(p.needsReview?'<p class="warn">נדרשת בדיקה מחדש — לא לביצוע</p>':'')+mapView(b,p)+(p.drivingInstructions?'<p>'+esc(p.drivingInstructions)+'</p>':'')+(rows?'<div class="table"><table><thead><tr><th>קוד תחנה מבוטלת</th><th>שם תחנה מבוטלת</th><th>קוד תחנה חלופית</th><th>שם תחנה חלופית</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">אין תחנות מבוטלות שמורות בתוכנית זו.</p>')+'</details>'}).join('')}
 function displayDate(day){if(day==='continuous')return 'עבודות רצופות';if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)))return String(day);const d=new Date(day+'T12:00:00Z');if(!Number.isFinite(d.getTime()))return String(day);return 'יום '+['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','שבת'][d.getUTCDay()]+' '+day.split('-').reverse().join('.');}
 function overview(e,operator=''){
  const groups=new Map();
  for(const b of blocks(e)){
- const variants=[...arr(b.affectedRouteAnalysis?.data?.variants),...arr(e.eventImpactAnalysis?.data?.variants)];
- for(const p of arr(b.routeDeviations)){
+ const variants=routeVariants(b,e);
+ for(const p of arr(b.routeDeviations).filter(p=>activeRoutePlan(p,b,e))){
  if(operator&&planOperator(p,b,e)!==operator)continue;
  const v=variants.find(x=>String(x.route_id)===String(p.routeId))||{};
  const route=val(v.route_short_name,p.routeShortName,p.routeNumber,p.routeId),agency=val(v.agency_name,p.agencyName,p.operatorName,'מפעיל לא ידוע');
