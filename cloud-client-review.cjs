@@ -217,7 +217,8 @@ function register(app,pool,user){
   const original="let events=[];\ntry{const res=await fetch('/api/events');if(!res.ok)throw Error('load');events=(await res.json()).events;}catch(e){alert('טעינת האירוע נכשלה');}";
   if(!page.includes(original))return res.sendStatus(503);
   page=page.replace(original,()=> 'let events='+safe+';');
-  const scopedQuery='event='+encodeURIComponent(String(event.id));
+  page=page.replace("try{const stored=JSON.parse(localStorage.getItem(CLOSURE_KEY));if(stored&&typeof stored==='object')records=stored}catch{}",'');
+  const scopedQuery='event='+encodeURIComponent(String(event.id)).replace(/'/g,'%27');
   page=page.replace("fetch('/api/gtfs/route-patterns?'+query)","fetch('/clients/presentation-data/route-patterns?"+scopedQuery+"&'+query)").replace("fetch('/api/gtfs/route-shapes?'+query)","fetch('/clients/presentation-data/route-shapes?"+scopedQuery+"&'+query)");
   page=page.replace("'/api/presentation/backgrounds/'+encodeURIComponent(projectKey)+'/'+n+'?v=3'","'/clients/presentation-art/'+encodeURIComponent(projectKey)+'/'+n+'?"+scopedQuery+"&v=3'");
   // Disable the editor's save action entirely in this read-only copy.
