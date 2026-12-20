@@ -73,6 +73,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 .event-card.project-b{border-color:#89552f;background:#fffdfb}
 .event-card.project-g{border-color:#238455;background:#fbfffc}
 .event-card.project-other{border-color:#94a3b8}
+#eventImpactPanel[hidden]{display:none!important}
 .event-card.nearby-event{background:#fff3bd!important;border-color:#d6aa32!important}.nearby-event-label{background:#f5dc83;color:#634600;padding:4px 9px;border-radius:6px;font-weight:bold}
 .event-heading{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .project-code{font-weight:800;font-size:15px;border-radius:7px;padding:6px 12px;min-width:36px;text-align:center;color:#fff;background:#64748b}
@@ -808,7 +809,7 @@ let eventDeviationEditor=null,eventDeviationSelection=null;
 function closeEventDeviation(){if(eventDeviationEditor){eventDeviationEditor.dispose();eventDeviationEditor=null}if(eventDeviationSelection){const {button,row,banner,label}=eventDeviationSelection;button.classList.remove('event-deviation-active');button.setAttribute('aria-pressed','false');button.textContent=label;row.classList.remove('event-deviation-active-row');banner.hidden=true;eventDeviationSelection=null}}
 function renderEventImpact(){
  closeEventDeviation();
- const host=$('eventImpactResults'),status=$('eventImpactStatus');host.replaceChildren();
+ const host=$('eventImpactResults'),status=$('eventImpactStatus');host.replaceChildren();$('eventImpactPanel').hidden=hideEventImpact();if(hideEventImpact()){status.textContent='';return}
  if(!eventImpactDraft){status.textContent='לא בוצע זיהוי משותף.';return}
  if(eventImpactDraft.timeVersion!==2||eventImpactDraft.key!==impactSignature(impactInputs())){status.textContent='פרטי החסימות השתנו. יש לבצע זיהוי מחדש.';return}
  const d={...eventImpactDraft,routes:eventImpactDraft.routes.filter(v=>!String(v?.agency_name||'').includes('תבל'))},groups=new Map();
@@ -833,7 +834,7 @@ function renderEventImpact(){
  if(!sorted.length)add(routeList,'p','לא נמצאו קווים לתכנון הסטות.');
  if(nodes.length>1)add(planning,'p','חסימות הפועלות יחד באותן שעות מתוכננות יחד לפי תאריך. פוליגונים כתומים מסמנים חסימות פעילות נוספות להקשר בלבד.').className='note';
 }
-$('analyzeEventImpact').onclick=async()=>{
+$('analyzeEventImpact').onclick=async()=>{if(hideEventImpact())return;
  if([...movementViews.values()].some(v=>v.isDrawing?.()||v.isAutoPending?.())){$('eventImpactStatus').textContent='יש לסיים את שרטוט ובדיקת הפוליגונים בכל החסימות תחילה.';return}
  const inputs=impactInputs(),key=impactSignature(inputs),seq=++eventImpactSeq,button=$('analyzeEventImpact'),status=$('eventImpactStatus');if(inputs.some(b=>b.movements.length)){status.textContent='יש להמיר את החסימות מהשיטה הקודמת לזיהוי לפי תוואים בלבד.';return}if(inputs.some(b=>!b.shapeIds.length)){status.textContent='יש לבחור תנועה אסורה אחת לפחות בכל חסימה לפני זיהוי הקווים.';return}
  const pairs=new Map(),byPair=new Map();for(const b of inputs)for(const m of b.movements){const k=impactPairKey(m);pairs.set(k,m);if(!byPair.has(k))byPair.set(k,new Set());byPair.get(k).add(b.index)}
@@ -1464,8 +1465,9 @@ function generateEventTitle(record){
  const direction=closureDirection(record);const suffix=!junction&&direction?' — '+direction:'';
  return (base+scope+suffix).trim()||'אירוע ללא מיקום';
 }
-function refreshImpactDeliverables(){$('eventImpactPanel').hidden=$('noTransitImpact').checked||otherProject();}
-$('noTransitImpact').addEventListener('change',refreshImpactDeliverables);
+function hideEventImpact(){return $('noTransitImpact').checked||otherProject()||$('nearbyEvent').checked}
+function refreshImpactDeliverables(){$('eventImpactPanel').hidden=hideEventImpact();if(hideEventImpact())closeEventDeviation();}
+$('noTransitImpact').addEventListener('change',refreshImpactDeliverables);$('nearbyEvent').addEventListener('change',refreshImpactDeliverables);
 function getForm(){const result={};for(const f of fields)result[f]=$(f).value;result.noTransitImpact=$('noTransitImpact').checked;result.nearbyEvent=$('nearbyEvent').checked;if(noRequestSection(result.segment)){result.requestNumber='';result.planNumber=result.workId.trim();}
  const choices=baseStreetOptions();
  result.street=primaryStreet();if(otherProject()){result.segment='';result.sections=[];result.city=$('city').value.trim();result.externalProject=$('externalProject').value.trim();result.nearbyEvent=true;}
@@ -1545,7 +1547,7 @@ $('eventForm').onsubmit=async e=>{
  const keepEditing=!!editing&&e.submitter?.id!=='saveAndCloseEvent';const stamp=new Date().toISOString(),savedId=editing||(crypto.randomUUID?crypto.randomUUID():'event-'+Date.now());
  if(editing){const idx=events.findIndex(x=>x.id===editing);if(idx>=0)events[idx]={...events[idx],...record,updatedAt:stamp}}
  else events.push({id:savedId,eventStatus:'מתוכנן',...record,createdAt:stamp,updatedAt:stamp});
- if(!await safeSave())return;const savedEvent=events.find(x=>x.id===savedId);if(keepEditing&&editing===savedId){const shownWeek=selectedEventWeek==='current'?currentStart:nextStart;const otherWeek=selectedEventWeek==='current'?nextStart:currentStart;if(savedEvent&&!isEventInWeek(savedEvent,shownWeek)&&isEventInWeek(savedEvent,otherWeek)){selectedEventWeek=selectedEventWeek==='current'?'next':'current';$('selectNextWeek').setAttribute('aria-pressed',String(selectedEventWeek==='next'));$('selectCurrentWeek').setAttribute('aria-pressed',String(selectedEventWeek==='current'));editorWeek=selectedEventWeek;}render();if(editing===savedId&&!$('formPanel').hidden){renderEventImpact();$('formStatus').textContent='השינויים נשמרו. ניתן להמשיך לערוך את האירוע.';const target=$('noTransitImpact').checked?$('formStatus'):$('eventImpactPanel');target.scrollIntoView({block:'start',behavior:'smooth'});return}const row=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);if(row){editEvent(savedId);$('formStatus').textContent='השינויים נשמרו.';return}}closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';$('sectionFilter').value='';$('search').value='';if(savedEvent?.noTransitImpact===true)$('showNoTransitImpact').checked=true;const shown=selectedEventWeek==='current'?currentStart:nextStart;if(savedEvent&&!isEventInWeek(savedEvent,shown)&&isEventInWeek(savedEvent,selectedEventWeek==='current'?nextStart:currentStart)){setSelectedEventWeek(selectedEventWeek==='current'?'next':'current')}else render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
+ if(!await safeSave())return;const savedEvent=events.find(x=>x.id===savedId);if(keepEditing&&editing===savedId){const shownWeek=selectedEventWeek==='current'?currentStart:nextStart;const otherWeek=selectedEventWeek==='current'?nextStart:currentStart;if(savedEvent&&!isEventInWeek(savedEvent,shownWeek)&&isEventInWeek(savedEvent,otherWeek)){selectedEventWeek=selectedEventWeek==='current'?'next':'current';$('selectNextWeek').setAttribute('aria-pressed',String(selectedEventWeek==='next'));$('selectCurrentWeek').setAttribute('aria-pressed',String(selectedEventWeek==='current'));editorWeek=selectedEventWeek;}render();if(editing===savedId&&!$('formPanel').hidden){renderEventImpact();$('formStatus').textContent='השינויים נשמרו. ניתן להמשיך לערוך את האירוע.';const target=hideEventImpact()?$('formStatus'):$('eventImpactPanel');target.scrollIntoView({block:'start',behavior:'smooth'});return}const row=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);if(row){editEvent(savedId);$('formStatus').textContent='השינויים נשמרו.';return}}closeEventEditor();$('statusFilter').value='';$('projectFilter').value='';$('sectionFilter').value='';$('search').value='';if(savedEvent?.noTransitImpact===true)$('showNoTransitImpact').checked=true;const shown=selectedEventWeek==='current'?currentStart:nextStart;if(savedEvent&&!isEventInWeek(savedEvent,shown)&&isEventInWeek(savedEvent,selectedEventWeek==='current'?nextStart:currentStart)){setSelectedEventWeek(selectedEventWeek==='current'?'next':'current')}else render();const savedCard=[...$('eventsList').children].find(el=>el.dataset.eventId===savedId);(savedCard||$('eventsList')).scrollIntoView({block:'nearest',behavior:'smooth'});
 };
 
 let inspectedEvent=null;
