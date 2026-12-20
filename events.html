@@ -541,8 +541,8 @@ function buildPolygonOnlyPanel(block){
 }
 
 function buildMovementPanel(block){
- if(otherProject()){buildPolygonOnlyPanel(block);return;}
  const existing=movementViews.get(block);if(existing){block.append(existing.panel);return}
+ if(otherProject()){buildPolygonOnlyPanel(block);return;}
  const panel=document.createElement('section');panel.className='movement-panel';const title=document.createElement('strong');title.textContent='מפת החסימה';panel.append(title);
  const tools=document.createElement('div');tools.className='movement-tools';const status=document.createElement('div');status.className='movement-status';status.setAttribute('role','status');const instructions=document.createElement('div');instructions.className='movement-status';instructions.textContent='בחרו תחנת מוצא במפה, ולאחר מכן את תחנות היעד שאליהן התנועה אסורה.';
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=label;b.onclick=fn;return b};
