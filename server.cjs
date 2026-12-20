@@ -9,6 +9,8 @@ const cloudRequests=require('./cloud-requests.cjs');
 const path=require('node:path');
 const app = express();
 app.disable('x-powered-by');
+// Retired public operators portal; preserve internal publishing and other portals.
+app.use((req,res,next)=>{if(/^\/(?:operators(?:\.html)?(?:\/|$)|api\/operators(?:\/|$))/i.test(req.path)){res.set('Cache-Control','no-store');res.set('X-Robots-Tag','noindex, nofollow');return res.status(410).type('text/plain').send('פורטל מפעילי התחבורה הציבורית אינו פעיל עוד.');}next();});
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
@@ -128,7 +130,7 @@ app.post('/api/presentation/arial-pptx',express.raw({type:'application/vnd.openx
  try{tmp=await fs.mkdtemp(path.join(os.tmpdir(),'elia-font-'));const input=path.join(tmp,'in.pptx'),output=path.join(tmp,'out.pptx');await fs.writeFile(input,req.body);await run('python',[path.join(__dirname,'arial-pptx.py'),input,output],{timeout:30000});res.type('application/vnd.openxmlformats-officedocument.presentationml.presentation').send(await fs.readFile(output));}catch(e){console.error('PPTX font normalization failed',e.message);res.sendStatus(500)}finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{})}
 });
 app.get(['/sitemanagers','/sitemanagers/today'],(req,res)=>{res.set('X-Robots-Tag','noindex, nofollow');res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline' 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js; worker-src blob: https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: blob: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src 'self' https://cdnjs.cloudflare.com; frame-src https://www.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'");res.sendFile(path.join(__dirname,'sitemanagers-today.html'));});
-app.get('/operators', (req,res)=>{res.set('X-Robots-Tag','noindex, nofollow');res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");res.sendFile(path.join(__dirname,'operators.html'));});
+
 app.get('/health',(req,res)=>res.json({status:'ok'}));
 app.get('/ready',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ready'});}catch{res.status(503).json({status:'not_ready'});}});
 app.get('/',async(req,res)=>{if(await user(req))return res.redirect('/events.html');return res.send(login());});
