@@ -300,7 +300,8 @@ function parseSchedule(value){
  function dt(d,m,y){const x=new Date(Date.UTC(+y,+m-1,+d));return x.getUTCDate()===+d&&x.getUTCMonth()===+m-1?x:null}
  const cross=v.match(/(?<![\d./])(\d{1,2})[./](\d{1,2})(?:[./](20\d{2}))?\s*([-+])\s*(\d{1,2})[./](\d{1,2})[./](20\d{2})(?!\d)/);
  let arr=[];
- if(cross){const [,d1,m1,y1,sep,d2,m2,y2]=cross;const a=dt(d1,m1,y1||(+y2-(+m1>+m2?1:0))),b=dt(d2,m2,y2);if(a&&b&&a<=b){arr=[a,b];if(sep==='-'&&b-a<=31*86400000){arr=[];for(let t=+a;t<=+b;t+=86400000)arr.push(new Date(t));}}}
+ if(full.length>1&&full.slice(1).every((x,i)=>/^\s*\+\s*$/.test(v.slice(full[i].index+full[i][0].length,x.index)))){arr=full.map(x=>dt(x[1],x[2],x[3]));}
+ else if(cross){const [,d1,m1,y1,sep,d2,m2,y2]=cross;const a=dt(d1,m1,y1||(+y2-(+m1>+m2?1:0))),b=dt(d2,m2,y2);if(a&&b&&a<=b){arr=[a,b];if(sep==='-'&&b-a<=31*86400000){arr=[];for(let t=+a;t<=+b;t+=86400000)arr.push(new Date(t));}}}
  else if(compact){arr=[...compact[1].matchAll(/\d{1,2}/g)].map(x=>dt(x[0],compact[3],compact[4]));arr.push(dt(compact[2],compact[3],compact[4]));if(compact[1].includes('-')&&!compact[1].includes('+')&&arr.length===2&&arr[0]&&arr[1]&&arr[1]>=arr[0]){const dates=[];for(let t=+arr[0];t<=+arr[1]&&dates.length<32;t+=86400000)dates.push(new Date(t));arr=dates;}}
  else if(full.length){arr=full.map(x=>dt(x[1],x[2],x[3]));if(full.length===2&&/[-–]/.test(v.slice(full[0].index+full[0][0].length,full[1].index))&&arr[1]>=arr[0]){const dates=[];for(let t=+arr[0];t<=+arr[1]&&dates.length<32;t+=86400000)dates.push(new Date(t));arr=dates;}}
  return [...new Map(arr.filter(Boolean).map(d=>[+d,d])).values()].sort((a,b)=>a-b);
@@ -431,7 +432,7 @@ function calendarDatesForSchedule(a){
  return dates.size&&dates.size<=93?[...dates].sort():null;
 }
 function planHasGeometry(p){return !!(p&&(p.planType==='shortening'?(p.exitStop||p.firstStop)&&Array.isArray(p.cancelledStops)&&p.cancelledStops.length>0:p.exitStop&&p.reentryStop&&Array.isArray(p.path)&&p.path.length>1));}
-function eventSignRows(event){
+function eventSignRows(event,{combineDates=false}={}){
  const dailyInstructions=[];
  const groups=new Map(),warnings=new Set(),excluded=new Set((event.presentationExcludedRouteIds||[]).map(String)),blocks=event.blockages?.length?event.blockages:[event];
  const src=[event.segment,event.eventTitle].filter(Boolean).join(' · ')||'אירוע';
@@ -492,10 +493,10 @@ function eventSignRows(event){
    merged.get(k).days.push(g.day);
   }
  }
- const rows=[...merged.values()].flatMap(({days,...row})=>[...new Set(days)].sort().map(day=>({...row,dates:dateLabel(day)})));
+ const rows=[...merged.values()].flatMap(({days,...row})=>{const uniqueDays=[...new Set(days)].sort();return combineDates?[{...row,dates:uniqueDays.map(dateLabel).join(' + ')}]:uniqueDays.map(day=>({...row,dates:dateLabel(day)}));});
  return {rows,dailyInstructions,warnings:[...warnings]};
 }
-async function loadEventSigns(){if(!linkedEventId)return;const panel=$('eventSignPanel'),status=$('eventSignStatus'),button=$('reloadEventSigns');panel.hidden=false;button.disabled=true;eventSignsLoaded=false;publicationEvent=null;$('publishSigns').hidden=true;status.textContent='טוען את פרטי האירוע השמורים…';try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw Error('טעינת האירועים נכשלה');const data=await r.json(),event=data.events.find(e=>e.id===linkedEventId);if(!event)throw Error('האירוע לא נמצא');if(event.eventStatus==='בוטל')throw Error('האירוע בוטל. לא נוצרו שלטים.');if(event.noTransitImpact===true)throw Error('האירוע ללא השפעה על תח״צ.');$('eventSignTitle').textContent=[event.segment,event.eventTitle].filter(Boolean).join(' · ');const result=eventSignRows(event);eventSignWarnings=result.warnings;$('date').value='';$('startTime').value=event.timeFrom||'22:00';$('endTime').value=event.timeTo||'05:00';setRows(result.rows);eventSignsLoaded=true;publicationEvent=event;$('publishSigns').hidden=!/סגול/.test(event.railLine||'');status.textContent='נטענו '+result.rows.length+' שלטים מנתוני האירוע השמורים. '+(result.warnings.length?'נדרשת השלמה / בדיקה: '+result.warnings.join(' | '):'יש לבדוק את השלטים לפני הפצה.');$('status').textContent='מקור הנתונים: האירוע השמור (ללא קריאת PDF).';}catch(e){status.textContent=e.message;setRows([])}finally{button.disabled=false}}
+async function loadEventSigns(){if(!linkedEventId)return;const panel=$('eventSignPanel'),status=$('eventSignStatus'),button=$('reloadEventSigns');panel.hidden=false;button.disabled=true;eventSignsLoaded=false;publicationEvent=null;$('publishSigns').hidden=true;status.textContent='טוען את פרטי האירוע השמורים…';try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw Error('טעינת האירועים נכשלה');const data=await r.json(),event=data.events.find(e=>e.id===linkedEventId);if(!event)throw Error('האירוע לא נמצא');if(event.eventStatus==='בוטל')throw Error('האירוע בוטל. לא נוצרו שלטים.');if(event.noTransitImpact===true)throw Error('האירוע ללא השפעה על תח״צ.');$('eventSignTitle').textContent=[event.segment,event.eventTitle].filter(Boolean).join(' · ');const result=eventSignRows(event,{combineDates:true});eventSignWarnings=result.warnings;$('date').value='';$('startTime').value=event.timeFrom||'22:00';$('endTime').value=event.timeTo||'05:00';setRows(result.rows);eventSignsLoaded=true;publicationEvent=event;$('publishSigns').hidden=!/סגול/.test(event.railLine||'');status.textContent='נטענו '+result.rows.length+' שלטים מנתוני האירוע השמורים. '+(result.warnings.length?'נדרשת השלמה / בדיקה: '+result.warnings.join(' | '):'יש לבדוק את השלטים לפני הפצה.');$('status').textContent='מקור הנתונים: האירוע השמור (ללא קריאת PDF).';}catch(e){status.textContent=e.message;setRows([])}finally{button.disabled=false}}
 function eventExportCheck(){if(!linkedEventId)return true;if(!eventSignsLoaded){alert('יש לטעון את נתוני האירוע לפני הפקה.');return false}if(!entries.length){alert('אין תחנות מבוטלות להפקה.');return false}if(entries.some(r=>String(r.detail||'').split('\n').filter(Boolean).length>2)){alert('יש לערוך או לפצל שלטים עם יותר משתי חלופות לפני הפקה.');return false}if(eventSignWarnings.length&&!confirm('נתוני האירוע כוללים פרטים הדורשים בדיקה:\n'+eventSignWarnings.join('\n')+'\nהאם בדקת והשלמת את השלטים הדרושים?'))return false;return true}
 $('reloadEventSigns').onclick=()=>{if(confirm('לטעון מחדש מהאירוע השמור ולהחליף את השלטים המוצגים?'))loadEventSigns()};
 function setRows(rows){entries=rows.map(hydrateNames);drawRows();preview()}
@@ -623,7 +624,7 @@ async function choosePublishedPresentation(){
  dialog.append(heading,details,note,select,yes,no);document.body.append(dialog);dialog.showModal();
  });
 }
-function signPageMetadata(sheets){return sheets.map((sheet,i)=>{const row=entries[Number(sheet.dataset.editorIndex)];return {page:i+1,code:String(row.code||'').trim(),name:String(row.name||lookupStopName(row.code)||''),dates:String(row.dates||$('date').value||''),start:String(row.start||$('startTime').value||''),end:String(row.end||$('endTime').value||''),routes:String(row.routes||''),alt:String(row.alt||''),altName:String(row.altName||''),detail:String(row.detail||''),daily:true}})}
+function signPageMetadata(sheets){return sheets.map((sheet,i)=>{const row=entries[Number(sheet.dataset.editorIndex)];return {page:i+1,code:String(row.code||'').trim(),name:String(row.name||lookupStopName(row.code)||''),dates:String(row.dates||$('date').value||''),start:String(row.start||$('startTime').value||''),end:String(row.end||$('endTime').value||''),routes:String(row.routes||''),alt:String(row.alt||''),altName:String(row.altName||''),detail:String(row.detail||''),daily:!linkedEventId}})}
 async function publishSignBlob(blob,p,status,pages){
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
  const d=await publicationPost('/api/operator-drafts/init',{project:'purple',week:p.week_start,filename:p.filename,size:blob.size,digest,document_type:'signage'});
