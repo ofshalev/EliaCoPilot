@@ -159,19 +159,27 @@ async function lookupCodeRemote(code){
   remoteCache.set(c,result);return result;
  }catch(err){return {status:'error',name:'',message:String(err.message||err)}}
 }
+function alternativeLineInfo(line){
+ const value=String(line||'').trim();
+ const match=value.match(/^(.*?)(?:\s*[—–-]\s*)(\d{4,5})\s*$/)||value.match(/^()(\d{4,5})$/);
+ if(!match)return null;
+ const prefix=match[1].trim(),code=match[2];
+ const heading=/^תחנה\s+חלופית(?:\s|$)/u.test(prefix);
+ const firstSeparator=prefix.match(/[—–:]|\s+-\s+/);
+ const name=(heading?(firstSeparator?prefix.slice(firstSeparator.index+firstSeparator[0].length):''):prefix).trim();
+ const hasName=!!name&&!/^(?:שם\s+תחנה\s+חסר|שם\s+חסר|לא\s+ידוע|תחנה\s+חלופית|אין\s+(?:תחנה\s+חלופית|חלופה))$/u.test(name);
+ return {code,prefix,heading,hasName};
+}
 function alternativeCodesInDetail(detail){
- return String(detail||'').split('\n').map(line=>line.match(/(?:—|–|-)\s*(\d{4,5})\s*$/)?.[1]).filter(Boolean);
+ return String(detail||'').split('\n').map(line=>alternativeLineInfo(line)?.code).filter(Boolean);
 }
 function describeAlternativeLine(line){
- const match=String(line||'').match(/^(.*?)(?:\s*[—–-]\s*)(\d{4,5})\s*$/);
- if(!match)return line;
- const prefix=match[1].trim(),code=match[2],name=lookupStopName(code);
- // The detailed field may already contain a full stop name before the code.
- // Only a bare "alternative for routes..." heading needs a name appended.
- const bareRouteHeading=/^תחנה\s+חלופית\s+לקווים?\s+[\d,\s]+$/u.test(prefix);
- if(!bareRouteHeading)return prefix+' — '+code;
- if(!name)return prefix+'\nשם תחנה חסר — '+code;
- return prefix+'\n'+name+' — '+code;
+ const info=alternativeLineInfo(line);
+ if(!info)return line;
+ const {prefix,code,heading,hasName}=info;
+ if(hasName)return prefix+' — '+code;
+ const name=lookupStopName(code)||'שם תחנה חסר';
+ return (heading?prefix.replace(/\s*[—–:]\s*(?:שם\s+תחנה\s+חסר|שם\s+חסר|לא\s+ידוע)?\s*$/u,'')+'\n':'')+name+' — '+code;
 }
 let lookupGeneration=0;
 async function autoFillStopNames(){
@@ -550,7 +558,7 @@ $('pages').addEventListener('keydown',e=>{const sign=e.target.closest('.sheet[da
 function update(){preview()}
 for(const id of ['date','startTime','endTime'])$(id).addEventListener('input',update);
 function missingStopNames(){return entries.filter(r=>r.code.trim()&&!((r.name||lookupStopName(r.code)).trim()))}
-function missingAlternativeNames(){const missing=new Set();for(const r of entries){if(r.alt&&!(r.altName||lookupStopName(r.alt)).trim())missing.add(r.alt);for(const c of alternativeCodesInDetail(r.detail))if(!lookupStopName(c))missing.add(c)}return [...missing]}
+function missingAlternativeNames(){const missing=new Set();for(const r of entries){if(String(r.detail||'').trim()){for(const line of String(r.detail).split('\n')){const info=alternativeLineInfo(line);if(info&&!info.hasName&&!lookupStopName(info.code))missing.add(info.code)}}else if(r.alt&&!(r.altName||lookupStopName(r.alt)).trim())missing.add(r.alt)}return [...missing]}
 function missingNamesAlert(){const stops=missingStopNames().map(r=>r.code);const alts=missingAlternativeNames();return [...(stops.length?['חסרים שמות לתחנות מבוטלות: '+[...new Set(stops)].join(', ')]:[]),...(alts.length?['חסרים שמות לתחנות חלופיות: '+alts.join(', ')]:[])].join('\n')}
 $('autoLookup').onclick=autoFillStopNames;
 $('make').onclick=preview;$('print').onclick=()=>{if(!eventExportCheck())return;preview();const warning=missingNamesAlert();if(warning&&!confirm(warning+'\nלהדפיס בכל זאת?'))return;window.print()};
@@ -640,7 +648,7 @@ async function exportSigns(publish=false){
  const groups=batchGroups();
  if(!groups.length){status.textContent='אין שלטים להפקה. יש לטעון PDF או להזין תחנות.';return}
  const warning=missingNamesAlert();
- if(warning&&!confirm(warning+'\nלהמשיך ליצירת ZIP?'))return;
+ if(warning&&!confirm(warning+(linkedEventId?'\nלהמשיך ליצירת PDF?':'\nלהמשיך ליצירת ZIP?')))return;
  button.disabled=publishButton.disabled=true;
  try{
   let target=null;if(publish){if(!publicationEvent||!linkedEventId||groups.length!==1||groups[0].id!=='event-'+linkedEventId)throw Error('יש לטעון את שלטי האירוע בלבד');target=await choosePublishedPresentation();if(!target)return;if(!confirm('התקבל אישור ארגוני לפרסום השלטים באינטרנט עבור '+target.filename+'?'))return;}
