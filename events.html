@@ -307,13 +307,13 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div class="project-fields full" dir="rtl">
  <div class="project-line-field"><label for="railLine">קו / פרויקט</label><select id="railLine"><option value="">בחר קו</option><option>הקו הסגול</option><option>הקו החום</option><option>הקו הירוק</option><option>אחר</option></select></div>
  <div class="project-segment-field"><label for="segment">מקטע</label><select id="segment" required><option value="">בחר מקטע</option></select></div>
- <div class="project-city-display"><span class="field-caption">עיר</span><strong id="cityDisplay">תיקבע לפי המקטע</strong><input id="city" type="hidden" value=""></div>
+ <div class="project-city-display"><span class="field-caption">עיר</span><strong id="cityDisplay">תיקבע לפי המקטע</strong><input id="city" type="hidden" value="" aria-label="עיר" placeholder="הקלד עיר"></div>
  </div>
  <div class="primary-blockage full"><div class="extra-heading"><strong>חסימה 1</strong><button type="button" class="danger" id="removePrimaryBlockage" hidden>הסר חסימה</button></div><div class="blockage-schedule-head"></div><div class="location-row">
  <div class="location-type-field"><label for="locationType">סוג מיקום</label><select id="locationType"><option value="רחוב">רחוב</option><option value="צומת">צומת</option></select></div>
  <div id="streetChoiceWrap" class="location-street-field"><label for="streetChoice">בחר רחוב לפי מקטע</label><select id="streetChoice"><option value="">בחר מקטע תחילה</option></select></div>
  <div id="fixedStreetWrap" class="fixed-street location-street-field" hidden><span class="field-caption">רחוב</span><strong id="fixedStreetDisplay"></strong></div>
- <input id="street" type="hidden">
+ <input id="street" type="hidden"><div id="freeStreetWrap" class="location-street-field" hidden><label for="freeStreet">רחוב</label><input id="freeStreet" placeholder="הקלד שם רחוב"></div>
  <div id="junctionCrossWrap" class="junction-cross" hidden><div id="crossStreetList" class="cross-street-list"></div><button type="button" id="addCrossStreet" class="alt add-cross" title="הוסף רחוב חוצה" aria-label="הוסף רחוב חוצה">+</button></div>
  <div id="unmappedStreetWrap" class="location-street-field" hidden><span class="field-caption">רחוב</span><strong>טרם הוגדר למקטע</strong><p class="hint">יש להוסיף שיוך רחוב למקטע לפני שמירת האירוע.</p></div>
  <div id="streetBoundsWrap">
@@ -442,11 +442,15 @@ function resetCrossStreets(values=[]){
  $('crossStreetList').replaceChildren();
  for(const value of values.length?values:[''])addCrossStreet(value);
 }
+function otherProject(){return $('railLine').value==='אחר'}
+function primaryStreet(){const options=baseStreetOptions();return otherProject()?$('freeStreet').value.trim():options.length===1?options[0]:$('streetChoice').value}
 function baseStreetOptions(){return SEGMENT_STREETS[$('segment').value]||[]}
 function updateStreetChoices(preserve=false){
  const select=$('streetChoice'),options=baseStreetOptions();
  const junction=$('locationType').value==='צומת',fixed=options.length===1,multiple=options.length>1;
  const existing=$('street').value,previousChoice=select.value;
+ $('freeStreetWrap').hidden=!otherProject();$('freeStreet').required=otherProject();
+ if(otherProject()){$('streetChoiceWrap').hidden=true;$('fixedStreetWrap').hidden=true;$('unmappedStreetWrap').hidden=true;$('streetBoundsWrap').hidden=junction;$('junctionCrossWrap').hidden=!junction;$('freeStreet').value=preserve?existing:'';$('street').value=$('freeStreet').value;if(junction&&!$('crossStreetList').children.length)resetCrossStreets();return;}
  select.replaceChildren();
  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='בחר רחוב';select.append(placeholder);
  for(const name of options){const o=document.createElement('option');o.value=name;o.textContent=name;select.append(o)}
@@ -464,6 +468,7 @@ function updateStreetChoices(preserve=false){
  }else $('street').value='';
  if(junction&&!$('crossStreetList').children.length)resetCrossStreets();
 }
+$('freeStreet').addEventListener('input',()=>{$('street').value=$('freeStreet').value});
 $('streetChoice').addEventListener('change',()=>{$('street').value=$('streetChoice').value});
 $('addCrossStreet').addEventListener('click',()=>addCrossStreet().focus());
 function showCity(value){
@@ -473,7 +478,7 @@ function showCity(value){
 }
 function applySegmentCity(){showCity(cityForSegment($('segment').value));}
 function updateSegments(){
- const list=$('segment'),prior=list.value;list.replaceChildren();
+ const list=$('segment'),prior=list.value;list.replaceChildren();const other=otherProject();list.closest('.project-segment-field').hidden=other;list.required=!other;list.disabled=other;$('city').type=other?'text':'hidden';$('city').required=other;$('cityDisplay').hidden=other;
  const blank=document.createElement('option');blank.value='';blank.textContent='בחר מקטע';list.append(blank);
  for(const code of LINE_SEGMENTS[$('railLine').value]||[]){
   const option=document.createElement('option');option.value=code;option.textContent=code;list.append(option);
@@ -1107,7 +1112,7 @@ function multiBlockageTitle(blockages){
  }
  return [...titles.values()].join(' · ')||'חסימות ('+blockages.length+')';
 }
-function primaryBlockage(){const junction=$('locationType').value==='צומת',options=baseStreetOptions();return {locationType:$('locationType').value,street:options.length===1?options[0]:$('streetChoice').value,fromStreet:junction?'':$('fromStreet').value.trim(),toStreet:junction?'':$('toStreet').value.trim(),crossStreets:junction?crossStreetValues():[],direction:junction?'':$('bothDirections').value,bothDirections:!junction&&$('bothDirections').value==='בשני הכיוונים'}}
+function primaryBlockage(){const junction=$('locationType').value==='צומת',options=baseStreetOptions();return {locationType:$('locationType').value,street:primaryStreet(),fromStreet:junction?'':$('fromStreet').value.trim(),toStreet:junction?'':$('toStreet').value.trim(),crossStreets:junction?crossStreetValues():[],direction:junction?'':$('bothDirections').value,bothDirections:!junction&&$('bothDirections').value==='בשני הכיוונים'}}
 function extraBlockageData(section){const junction=section.querySelector('.extra-type').value==='צומת';return {sourceSegment:section.dataset.sourceSegment||$('segment').value,sourceEventId:section.dataset.sourceEventId||'',requestNumber:section.dataset.requestNumber||'',planNumber:section.dataset.planNumber||'',locationType:junction?'צומת':'רחוב',street:section.querySelector('.extra-street').value,fromStreet:junction?'':section.querySelector('.extra-from').value.trim(),toStreet:junction?'':section.querySelector('.extra-to').value.trim(),direction:junction?'':section.querySelector('.extra-both select').value,bothDirections:!junction&&section.querySelector('.extra-both select').value==='בשני הכיוונים',crossStreets:junction?[...section.querySelectorAll('.extra-crosses input')].map(x=>x.value.trim()):[]}}
 function refreshPrimaryRemoval(){
  const button=$('removePrimaryBlockage');
@@ -1162,12 +1167,13 @@ function makeExtraBlockage(initial={}){
  const row=document.createElement('div');row.className='extra-row';section.append(row);
  function labeled(title,control){const label=document.createElement('label');label.textContent=title;label.append(control);row.append(label);return label}
  const type=document.createElement('select');type.className='extra-type';for(const value of ['רחוב','צומת']){const op=document.createElement('option');op.value=value;op.textContent=value;type.append(op)}type.value=b.locationType;labeled('סוג מיקום',type);
- const street=document.createElement('select');street.className='extra-street';section.dataset.sourceSegment=b.sourceSegment||$('segment').value;section.dataset.sourceEventId=b.sourceEventId||'';section.dataset.requestNumber=b.requestNumber||'';section.dataset.planNumber=b.planNumber||'';const options=[...new Set([...(SEGMENT_STREETS[section.dataset.sourceSegment]||[]),...(b.street?[b.street]:[])])];
+ const street=document.createElement(otherProject()?'input':'select');street.className='extra-street';section.dataset.sourceSegment=b.sourceSegment||$('segment').value;section.dataset.sourceEventId=b.sourceEventId||'';section.dataset.requestNumber=b.requestNumber||'';section.dataset.planNumber=b.planNumber||'';const options=[...new Set([...(SEGMENT_STREETS[section.dataset.sourceSegment]||[]),...(b.street?[b.street]:[])])];
+ if(otherProject()){street.placeholder='הקלד שם רחוב';street.value=b.street||'';street.required=true;labeled('רחוב',street)}else{
  if(options.length!==1){const op=document.createElement('option');op.value='';op.textContent='בחר רחוב';street.append(op)}
  options.forEach(value=>{const op=document.createElement('option');op.value=value;op.textContent=value;street.append(op)});
  street.value=options.includes(b.street)?b.street:options.length===1?options[0]:'';
  const streetLabel=labeled(options.length===1?'רחוב':'בחר רחוב לפי מקטע',street);
- if(options.length===1){streetLabel.classList.add('extra-fixed-street');street.hidden=true;const fixed=document.createElement('strong');fixed.textContent=options[0];streetLabel.append(fixed)}
+ if(options.length===1){streetLabel.classList.add('extra-fixed-street');street.hidden=true;const fixed=document.createElement('strong');fixed.textContent=options[0];streetLabel.append(fixed)}}
  const from=document.createElement('input');from.className='extra-from';from.value=b.fromStreet;from.placeholder='רחוב / צומת התחלה';const fromLabel=labeled('מ:',from);
  const to=document.createElement('input');to.className='extra-to';to.value=b.toStreet;to.placeholder='רחוב / צומת סיום';const toLabel=labeled('עד:',to);
  const both=document.createElement('label');both.className='extra-both';const check=document.createElement('select');for(const d of closureDirections)check.append(new Option(d||'לא צוין',d));check.value=closureDirection(b);both.append(document.createTextNode('כיוון'),check);row.append(both);
@@ -1442,7 +1448,7 @@ function refreshImpactDeliverables(){$('eventImpactPanel').hidden=$('noTransitIm
 $('noTransitImpact').addEventListener('change',refreshImpactDeliverables);
 function getForm(){const result={};for(const f of fields)result[f]=$(f).value;result.noTransitImpact=$('noTransitImpact').checked;result.nearbyEvent=$('nearbyEvent').checked;if(noRequestSection(result.segment)){result.requestNumber='';result.planNumber=result.workId.trim();}
  const choices=baseStreetOptions();
- result.street=choices.length===1?choices[0]:$('streetChoice').value;
+ result.street=primaryStreet();if(otherProject()){result.segment='';result.sections=[];result.city=$('city').value.trim();}
  result.crossStreets=result.locationType==='צומת'?crossStreetValues().filter(Boolean):[];
  result.fromStreet=$('locationType').value==='רחוב'?$('fromStreet').value.trim():'';
  result.toStreet=$('locationType').value==='רחוב'?$('toStreet').value.trim():'';
@@ -1455,7 +1461,7 @@ function getForm(){const result={};for(const f of fields)result[f]=$(f).value;re
  result.blockages.forEach((b,i)=>{Object.assign(b,scheduleDrafts.get(blocks[i])||workScheduleFromLegacy());const range=scheduleDatesOf(b);b.dateFrom=range.from;b.dateTo=range.to;b.forbiddenMovements=cleanMovements(movementDrafts.get(blocks[i]));b.sitePolygon=cleanSitePolygon(polygonDrafts.get(blocks[i]));b.polygonAuto=structuredClone(polygonAutoDrafts.get(blocks[i])||null);b.shapeMovements=structuredClone(shapeDrafts.get(blocks[i])||null);b.routeDeviations=structuredClone(deviationDrafts.get(blocks[i])||[]);b.affectedRouteAnalysis=structuredClone(affectedRouteDrafts.get(blocks[i])||null);if(b.affectedRouteAnalysis&&(b.affectedRouteAnalysis.data?.timeMethod!=='stop_brackets_v2'||JSON.stringify(b.affectedRouteAnalysis.data.windows)!==JSON.stringify(impactWindows({schedule:b}))))b.affectedRouteAnalysis=null;});
  result.routeDateOverrides=structuredClone(routeDateOverridesDraft);
  result.eventImpactAnalysis=eventImpactDraft?.key===impactSignature(impactInputs())?structuredClone(eventImpactDraft):null;
- const prior=events.find(e=>e.id===editing);if(prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?($('mergedTitleInput').value.trim()||suggestMergedTitle(result.blockages)):result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
+ const prior=events.find(e=>e.id===editing);if(!otherProject()&&prior?.sections?.length>1)result.sections=[...new Set(result.blockages.map(b=>b.sourceSegment||result.segment))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));result.eventTitle=prior?.mergedTitle&&result.blockages.length>1?($('mergedTitleInput').value.trim()||suggestMergedTitle(result.blockages)):result.blockages.length>1?multiBlockageTitle(result.blockages):generateEventTitle(result);
  if(prior?.mergedTitle)result.mergedTitle=result.blockages.length>1?result.eventTitle:'';
  const ranges=result.blockages.map(scheduleDatesOf).filter(r=>r.from&&r.to);
  result.dateFrom=ranges.length?ranges.map(r=>r.from).sort()[0]:'';
@@ -1484,7 +1490,7 @@ function putForm(record){
  const baseOptions=SEGMENT_STREETS[record.segment]||[];
  const oldName=(record.street||'').replace(/^חסימת צומת\s*/,'');
  const matched=baseOptions.find(name=>oldName===name||oldName.startsWith(name+' ')||oldName.startsWith(name+' /'));
- $('street').value=matched||'';
+ $('street').value=otherProject()?oldName:matched||'';
  updateLocationType();updateStreetChoices(true);
  const crosses=Array.isArray(record.crossStreets)?record.crossStreets:
   $('locationType').value==='צומת'?(matched?oldName.slice(matched.length):oldName).split('/').map(x=>x.trim()).filter(Boolean):[];
@@ -1508,8 +1514,9 @@ $('eventForm').onsubmit=async e=>{
    $('formStatus').textContent='מועד הסיום בחסימה '+(i+1)+' חייב להיות מאוחר ממועד ההתחלה';return;
   }
  }
- if(!record.segment){$('formStatus').textContent='יש לבחור מקטע';return}
- if(!(SEGMENT_STREETS[record.segment]||[]).length){$('formStatus').textContent='לא הוגדר רחוב למקטע הזה. יש להוסיף שיוך לפני יצירת האירוע.';return}
+ if(record.railLine==='אחר'&&!record.city.trim()){$('formStatus').textContent='יש להזין עיר';return}
+ if(record.railLine!=='אחר'&&!record.segment){$('formStatus').textContent='יש לבחור מקטע';return}
+ if(record.railLine!=='אחר'&&!(SEGMENT_STREETS[record.segment]||[]).length){$('formStatus').textContent='לא הוגדר רחוב למקטע הזה. יש להוסיף שיוך לפני יצירת האירוע.';return}
  if(!record.street.trim()){$('formStatus').textContent='יש לבחור רחוב מהרשימה';return}
  if(record.locationType==='צומת'&&!record.crossStreets.length){$('formStatus').textContent='יש להזין לפחות רחוב חוצה אחד';return}
  if(record.locationType==='צומת'&&crossStreetValues().some(x=>!x)){$('formStatus').textContent='יש למלא או להסיר שדה רחוב חוצה ריק';return}
