@@ -357,7 +357,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
  <div><label for="sectionFilter">מקטע</label><select id="sectionFilter"><option value="">כל המקטעים</option></select></div><div><label for="statusFilter">סטטוס</label><select id="statusFilter"><option value="">כל הסטטוסים</option><option>מתוכנן</option><option>בטיפול</option><option>ממתין לאישור</option><option>מאושר</option><option>בוטל</option><option>הושלם</option></select></div>
  <div><label for="treatmentFilter">טיפול באירוע</label><select id="treatmentFilter"><option value="">כל האירועים</option><option value="complete">100% בלבד</option><option value="incomplete">פחות מ-100%</option></select></div><div><label for="eventSort">מיון לפי</label><select id="eventSort"><option value="default">פרויקט ומקטע</option><option value="progressAsc">טיפול באירוע — מהנמוך לגבוה</option><option value="progressDesc">טיפול באירוע — מהגבוה לנמוך</option><option value="lastUpdated">עדכון אחרון</option></select></div><div><label for="search">חיפוש חופשי</label><input id="search" placeholder="אירוע, מקטע, מיקום..."></div>
  </div>
- <div class="event-copy-toolbar"><button type="button" class="alt" id="bulkSignage">הפקת שלטים מרוכזת</button><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="prepareExcelRows" hidden disabled>הכן שורות לאקסל</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
+ <div class="event-copy-toolbar"><button type="button" class="alt" id="sectionCancelledMap" disabled>מפת תחנות מבוטלות</button><button type="button" class="alt" id="bulkSignage">הפקת שלטים מרוכזת</button><button type="button" class="alt" id="toggleEventSelection" aria-pressed="false">סמן אירועים</button><label id="selectVisibleEventsLabel" hidden><input type="checkbox" id="selectVisibleEvents"> בחר את כל האירועים המוצגים</label><button type="button" class="alt" id="copyEventDetails" hidden disabled>העתק פרטי אירועים (0)</button><button type="button" class="alt" id="prepareExcelRows" hidden disabled>הכן שורות לאקסל</button><button type="button" class="alt" id="mergeSelectedEvents" hidden disabled>מזג אירועים</button><button type="button" class="alt" id="clearEventSelection" hidden>נקה בחירה</button><span id="eventCopyStatus" role="status" class="note"></span></div><div id="eventsList" class="events-list"></div>
 </section>
 </main>
 <script>
@@ -2009,6 +2009,7 @@ async function loadEventContacts(){try{const r=await fetch('/api/contacts',{cach
 
 function render(){
  refreshSectionFilter();
+ scmRefresh();
  const firstDay=selectedEventWeek==='next'?nextStart:currentStart;
  const targetWeek=weekNumber(firstDay);
 
@@ -2208,6 +2209,76 @@ function initSiteImport(){
  $('discardSiteEvents').onclick=()=>{if(!confirm('לבטל את טיוטות הייבוא?'))return;localStorage.removeItem(SITE_PENDING_KEY);pendingSiteImport=null;panel.hidden=true};
  if(location.search.includes('reviewSiteImport=1'))panel.scrollIntoView({block:'start'});
 }
+
+
+const sectionCancelledDialog=document.createElement('dialog');
+sectionCancelledDialog.style.cssText='width:min(1000px,94vw);max-height:90vh;border:1px solid #bac8d5;border-radius:12px;padding:16px;box-sizing:border-box;direction:rtl';
+sectionCancelledDialog.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="scmTitle"></h2><button type="button" id="scmClose">סגור</button></div><p id="scmStatus" role="status"></p><div id="scmMap" style="height:min(52vh,480px);min-height:220px;direction:ltr;background:#edf2f6"></div><p><button type="button" id="scmDownload" disabled>הורד מפה (PNG)</button></p><div id="scmList" style="max-height:20vh;overflow:auto"></div>';
+document.body.append(sectionCancelledDialog);
+const scm=id=>sectionCancelledDialog.querySelector('#'+id);
+let scmMap=null,scmTiles=null,scmSnapshot=null,scmGeneration=0;
+function scmReset(){scmGeneration++;if(scmMap)scmMap.remove();scmMap=null;scmTiles=null;scmSnapshot=null;scm('scmDownload').disabled=true}
+sectionCancelledDialog.addEventListener('close',scmReset);
+scm('scmClose').onclick=()=>sectionCancelledDialog.close();
+function scmCollect(section,week){
+ const last=dayPlus(week,6),stops=new Map(),project=$('projectFilter').value;
+ for(const e of events){
+  if(e.eventStatus==='בוטל'||e.noTransitImpact===true||!eventSections(e).includes(section)||!isEventInWeek(e,week)||(project&&e.railLine!==project))continue;
+  for(const b of eventBlockages(e)){
+   const schedule=scheduleForBlockage(b,e);
+   const continuous=schedule.workType==='עבודות רצופות';
+   const dates=Array.isArray(schedule.selectedDates)?schedule.selectedDates:[];
+   if(continuous?!(schedule.dateFrom&&schedule.dateTo&&schedule.dateFrom<=last&&schedule.dateTo>=week):!dates.some(d=>d>=week&&d<=last))continue;
+   for(const p of Array.isArray(b.routeDeviations)?b.routeDeviations:[]){
+    if(Array.isArray(p.planDates)&&p.planDates.length&&!p.planDates.some(d=>d==='continuous'||(d>=week&&d<=last)))continue;
+    for(const st of Array.isArray(p.cancelledStops)?p.cancelledStops:[]){
+     const code=String(st.stop_code||st.stop_id||'').trim();if(!code)continue;
+     const lat=Number(st.stop_lat),lon=Number(st.stop_lon);
+     const valid=st.stop_lat!=null&&st.stop_lon!=null&&String(st.stop_lat).trim()!==''&&String(st.stop_lon).trim()!==''&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!(lat===0&&lon===0);
+     const old=stops.get(code),review=!!p.needsReview||e.eventStatus!=='מאושר';
+     if(!old)stops.set(code,{code,name:String(st.stop_name||''),lat,lon,valid,review});
+     else{old.review=old.review&&review;if(!old.valid&&valid)Object.assign(old,{lat,lon,valid});if(!old.name)old.name=String(st.stop_name||'')}
+    }
+   }
+  }
+ }
+ return [...stops.values()].sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+}
+function scmRefresh(){const section=$('sectionFilter').value;const button=$('sectionCancelledMap');button.disabled=!section;button.title=section?'מפת כל התחנות המבוטלות במקטע בשבוע הנבחר':'יש לבחור מקטע תחילה';if(sectionCancelledDialog.open)sectionCancelledDialog.close()}
+$('sectionCancelledMap').onclick=()=>{
+ const section=$('sectionFilter').value,week=selectedEventWeek==='next'?nextStart:currentStart;if(!section)return;
+ scmReset();const stops=scmCollect(section,week),valid=stops.filter(p=>p.valid);
+ scmSnapshot={section,week,stops};scm('scmTitle').textContent='תחנות מבוטלות · '+section+' · שבוע '+weekNumber(week);
+ scm('scmStatus').textContent=stops.length+' תחנות · '+valid.length+' עם מיקום · '+stops.filter(p=>p.review).length+' בתכנון / לבדיקה'+(stops.length!==valid.length?' · תחנות ללא מיקום מופיעות ברשימה בלבד':'');
+ scm('scmList').replaceChildren();
+ stops.forEach((p,i)=>{const row=document.createElement('div');row.textContent=(i+1)+'. '+p.code+' · '+p.name+(p.review?' · בתכנון / לבדיקה':'')+(p.valid?'':' · מיקום לא זמין');scm('scmList').append(row)});
+ scm('scmMap').hidden=!valid.length||!window.L;sectionCancelledDialog.showModal();
+ if(!valid.length||!window.L)return;
+ scmMap=L.map(scm('scmMap'));scmMap.attributionControl.setPrefix(false);
+ scmTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'© OpenStreetMap contributors'}).addTo(scmMap);
+ for(const p of valid){const label=document.createElement('span');label.textContent=p.code;L.circleMarker([p.lat,p.lon],{radius:8,color:'#fff',weight:2,fillColor:p.review?'#b87516':'#b4232b',fillOpacity:1}).addTo(scmMap).bindTooltip(label,{permanent:true,direction:'top'})}
+ scmMap.invalidateSize();scmMap.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[42,42],maxZoom:17,animate:false});scm('scmDownload').disabled=false;
+};
+scm('scmDownload').onclick=async()=>{
+ const map=scmMap,snapshot=scmSnapshot,generation=scmGeneration,button=scm('scmDownload'),status=scm('scmStatus');if(!map||!snapshot||!scmTiles)return;button.disabled=true;
+ try{
+  const valid=snapshot.stops.filter(p=>p.valid);map.stop();map.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[42,42],maxZoom:17,animate:false});status.textContent='מכין מפה…';
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const end=Date.now()+10000;while(generation===scmGeneration&&scmTiles?.isLoading()&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,100));
+  if(generation!==scmGeneration)return;
+  if(scmTiles.isLoading())throw Error('טעינת המפה לא הסתיימה');
+  const node=scm('scmMap'),bounds=node.getBoundingClientRect(),w=Math.round(bounds.width),h=Math.round(bounds.height);
+  const tiles=[...node.querySelectorAll('.leaflet-tile')].filter(img=>{const b=img.getBoundingClientRect();return b.right>bounds.left&&b.left<bounds.right&&b.bottom>bounds.top&&b.top<bounds.bottom});
+  const loaded=tiles.filter(img=>img.classList.contains('leaflet-tile-loaded')&&img.complete&&img.naturalWidth>0);if(!loaded.length||loaded.length!==tiles.length)throw Error('חלק מאריחי המפה לא נטענו');
+  const canvas=document.createElement('canvas'),header=90,line=26,footer=44;canvas.width=w*2;canvas.height=(header+h+footer+snapshot.stops.length*line)*2;
+  const ctx=canvas.getContext('2d');ctx.scale(2,2);ctx.fillStyle='white';ctx.fillRect(0,0,w,canvas.height/2);ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='#243746';ctx.font='bold 20px Arial';ctx.fillText('תחנות מבוטלות · '+snapshot.section,w-14,27,w-28);ctx.font='14px Arial';ctx.fillText('שבוע '+weekNumber(snapshot.week)+' · '+snapshot.week+' · '+snapshot.stops.length+' תחנות',w-14,50,w-28);ctx.fillText('אדום: מאושר · כתום: בתכנון / לבדיקה',w-14,73,w-28);
+  ctx.save();ctx.beginPath();ctx.rect(0,header,w,h);ctx.clip();for(const img of loaded){const b=img.getBoundingClientRect();ctx.drawImage(img,b.left-bounds.left,header+b.top-bounds.top,b.width,b.height)}
+  valid.forEach(p=>{const pt=map.latLngToContainerPoint([p.lat,p.lon]),x=pt.x,y=header+pt.y;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fillStyle=p.review?'#b87516':'#b4232b';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();ctx.direction='ltr';ctx.textAlign='center';ctx.font='bold 11px Arial';ctx.fillStyle='white';ctx.fillText(String(snapshot.stops.indexOf(p)+1),x,y+4)});
+  ctx.restore();ctx.fillStyle='#243746';ctx.direction='ltr';ctx.textAlign='left';ctx.font='12px Arial';ctx.fillText('© OpenStreetMap contributors',10,header+h+18);ctx.direction='rtl';ctx.textAlign='right';ctx.font='14px Arial';snapshot.stops.forEach((p,i)=>ctx.fillText((i+1)+'. '+p.code+' · '+p.name+(p.review?' · בתכנון / לבדיקה':'')+(p.valid?'':' · מיקום לא זמין'),w-14,header+h+footer+i*line,w-28));
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('יצירת קובץ נכשלה');if(generation!==scmGeneration)return;
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='תחנות_מבוטלות_'+snapshot.section.replace(/[^a-zA-Z0-9._-]/g,'_')+'_'+snapshot.week+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='המפה הוכנה להורדה';
+ }catch(e){if(generation===scmGeneration)status.textContent='הורדה נכשלה: '+e.message+'. נסו שוב.'}finally{if(generation===scmGeneration)button.disabled=false}
+};
 
 loadEventContacts();
 loadCloud().then(()=>{const id=new URLSearchParams(location.search).get('event');const target=id&&events.find(e=>e.id===id);if(target){if(!isEventInWeek(target,nextStart)&&isEventInWeek(target,currentStart))selectedEventWeek='current';$('selectNextWeek').setAttribute('aria-pressed',String(selectedEventWeek==='next'));$('selectCurrentWeek').setAttribute('aria-pressed',String(selectedEventWeek==='current'));if(target.noTransitImpact)$('showNoTransitImpact').checked=true;}render();initSiteImport();if(target){const row=[...$('eventsList').children].find(el=>el.dataset.eventId===id);if(row)inspectEvent(id);else alert('האירוע אינו בשבוע הנוכחי או הבא');}else if(id)alert('האירוע לא נמצא');}).catch(()=>alert('טעינת האירועים נכשלה. יש לרענן את הדף.'));
