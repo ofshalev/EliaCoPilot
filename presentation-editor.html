@@ -847,6 +847,31 @@ function deviationArrows(map,group,points){
    return {image:canvas.toDataURL('image/png'),fields,...(table?{table}:{})};
   }finally{nodes.forEach(n=>delete n.dataset.exportText)}
  }
+ // Print artwork as image content, independent of Chrome's background-graphics preference.
+ async function embedPrintArtwork(clone,compact,artCache,maxWidth,maxHeight,quality){
+  const frameIds={coverSlide:'1',detailsSlide:'2',closureSlide:'3',routeSlide:'4',summarySlide:'4'};
+  const active=[...clone.children].filter(n=>frameIds[n.id]&&!n.hidden&&n.style.display!=='none');
+  if(active.length!==1)throw Error('לא נמצאה שקופית פעילה לייצוא');
+  const node=active[0],number=frameIds[node.id],images=await contentArtworkReady;
+  const url=images[number]||currentBackgrounds()?.assets?.[projectKey]?.[number];
+  if(!url)throw Error('רקע חסר בשקופית '+number+' — רעננו את הדף ונסו שוב');
+  const key=JSON.stringify([url,compact,maxWidth,maxHeight,quality]);
+  if(!artCache.has(key)){
+   const img=new Image();img.src=url;await img.decode();
+   if(!img.naturalWidth||!img.naturalHeight)throw Error('רקע לא תקין בשקופית '+number);
+   const canvas=document.createElement('canvas');
+   const scale=compact?Math.min(1,maxWidth/img.naturalWidth,maxHeight/img.naturalHeight):1;
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   artCache.set(key,compact?canvas.toDataURL('image/jpeg',quality):canvas.toDataURL('image/png'));canvas.width=canvas.height=1;
+  }
+  const art=document.createElement('img');art.src=artCache.get(key);art.alt='';art.setAttribute('aria-hidden','true');
+  art.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none;display:block;max-width:none;max-height:none;margin:0;padding:0;border:0';
+  node.style.setProperty('background-image','none','important');
+  if(node.style.position==='static')node.style.position='relative';
+  node.style.setProperty('isolation','isolate');node.style.setProperty('z-index','0');
+  node.prepend(art);await art.decode();
+ }
  async function captureDevCompactPdfSlide(mapEl,index,compact=false,artCache=new Map()){
  await contentArtworkReady;await exportFrame();if(mapEl)await settleExportMap(mapEl);if(!$('closureSlide').hidden)fitClosureText();if(document.fonts?.ready)await document.fonts.ready;
  const el=$('slide'),rect=el.getBoundingClientRect();const clone=el.cloneNode(true);
@@ -862,7 +887,7 @@ function deviationArrows(map,group,points){
  // Hidden slide frames may contain stale Leaflet tiles or revoked blob URLs; never transfer them to the print document.
  for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
  for(const img of clone.querySelectorAll('img')){if(img.closest('[hidden]')){img.remove();continue;}if(!img.getAttribute('src')){img.remove();continue;}}
- if(compact){for(const node of [clone,...clone.querySelectorAll('*')]){const bg=node.style.backgroundImage;const match=bg.match(/^url\(["']?(.*?)["']?\)$/);if(!match||!match[1].includes('/api/presentation/backgrounds/'))continue;const url=match[1];if(!artCache.has(url)){const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');const scale=Math.min(1,1600/img.naturalWidth,900/img.naturalHeight);canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);artCache.set(url,canvas.toDataURL('image/jpeg',.82));canvas.width=canvas.height=1;}node.style.backgroundImage='url("'+artCache.get(url)+'")';}} 
+  await embedPrintArtwork(clone,compact,artCache,1600,900,.82);
  return {html:clone.outerHTML,width:rect.width,height:rect.height};
  }
  function printDevCompactPdfLocally(pages,name){
@@ -886,7 +911,7 @@ function deviationArrows(map,group,points){
  // Hidden slide frames may contain stale Leaflet tiles or revoked blob URLs; never transfer them to the print document.
  for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
  for(const img of clone.querySelectorAll('img')){if(img.closest('[hidden]')){img.remove();continue;}if(!img.getAttribute('src')){img.remove();continue;}}
- if(compact){for(const node of [clone,...clone.querySelectorAll('*')]){const bg=node.style.backgroundImage;const match=bg.match(/^url\(["']?(.*?)["']?\)$/);if(!match||!match[1].includes('/api/presentation/backgrounds/'))continue;const url=match[1];if(!artCache.has(url)){const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');const scale=Math.min(1,960/img.naturalWidth,540/img.naturalHeight);canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);artCache.set(url,canvas.toDataURL('image/jpeg',.68));canvas.width=canvas.height=1;}const art=document.createElement('img');art.src=artCache.get(url);art.alt='';art.setAttribute('aria-hidden','true');art.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none;display:block';node.style.setProperty('background-image','none','important');if(node.style.position==='static')node.style.position='relative';node.style.zIndex='0';node.prepend(art);}} 
+  await embedPrintArtwork(clone,compact,artCache,960,540,.68);
  const expected=verified?[...clone.querySelectorAll('td,th,.route-instructions,.route-slide-head,.slide-title,.closure-description-label,.details-day-dates,.details-hours')].filter(n=>!n.closest('[hidden]')&&n.style.display!=='none').map(n=>n.textContent.trim()).filter(Boolean):undefined;return {html:clone.outerHTML,width:rect.width,height:rect.height,...(verified?{expected}:{})};
  }
  function printHtmlPdfLocally(pages,name,compact=false){
