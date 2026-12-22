@@ -872,6 +872,27 @@ function deviationArrows(map,group,points){
   node.style.setProperty('isolation','isolate');node.style.setProperty('z-index','0');
   node.prepend(art);await art.decode();
  }
+ // Embed colored table cells as ordinary foreground images, so browser background-print
+ // preferences cannot remove them. Text remains native HTML and selectable in the PDF.
+ function embedPrintTableFills(clone){
+  const colors=new Map(),pending=[];
+  for(const cell of clone.querySelectorAll('.route-stop-table th,.route-stop-table td,.summary-table th,.summary-table td')){
+   const color=cell.style.backgroundColor;
+   if(!color||color==='transparent'||color==='rgba(0, 0, 0, 0)')continue;
+   if(!colors.has(color)){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+    colors.set(color,canvas.toDataURL('image/png'));
+   }
+   const img=document.createElement('img');img.src=colors.get(color);img.alt='';img.setAttribute('aria-hidden','true');
+   img.style.cssText='position:absolute;inset:.5px;width:calc(100% - 1px);height:calc(100% - 1px);object-fit:fill;z-index:-1;pointer-events:none;display:block;max-width:none;max-height:none;margin:0;padding:0;border:0';
+   cell.style.setProperty('position','relative');cell.style.setProperty('isolation','isolate');cell.style.setProperty('z-index','0');
+   cell.style.setProperty('print-color-adjust','exact','important');cell.style.setProperty('-webkit-print-color-adjust','exact','important');
+   cell.style.setProperty('background-color','transparent','important');
+   cell.prepend(img);pending.push(img.decode());
+  }
+  return Promise.all(pending);
+ }
  async function captureDevCompactPdfSlide(mapEl,index,compact=false,artCache=new Map()){
  await contentArtworkReady;await exportFrame();if(mapEl)await settleExportMap(mapEl);if(!$('closureSlide').hidden)fitClosureText();if(document.fonts?.ready)await document.fonts.ready;
  const el=$('slide'),rect=el.getBoundingClientRect();const clone=el.cloneNode(true);
@@ -888,6 +909,7 @@ function deviationArrows(map,group,points){
  for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
  for(const img of clone.querySelectorAll('img')){if(img.closest('[hidden]')){img.remove();continue;}if(!img.getAttribute('src')){img.remove();continue;}}
   await embedPrintArtwork(clone,compact,artCache,1600,900,.82);
+ await embedPrintTableFills(clone);
  return {html:clone.outerHTML,width:rect.width,height:rect.height};
  }
  function printDevCompactPdfLocally(pages,name){
@@ -912,6 +934,7 @@ function deviationArrows(map,group,points){
  for(const child of [...clone.children])if(child.hidden||child.style.display==='none')child.remove();
  for(const img of clone.querySelectorAll('img')){if(img.closest('[hidden]')){img.remove();continue;}if(!img.getAttribute('src')){img.remove();continue;}}
   await embedPrintArtwork(clone,compact,artCache,960,540,.68);
+ await embedPrintTableFills(clone);
  const expected=verified?[...clone.querySelectorAll('td,th,.route-instructions,.route-slide-head,.slide-title,.closure-description-label,.details-day-dates,.details-hours')].filter(n=>!n.closest('[hidden]')&&n.style.display!=='none').map(n=>n.textContent.trim()).filter(Boolean):undefined;return {html:clone.outerHTML,width:rect.width,height:rect.height,...(verified?{expected}:{})};
  }
  function printHtmlPdfLocally(pages,name,compact=false){
