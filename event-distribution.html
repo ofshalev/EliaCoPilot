@@ -96,7 +96,7 @@ function scheduleInfo(b,e){
  if(ds.length){const groups=new Map();for(const d of ds){const t=hours(q.dailyHours?.[d]||q);if(!groups.has(t))groups.set(t,[]);groups.get(t).push(d)}return [...groups].map(([t,dates])=>dateList(dates)+(t?', בשעות '+t:'')).join(' ; ')}
  const range=ltr([fmt(q.dateFrom),q.dateTo!==q.dateFrom?fmt(q.dateTo):''].filter(Boolean).join('–'));return [range,hours(q)].filter(Boolean).join(', ')||'מועד טרם הוגדר';
 }
-function eventLabel(e){return unique([e.city,e.railLine,sections(e).join(' + '),e.eventTitle||e.street]).join(' · ')||'אירוע ללא כותרת'}
+function eventLabel(e,includeProject=true){return unique([e.city,includeProject?e.railLine:'',sections(e).join(' + '),e.eventTitle||e.street]).join(' · ')||'אירוע ללא כותרת'}
 function eventPeriod(e){
  const spans=[];
  for(const b of blocks(e)){
@@ -117,7 +117,7 @@ function draftFor(selected,kind,region=''){
  if(!selected.length)return {subject:'',body:'',warnings:[],blocked:false};
  const projects=unique(selected.map(e=>e.railLine)),periods=unique(selected.map(eventPeriod)),warnings=[];
  const prefix=kind==='approval'?'עבודות והשפעות על תחבורה ציבורית לאישור':kind==='initial'?'הפצת עבודות – השפעות על תח״צ':kind==='update'?'עדכון עבודות – השפעות על תח״צ':'ביטול עבודות – השפעות על תח״צ';
- const subject=(kind==='initial'||kind==='approval')?[prefix,projects.join(' / '),regionLabels[region]].filter(Boolean).join(' · '):selected.length===1?[prefix,eventLabel(selected[0]),periods[0]].filter(Boolean).join(' · '):[prefix,projects.join(' / '),selected.length+' אירועים',periods.length===1?periods[0]:''].filter(Boolean).join(' · ');
+ const subject=(kind==='initial'||kind==='approval')?[projects.join(' / '),prefix,regionLabels[region]].filter(Boolean).join(' · '):selected.length===1?[projects.join(' / '),prefix,eventLabel(selected[0],false),periods[0]].filter(Boolean).join(' · '):[projects.join(' / '),prefix,selected.length+' אירועים',periods.length===1?periods[0]:''].filter(Boolean).join(' · ');
  const introduction=kind==='approval'?'להלן העבודות והסדרי התחבורה המתוכננים, המובאים לבדיקתכם ולאישורכם:':kind==='initial'?'להלן פירוט העבודות והסדרי התחבורה המתוכננים:':kind==='update'?'להלן עדכון לגבי העבודות והסדרי התחבורה:':'להלן העבודות והסדרי התחבורה שבוטלו:';
  const rows=selected.map((e,i)=>{
   const lines=[(i+1)+'. '+eventLabel(e)];const bs=blocks(e);
