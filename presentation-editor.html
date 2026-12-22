@@ -960,7 +960,7 @@ function deviationArrows(map,group,points){
  function pptColor(c){const a=c.match(/\d+/g);return a&&a.length>=3?a.slice(0,3).map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase():'192F4B'}
  async function exportPresentation(format,native=false,batch=false,compact=false,verified=false){
   if(exporting)return;
-  if(!window.html2canvas||(format==='pptx'&&!native&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';return}
+  if(!window.html2canvas||(format==='pptx'&&!native&&!window.PptxGenJS)){ $('exportStatus').textContent='ספריות הייצוא לא נטענו. רעננו את הדף ונסו שוב.';if(batch&&new URLSearchParams(location.search).has('batchZip'))batchReply('elia-pdf-error',{error:'ספריות הייצוא לא נטענו'});return}
   if(vertices.length){$('exportStatus').textContent='יש לסיים או לבטל את ציור המצולע לפני הייצוא.';return}
   if(savingRouteSelection){$('exportStatus').textContent='יש לסיים שמירת בחירת הקווים לפני הייצוא.';return}if(routeLoading){if(batch){batchReply('elia-pdf-progress',{label:'ממתין לטעינת הקווים…'});for(let i=0;i<120&&routeLoading;i++)await new Promise(r=>setTimeout(r,500));if(routeLoading){batchReply('elia-pdf-error',{error:'טעינת הקווים לא הסתיימה'});return}}else{$('exportStatus').textContent='טעינת הקווים עדיין מתבצעת. נסו שוב לאחר סיום הטעינה.';return}}
   exporting=true;
@@ -1031,7 +1031,7 @@ function deviationArrows(map,group,points){
    chooseBlock(previousBlock);routeSelected=Math.min(previousRoute,Math.max(0,routeSlides.length-1));displaySlide(previousSlide);
   }
  }
- if(batchToken&&window.parent!==window){if(batchHtml&&!new URLSearchParams(location.search).has('batchVerified')&&!new URLSearchParams(location.search).has('batchNative')){const start=()=>exportPresentation('pdf',false,true,false,false);if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});}else batchReply('elia-pdf-error',{error:'הורדת מצגות מושבתת זמנית'});}
+ if(batchToken&&window.parent!==window){if(batchHtml&&!new URLSearchParams(location.search).has('batchVerified')&&!new URLSearchParams(location.search).has('batchNative')){const start=()=>exportPresentation('pdf',false,true,new URLSearchParams(location.search).has('batchZip'),false);if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});}else batchReply('elia-pdf-error',{error:'הורדת מצגות מושבתת זמנית'});}
  $('nativePptx').onclick=()=>exportPresentation('pptx',true);
  $('nativePdf').onclick=()=>exportPresentation('pdf',true);
  $('exportPptx').onclick=()=>exportPresentation('pptx');
