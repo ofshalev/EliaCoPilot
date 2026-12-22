@@ -63,7 +63,12 @@ const dateOK=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFin
 const weekDays=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 const ltr=s=>s?'\u2066'+s+'\u2069':'';
 function dayLabel(d){return weekDays[new Date(d+'T12:00:00Z').getUTCDay()]+' '+ltr(fmt(d))}
-function dateList(ds){return unique(ds.filter(dateOK)).sort().map(dayLabel).join(', ')}
+function dateList(ds){
+ const dates=unique(ds.filter(dateOK)).sort(),ranges=[];
+ for(const d of dates){const last=ranges.at(-1);if(last&&addDays(last[1],1)===d)last[1]=d;else ranges.push([d,d]);}
+ const weekday=d=>weekDays[new Date(d+'T12:00:00Z').getUTCDay()];
+ return ranges.map(([a,b])=>a===b?dayLabel(a):weekday(a)+'–'+weekday(b)+' '+ltr(a.slice(0,7)===b.slice(0,7)?a.slice(8)+'–'+fmt(b):fmt(a)+'–'+fmt(b))).join(', ');
+}
 function scheduleInfo(b,e){
  const q={...e,...b},hours=h=>ltr([h?.timeFrom,h?.timeTo].filter(Boolean).join('–'));
  if(q.workType==='עבודות רצופות'&&dateOK(q.dateFrom)&&dateOK(q.dateTo))return 'מיום '+dayLabel(q.dateFrom)+(q.timeFrom?' בשעה '+ltr(q.timeFrom):'')+' עד יום '+dayLabel(q.dateTo)+(q.timeTo?' בשעה '+ltr(q.timeTo):'');
