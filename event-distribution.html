@@ -51,7 +51,7 @@ let events=[],people=[],groups=[],approvalKey=null,selection=new Set(),results={
 function visible(){const term=$('search').value.trim().toLowerCase(),project=$('project').value;return events.filter(e=>($('showCancelled').checked||e.eventStatus!=='בוטל')&&(!project||e.railLine===project)&&inWeek(e,$('week').value)&&(!term||[e.eventTitle,e.city,e.street,e.railLine,...sections(e),...eventOperators(e).operators.map(x=>x.name)].join(' ').toLowerCase().includes(term))).sort((a,b)=>String(a.segment||'').localeCompare(String(b.segment||''),'en',{numeric:true})||String(a.eventTitle||'').localeCompare(String(b.eventTitle||''),'he'))}
 function chosen(){return events.filter(e=>selection.has(e.id))}
 function renderEvents(){const list=visible(),host=$('events');host.replaceChildren();$('visibleCount').textContent='('+list.length+')';$('selectAll').disabled=!loaded||!list.length;$('clear').disabled=!selection.size;
- for(const e of list){const row=node('label',undefined,'event'+(selection.has(e.id)?' selected':'')),mark=node('input');mark.type='checkbox';mark.checked=selection.has(e.id);const info=node('div',undefined,'event-info');const title=node('strong',e.eventTitle||'אירוע ללא כותרת');info.append(title,node('div',[e.city,sections(e).join(' + '),[fmt(e.dateFrom),fmt(e.dateTo)!==fmt(e.dateFrom)?fmt(e.dateTo):''].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),'event-meta'));const chips=node('div',undefined,'chips');if(e.railLine)chips.append(chip(e.railLine,projectKey(e.railLine)));const x=eventOperators(e);if(e.eventStatus)chips.append(chip(e.eventStatus,e.eventStatus==='בוטל'?'cancel':''));for(const op of x.operators)chips.append(chip(op.name));if(e.noTransitImpact===true)chips.append(chip('ללא השפעה על תח״צ'));else if(x.incomplete)chips.append(chip('זיהוי חלקי','warn'));info.append(chips);row.append(mark,info);mark.onchange=()=>{mark.checked?selection.add(e.id):selection.delete(e.id);row.classList.toggle('selected',mark.checked);$('clear').disabled=!selection.size;renderRecipients()};host.append(row)}
+ for(const e of list){const row=node('label',undefined,'event'+(selection.has(e.id)?' selected':'')),mark=node('input');mark.type='checkbox';mark.checked=selection.has(e.id);const info=node('div',undefined,'event-info');const title=node('strong',e.eventTitle||'אירוע ללא כותרת');info.append(title,node('div',[e.city,sections(e).join(' + '),eventPeriod(e)].filter(Boolean).join(' · '),'event-meta'));const chips=node('div',undefined,'chips');if(e.railLine)chips.append(chip(e.railLine,projectKey(e.railLine)));const x=eventOperators(e);if(e.eventStatus)chips.append(chip(e.eventStatus,e.eventStatus==='בוטל'?'cancel':''));for(const op of x.operators)chips.append(chip(op.name));if(e.noTransitImpact===true)chips.append(chip('ללא השפעה על תח״צ'));else if(x.incomplete)chips.append(chip('זיהוי חלקי','warn'));info.append(chips);row.append(mark,info);mark.onchange=()=>{mark.checked?selection.add(e.id):selection.delete(e.id);row.classList.toggle('selected',mark.checked);$('clear').disabled=!selection.size;renderRecipients()};host.append(row)}
  if(!list.length)host.append(node('div',loaded?'אין אירועים בהתאם לסינון':'טוען אירועים…','empty'));
  renderRecipients();
 }
@@ -77,7 +77,21 @@ function scheduleInfo(b,e){
  const range=ltr([fmt(q.dateFrom),q.dateTo!==q.dateFrom?fmt(q.dateTo):''].filter(Boolean).join('–'));return [range,hours(q)].filter(Boolean).join(', ')||'מועד טרם הוגדר';
 }
 function eventLabel(e){return unique([e.city,e.railLine,sections(e).join(' + '),e.eventTitle||e.street]).join(' · ')||'אירוע ללא כותרת'}
-function eventPeriod(e){const dates=blocks(e).flatMap(b=>[b.dateFrom,b.dateTo,...(b.selectedDates||[])]).filter(dateOK).sort();if(!dates.length)return '';return ltr(dates[0]===dates.at(-1)?fmt(dates[0]):fmt(dates[0])+'–'+fmt(dates.at(-1)))}
+function eventPeriod(e){
+ const spans=[];
+ for(const b of blocks(e)){
+  const q={...e,...b},dates=Array.isArray(q.selectedDates)?q.selectedDates.filter(dateOK):[];
+  if(q.workType!=='עבודות רצופות'&&dates.length){for(const d of dates)spans.push([d,d]);}
+  else if(dateOK(q.dateFrom)){spans.push([q.dateFrom,dateOK(q.dateTo)&&q.dateTo>=q.dateFrom?q.dateTo:q.dateFrom]);}
+ }
+ if(!spans.length)return '';
+ spans.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
+ const ranges=[];
+ for(const [a,b] of spans){const last=ranges.at(-1);if(last&&a<=addDays(last[1],1)){if(b>last[1])last[1]=b;}else ranges.push([a,b]);}
+ const sameMonth=ranges[0][0].slice(0,7)===ranges.at(-1)[1].slice(0,7),day=d=>d.slice(8);
+ if(sameMonth)return ltr(ranges.map(([a,b])=>a===b?day(a):day(a)+'–'+day(b)).join('+')+'.'+fmt(ranges[0][0]).slice(3));
+ return ltr(ranges.map(([a,b])=>a===b?fmt(a):a.slice(0,7)===b.slice(0,7)?day(a)+'–'+fmt(b):fmt(a)+'–'+fmt(b)).join('+'));
+}
 function previous(e){return (Array.isArray(e.distributionHistory)?e.distributionHistory:[]).filter(x=>x?.kind==='initial'||x?.kind==='update').at(-1)}
 function draftFor(selected,kind){
  if(!selected.length)return {subject:'',body:'',warnings:[],blocked:false};
