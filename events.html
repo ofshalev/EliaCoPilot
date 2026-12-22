@@ -372,7 +372,52 @@ const fields=['city','railLine','segment','locationType','workId','street','work
 let events=[],editing=null;
 let revision=null, committed=[], saving=false;
 async function loadCloud(){const response=await fetch('/api/events',{cache:'no-store'});if(response.status===401){location.href='/';throw Error('Login required')}if(!response.ok)throw Error('Load failed');const data=await response.json();revision=data.revision;events=data.events;committed=structuredClone(events);}
-async function save(){if(saving||revision===null)throw Error('Storage unavailable');saving=true;try{const response=await fetch('/api/events',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,events})});if(!response.ok)throw Error(response.status===409?'אירועים עודכנו על ידי משתמש אחר. יש לרענן ולנסות שוב.':'השמירה נכשלה');revision=(await response.json()).revision;committed=structuredClone(events);}catch(e){events=structuredClone(committed);render();throw e;}finally{saving=false;}}
+// Compare JSON event records independently of PostgreSQL's JSONB key ordering.
+function sameEvent(a,b){
+ if(a===b)return true;
+ if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameEvent(v,b[i]));
+ const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameEvent(a[k],b[k]));
+}
+function rebaseEventChanges(base,local,remote,openId){
+ const map=rows=>new Map(rows.map(e=>[e.id,e]));
+ const before=map(base),mine=map(local),latest=map(remote);
+ const changes=new Map(),conflicts=[];
+ for(const id of new Set([...before.keys(),...mine.keys()])){
+  const old=before.get(id),next=mine.get(id),now=latest.get(id);
+  if(sameEvent(old,next))continue;
+  if(!sameEvent(old,now)&&!sameEvent(next,now)){conflicts.push(id);continue;}
+  // Two imports of the same source must not create duplicate cards.
+  if(!old&&next?.importKey&&remote.some(e=>e.id!==id&&e.importKey===next.importKey&&!before.has(e.id))){conflicts.push(id);continue;}
+  changes.set(id,next);
+ }
+ // A remote update to the open form must not silently become its new baseline.
+ if(openId&&!changes.has(openId)&&!sameEvent(before.get(openId),latest.get(openId))&&!conflicts.includes(openId))conflicts.push(openId);
+ if(conflicts.length)return {conflicts};
+ const merged=remote.flatMap(e=>changes.has(e.id)?(changes.get(e.id)?[changes.get(e.id)]:[]):[e]);
+ for(const [id,e] of changes)if(e&&!latest.has(id))merged.push(e);
+ return {events:merged,conflicts:[]};
+}
+async function persistEventChanges(proposed){
+ const base=structuredClone(committed),local=JSON.parse(JSON.stringify(proposed)),openId=editing;
+ let next=local,version=revision;
+ for(let attempt=0;attempt<5;attempt++){
+  const response=await fetch('/api/events',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:version,events:next})});
+  if(response.ok){revision=(await response.json()).revision;events=next;committed=structuredClone(next);return attempt>0;}
+  if(response.status!==409)throw Error('השמירה נכשלה');
+  const fresh=await fetch('/api/events',{cache:'no-store'});
+  if(!fresh.ok)throw Error('לא ניתן לטעון את גרסת האירועים העדכנית. נסו לשמור שוב.');
+  const remote=await fresh.json();
+  const result=rebaseEventChanges(base,local,remote.events,openId);
+  if(result.conflicts.length){
+   const err=Error('קיימת התנגשות עם עדכון לאותו אירוע. כדי למנוע דריסת נתונים השינויים לא נשמרו. יש לתעד את השינויים שלך לפני רענון ולשלב אותם בגרסה העדכנית.');
+   err.code='event_conflict';throw err;
+  }
+  next=result.events;version=remote.revision;
+ }
+ throw Error('המערכת מתעדכנת במקביל. נסו לשמור שוב בעוד מספר שניות.');
+}
+async function save(){if(saving||revision===null)throw Error('Storage unavailable');saving=true;try{await persistEventChanges(events);}catch(e){events=structuredClone(committed);render();throw e;}finally{saving=false;}}
 async function safeSave(){try{await save();return true}catch(e){alert(e.message);return false}}
 function localISO(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function dayPlus(date,days){if(!date)return '';const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return localISO(d)}
@@ -741,8 +786,8 @@ function autoSaveAnalysis(nodes,combined=null){
   const updated={...current,blockages:blocks,eventImpactAnalysis:joint,updatedAt:new Date().toISOString()};
   const next=events.map(e=>e.id===id?updated:e);
   saving=true;
-  try{const response=await fetch('/api/events',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,events:next})});if(!response.ok)return response.status===409?'שמירה אוטומטית נכשלה — האירועים השתנו אצל משתמש אחר':'שמירה אוטומטית נכשלה — יש ללחוץ שמור שינויים';revision=(await response.json()).revision;events=next;committed=structuredClone(next);return 'הזיהוי נשמר אוטומטית';}
-  catch{return 'שמירה אוטומטית נכשלה — יש ללחוץ שמור שינויים'}finally{saving=false}
+  try{const rebased=await persistEventChanges(next);if(rebased)render();return 'הזיהוי נשמר אוטומטית';}
+  catch(e){return e.code==='event_conflict'?'שמירה אוטומטית נעצרה — האירוע השתנה אצל משתמש אחר; יש לשלב את השינויים ידנית':'שמירה אוטומטית נכשלה — יש ללחוץ שמור שינויים'}finally{saving=false}
  };
  const pending=analysisSaveQueue.then(task,task);analysisSaveQueue=pending.catch(()=>{});return pending;
 }
@@ -2076,7 +2121,7 @@ function render(){
 for(const el of ['projectFilter','sectionFilter','statusFilter','showNoTransitImpact','eventSort','treatmentFilter'])$(el).onchange=render;
 $('search').oninput=render;
 $('exportEvents').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,events},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='EliaCoPilot_Events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)};
-$('importEvents').onchange=async e=>{const file=e.target.files?.[0];if(!file||saving||revision===null)return;try{const obj=JSON.parse(await file.text());const incoming=Array.isArray(obj)?obj:obj.events;if(!Array.isArray(incoming))throw Error('קובץ לא תקין');if(!confirm('למזג את האירועים מהקובץ למאגר המשותף?'))return;const map=new Map(events.map(x=>[x.id,x]));for(const ev of incoming)if(ev&&typeof ev.id==='string'&&ev.eventTitle)map.set(ev.id,ev);events=[...map.values()];save();render()}catch(err){alert('שגיאה בייבוא: '+err.message)}e.target.value=''};
+$('importEvents').onchange=async e=>{const file=e.target.files?.[0];if(!file||saving||revision===null)return;try{const obj=JSON.parse(await file.text());const incoming=Array.isArray(obj)?obj:obj.events;if(!Array.isArray(incoming))throw Error('קובץ לא תקין');if(!confirm('למזג את האירועים מהקובץ למאגר המשותף?'))return;const map=new Map(events.map(x=>[x.id,x]));for(const ev of incoming)if(ev&&typeof ev.id==='string'&&ev.eventTitle)map.set(ev.id,ev);events=[...map.values()];await save();render()}catch(err){alert('שגיאה בייבוא: '+err.message)}e.target.value=''};
 
 const SITE_PENDING_KEY='elia_copilot_pending_site_events_v1';
 let pendingSiteImport=null;
