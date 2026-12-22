@@ -7,7 +7,7 @@
 <main><h1>הפצת אירועים</h1><p class="status">בחרו אירועים כדי לחשב את רשימת הנמענים לפי המפעילים המושפעים ומנהלי המקטעים.</p>
 <div class="filters"><label>פרויקט<select id="project"><option value="">כל הפרויקטים</option></select></label><label id="regionFilter" hidden>אזור הפצה<select id="region"><option value="">כל האזורים</option><option value="center">תל אביב מרכז</option><option value="south">תל אביב דרום</option><option value="east">תל אביב מזרח</option><option value="other">אזורים אחרים</option></select></label><label>שבוע<select id="week"><option value="next">שבוע הבא</option><option value="current">שבוע נוכחי</option><option value="all">כל האירועים</option></select></label><label>סוג הפצה<select id="draftKind"><option value="initial">הפצה</option><option value="approval">אישור</option><option value="update">עדכון</option><option value="cancel">ביטול</option></select></label><label>חיפוש<input id="search" type="search" placeholder="עיר, מקטע, רחוב, מפעיל..."></label><label class="check-label"><input id="showCancelled" type="checkbox"> הצג מבוטלים</label></div>
 <div class="status" id="status" role="status">טוען נתונים…</div>
-<div class="layout" id="layout"><div class="workspace-column"><section class="card"><div class="card-head"><h2>בחירת אירועים <span id="visibleCount"></span></h2><div class="actions"><button type="button" class="alt" id="selectAll" disabled>בחר מוצגים</button><button type="button" class="alt" id="clear" disabled>נקה בחירה</button></div></div><div id="events" class="events"></div><div class="copyrow"><div class="actions"><button type="button" id="zipSelected" disabled>הורד PDF נבחרים כ-ZIP</button><button type="button" id="zipCancel" class="alt" hidden>עצור הפקה</button><button type="button" id="zipRetry" class="alt" hidden>נסה שוב את האירועים שנכשלו</button><button type="button" id="zipClear" class="alt" hidden>נקה קבצים</button></div><div class="status" id="zipStatus" role="status" aria-live="polite"></div><div id="zipLinks"></div></div></section><section class="card" id="draftCard"><div class="card-head"><h2>טיוטת הודעה</h2><button type="button" class="alt" id="regenerate" disabled>צור מחדש מהבחירה</button></div><div class="draft-fields"><label>נושא המייל<input id="draftSubject" type="text" placeholder="נושא המייל ייווצר לאחר בחירת אירועים" disabled></label><label>גוף המייל<textarea id="draftBody" placeholder="גוף המייל ייווצר לאחר בחירת אירועים" disabled></textarea></label><div class="actions"><button type="button" id="copySubject" disabled>העתק נושא</button><button type="button" id="copyBody" disabled>העתק גוף הודעה</button><button type="button" class="alt" id="copyDraft" disabled>העתק נושא וגוף</button></div><div id="draftStatus" class="status" role="status">בחרו אירועים ליצירת טיוטה.</div></div></section></div>
+<div class="layout" id="layout"><div class="workspace-column"><section class="card"><div class="card-head"><h2>בחירת אירועים <span id="visibleCount"></span></h2><div class="actions"><button type="button" class="alt" id="selectAll" disabled>בחר מוצגים</button><button type="button" class="alt" id="clear" disabled>נקה בחירה</button></div></div><div id="events" class="events"></div><div class="copyrow"><div class="actions"><button type="button" id="zipSelected" disabled>ארוז PDF קיימים ל-ZIP</button><input type="file" id="zipFiles" accept=".pdf,application/pdf" multiple hidden aria-label="בחר קובצי PDF קיימים"><button type="button" id="zipClear" class="alt" hidden>נקה קבצים</button></div><p class="status">בחרו את קובצי ה-PDF שכבר הורדתם עבור האירועים המסומנים. האריזה מתבצעת במחשב, ללא העלאה לשרת.</p><div class="status" id="zipStatus" role="status" aria-live="polite"></div><div id="zipLinks"></div></div></section><section class="card" id="draftCard"><div class="card-head"><h2>טיוטת הודעה</h2><button type="button" class="alt" id="regenerate" disabled>צור מחדש מהבחירה</button></div><div class="draft-fields"><label>נושא המייל<input id="draftSubject" type="text" placeholder="נושא המייל ייווצר לאחר בחירת אירועים" disabled></label><label>גוף המייל<textarea id="draftBody" placeholder="גוף המייל ייווצר לאחר בחירת אירועים" disabled></textarea></label><div class="actions"><button type="button" id="copySubject" disabled>העתק נושא</button><button type="button" id="copyBody" disabled>העתק גוף הודעה</button><button type="button" class="alt" id="copyDraft" disabled>העתק נושא וגוף</button></div><div id="draftStatus" class="status" role="status">בחרו אירועים ליצירת טיוטה.</div></div></section></div>
 <section class="card"><div class="card-head"><h2 id="recipientHeading">נמענים להפצה</h2><button class="alt" type="button" id="refresh">רענן נתונים</button></div><div id="approvalGroupPanel" class="note" hidden><label>קבוצת נמענים לאישור<select id="approvalGroup"><option value="">בחרו קבוצה</option></select></label></div><div class="summary"><div class="metric"><strong id="eventCount">0</strong><span>אירועים שנבחרו</span></div><div class="metric"><strong id="operatorCount">0</strong><span id="operatorLabel">נמעני מפעילים</span></div><div class="metric"><strong id="managerCount">0</strong><span id="managerLabel">מנהלי מקטעים</span></div></div><div id="warnings" hidden class="warning"></div><div class="recipients" id="recipients"><div class="empty">בחרו אירועים להצגת נמענים</div></div><div class="copyrow"><div class="actions"><button id="copyAll" disabled>העתק את כל הכתובות (0)</button><button class="alt" id="copyOperators" disabled>העתק מפעילים</button><button class="alt" id="copyManagers" disabled>העתק מנהלי מקטעים</button></div><button class="alt" id="copyBcc" hidden disabled>העתק עותק מוסתר</button><div id="copyStatus" class="status" role="status"></div><textarea id="copyFallback" readonly aria-label="כתובות להעתקה"></textarea></div></section></div></main>
 <script>
 'use strict';
@@ -240,85 +240,43 @@ function makeZip(entries){
  const end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);
  return new Blob([...local,...central,end],{type:'application/zip'});
 }
-let zipBusy=false,zipController=null,zipUrls=[],zipJob=null;
+let zipBusy=false,zipUrls=[],zipJob=null;
 function zipSelectionKey(){return JSON.stringify([chosen().map(e=>e.id).sort(),$('project').value,activeRegion(),$('week').value]);}
 function updateZipControls(){
- if(!zipBusy&&zipJob&&zipJob.key!==zipSelectionKey()){clearZipLinks();zipJob=null;zipStatus('');}
+ if(!zipBusy&&zipJob&&zipJob!==zipSelectionKey()){clearZipLinks();zipJob=null;zipStatus('');}
  $('zipSelected').disabled=zipBusy||!chosen().length;
- $('zipSelected').textContent='הורד PDF נבחרים כ-ZIP ('+chosen().length+')';
+ $('zipSelected').textContent='ארוז PDF קיימים ל-ZIP ('+chosen().length+')';
+ $('zipClear').hidden=zipBusy||!zipJob;
  for(const input of document.querySelectorAll('#events input,.filters input,.filters select,#selectAll,#clear,#refresh'))input.disabled=zipBusy;
  if(!zipBusy){$('selectAll').disabled=!loaded||!visible().length;$('clear').disabled=!selection.size;}
- $('zipCancel').hidden=!zipBusy;
- $('zipRetry').hidden=zipBusy||!zipJob?.failed.length;
- $('zipClear').hidden=zipBusy||!zipJob;
 }
 function clearZipLinks(){for(const url of zipUrls)URL.revokeObjectURL(url);zipUrls=[];$('zipLinks').replaceChildren();}
-function prepareEventSlides(eventId,progress,signal){
- return new Promise((resolve,reject)=>{
-  if(signal.aborted){reject(Error('ההפקה בוטלה'));return}
-  const token=crypto.randomUUID(),frame=document.createElement('iframe');
-  frame.style.cssText='position:fixed;left:-1800px;top:0;width:1440px;height:1000px;border:0';frame.setAttribute('aria-hidden','true');
-  let settled=false;const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);window.removeEventListener('message',receive);signal.removeEventListener('abort',abort);frame.remove();error?reject(error):resolve(value);};
-  const abort=()=>finish(Error('ההפקה בוטלה'));
-  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;
-   if(d.type==='elia-pdf-progress')progress(String(d.label||''));
-   else if(d.type==='elia-pdf-error')finish(Error(d.error||'הפקת שקופיות נכשלה'));
-   else if(d.type==='elia-html-ready'){if(!Array.isArray(d.pages)||!d.pages.length)finish(Error('לא הופקו שקופיות'));else finish(null,{pages:d.pages,name:String(d.name||'Elia.pdf')});}
-  };
-  const timer=setTimeout(()=>finish(Error('זמן הכנת השקופיות הסתיים')),240000);
-  signal.addEventListener('abort',abort,{once:true});window.addEventListener('message',receive);
-  frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchHtml=1&batchZip=1';document.body.append(frame);
- });
-}
-async function renderZipPdf(slides,progress,signal){
- const raw=new Blob([JSON.stringify({pages:slides.pages})],{type:'application/json'}),headers={'Content-Type':'application/json'};let body=raw;
- if(raw.size>100000000)throw Error('נתוני המצגת גדולים מדי לייצוא');
- try{body=await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob();headers['Content-Encoding']='gzip';}catch{}
- for(let attempt=0;attempt<4;attempt++){
-  if(signal.aborted)throw Error('ההפקה בוטלה');
-  progress('מפיק PDF בשרת…');
-  const controller=new AbortController(),abort=()=>controller.abort();signal.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,150000);
-  try{
-   const response=await fetch('/api/presentation/html-pdf',{method:'POST',headers,body,signal:controller.signal});
-   if(response.status===429&&attempt<3){progress('שרת PDF עסוק – מנסה שוב…');await new Promise(r=>setTimeout(r,5000*(attempt+1)));continue;}
-   if(!response.ok)throw Error('הפקת PDF נכשלה (HTTP '+response.status+')');
-   const blob=await response.blob();
-   if(!blob.size||!blob.type.includes('application/pdf')||await blob.slice(0,5).text()!=='%PDF-')throw Error('קובץ PDF לא תקין');
-   return {blob,name:slides.name};
-  }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
- }
- throw Error('שרת PDF עסוק');
-}
 function zipStatus(text){$('zipStatus').textContent=text;}
-async function runZipJob(retry=false){
- if(zipBusy)return;
- if(!retry){const selected=chosen();if(!selected.length)return;zipJob={key:zipSelectionKey(),events:selected.map(e=>({id:e.id,title:e.eventTitle||e.id})),base:zipSafeName(['Elia', $('project').value,regionLabels[activeRegion()],$('week').value==='all'?'':weekBounds($('week').value)[0]].filter(Boolean).join('_')),entries:[],failed:[],names:new Set()};clearZipLinks();}
- if(!zipJob)return;
- zipBusy=true;zipController=new AbortController();const signal=zipController.signal;const job=zipJob,list=retry?job.failed.map(x=>x.event):job.events;job.failed=[];clearZipLinks();updateZipControls();
+async function packExistingPdfs(files){
+ if(zipBusy||!chosen().length||!files.length)return;
+ if(files.length!==chosen().length){zipStatus('נבחרו '+files.length+' קובצי PDF עבור '+chosen().length+' אירועים. בחרו קובץ אחד לכל אירוע.');return;}
+ clearZipLinks();zipJob=zipSelectionKey();zipBusy=true;updateZipControls();
  try{
-  for(let i=0;i<list.length;i++){
-   const event=list[i];if(signal.aborted){for(const e of list.slice(i))job.failed.push({event:e,error:'ההפקה בוטלה'});break;}
-   const progress=label=>zipStatus('PDF '+(job.entries.length+1)+' מתוך '+job.events.length+' · '+event.title+' · '+label);
-   try{progress('מכין שקופיות…');const slides=await prepareEventSlides(event.id,progress,signal);const pdf=await renderZipPdf(slides,progress,signal);const entry=await prepareZipEntry(pdf,job.names);if(entry.weight+22>ZIP_LIMIT)throw Error('קובץ גדול ממגבלת ZIP של 15 MB');job.entries.push(entry);}
-   catch(err){job.failed.push({event,error:signal.aborted?'ההפקה בוטלה':String(err.message||err)});}
+  const used=new Set(),entries=[];
+  for(const [i,file] of files.entries()){
+   zipStatus('דוחס קובץ '+(i+1)+' מתוך '+files.length+' · '+file.name);
+   if(!/\.pdf$/i.test(file.name)||await file.slice(0,5).text()!=='%PDF-')throw Error('קובץ PDF לא תקין: '+file.name);
+   entries.push(await prepareZipEntry({blob:file,name:file.name},used));
   }
-  if(job.failed.length){zipStatus('הושלמו '+job.entries.length+' מתוך '+job.events.length+' PDF. יש להשלים את האירועים שנכשלו לפני הורדת ZIP.');const ul=node('ul');for(const f of job.failed)ul.append(node('li',f.event.title+': '+f.error));$('zipLinks').append(ul);return;}
-  zipStatus('אורז '+job.entries.length+' קובצי PDF…');
-  const bins=splitZipEntries(job.entries);for(const [i,bin] of bins.entries()){
+  const base=zipSafeName(['Elia',$('project').value,regionLabels[activeRegion()],$('week').value==='all'?'':weekBounds($('week').value)[0]].filter(Boolean).join('_'));
+  const bins=splitZipEntries(entries);for(const [i,bin] of bins.entries()){
    const blob=makeZip(bin.entries);if(blob.size!==bin.size||blob.size>ZIP_LIMIT)throw Error('גודל ZIP אינו תקין');
-   const url=URL.createObjectURL(blob);zipUrls.push(url);const a=node('a','הורד ZIP '+(i+1)+' ('+(blob.size/1000000).toFixed(2)+' MB · '+bin.entries.length+' PDF)');a.href=url;a.download=job.base+(bins.length>1?'_'+(i+1):'')+'.zip';a.style.cssText='display:block;font-weight:bold;margin:6px 0;color:#245b83';$('zipLinks').append(a);
+   const url=URL.createObjectURL(blob);zipUrls.push(url);const link=node('a','הורד ZIP '+(i+1)+' ('+(blob.size/1000000).toFixed(2)+' MB · '+bin.entries.length+' PDF)');link.href=url;link.download=base+(bins.length>1?'_'+(i+1):'')+'.zip';link.style.cssText='display:block;font-weight:bold;margin:6px 0;color:#245b83';$('zipLinks').append(link);
   }
-  zipStatus('הושלמו כל '+job.entries.length+' קובצי PDF · '+bins.length+' קובצי ZIP');
-  // Explicit links remain available if the browser blocks automatic downloads.
+  zipStatus('נארזו '+files.length+' קובצי PDF מקומיים · '+bins.length+' קובצי ZIP');
   if(bins.length===1)$('zipLinks').querySelector('a')?.click();
- }catch(err){clearZipLinks();zipStatus('הפקת ZIP נכשלה: '+String(err.message||err));}
- finally{zipBusy=false;zipController=null;updateZipControls();}
+ }catch(err){clearZipLinks();zipStatus('אריזת ZIP נכשלה: '+String(err.message||err));}
+ finally{zipBusy=false;updateZipControls();}
 }
-
 for(const id of ['week','showCancelled'])$(id).onchange=renderEvents;$('project').onchange=()=>{syncRegionFilter();renderEvents()};$('region').onchange=()=>{syncRegionFilter();renderEvents()};$('search').oninput=renderEvents;
 $('selectAll').onclick=()=>{for(const e of visible())selection.add(e.id);renderEvents()};$('clear').onclick=()=>{selection.clear();renderEvents()};$('refresh').onclick=load;$('copyAll').onclick=()=>copy();$('copyOperators').onclick=()=>copy(draftKind()==='approval'?'approvalTo':'operator');$('copyManagers').onclick=()=>copy(draftKind()==='approval'?'approvalCc':'manager');$('copyBcc').onclick=()=>copy('approvalBcc');$('approvalGroup').onchange=renderRecipients;
 $('draftKind').onchange=()=>{if(draftKind()==='cancel')$('showCancelled').checked=true;renderEvents()};
 for(const field of ['draftSubject','draftBody'])$(field).oninput=()=>{draftDirty=true;updateDraft()};
 $('regenerate').onclick=()=>{if(draftDirty&&!confirm('להחליף את הטיוטה הערוכה בטיוטה חדשה לפי האירועים שנבחרו?'))return;updateDraft(true)};
-$('copySubject').onclick=()=>copyDraftText('Subject');$('copyBody').onclick=()=>copyDraftText('Body');$('copyDraft').onclick=()=>copyDraftText('Draft');$('zipSelected').onclick=()=>runZipJob();$('zipRetry').onclick=()=>runZipJob(true);$('zipCancel').onclick=()=>zipController?.abort();$('zipClear').onclick=()=>{clearZipLinks();zipJob=null;zipStatus('');updateZipControls()};load();
+$('copySubject').onclick=()=>copyDraftText('Subject');$('copyBody').onclick=()=>copyDraftText('Body');$('copyDraft').onclick=()=>copyDraftText('Draft');$('zipSelected').onclick=()=>{$('zipFiles').value='';$('zipFiles').click()};$('zipFiles').onchange=()=>packExistingPdfs([...$('zipFiles').files]);$('zipClear').onclick=()=>{clearZipLinks();zipJob=null;zipStatus('');updateZipControls()};load();
 </script></body></html>
