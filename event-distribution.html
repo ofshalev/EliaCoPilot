@@ -89,20 +89,34 @@ function dateList(ds){
  const weekday=d=>weekDays[new Date(d+'T12:00:00Z').getUTCDay()];
  return ranges.map(([a,b])=>a===b?dayLabel(a):weekday(a)+'–'+weekday(b)+' '+ltr(a.slice(0,7)===b.slice(0,7)?a.slice(8)+'–'+fmt(b):fmt(a)+'–'+fmt(b))).join(', ');
 }
+// The editor stores actual calendar start dates, including early-morning
+// portions of overnight shifts. The distribution uses the same night label
+// as the events cards, and excludes the following morning's finish date.
+function distributionSchedule(b,e){const q=b.workType?b:e;return {...q,workType:q.workType==='עבודות מרובות'?'עבודות לילה':q.workType||'עבודות לילה',timeFrom:q.timeFrom||'',timeTo:q.timeTo||''};}
+function shiftDates(q){
+ const selected=unique((Array.isArray(q.selectedDates)?q.selectedDates:[]).filter(dateOK)).sort();
+ if(selected.length)return selected;
+ if(!dateOK(q.dateFrom))return [];
+ let last=dateOK(q.dateTo)&&q.dateTo>=q.dateFrom?q.dateTo:q.dateFrom;
+ if(last>q.dateFrom&&q.timeFrom&&q.timeTo&&q.timeTo<=q.timeFrom)last=addDays(last,-1);
+ const dates=[];for(let d=q.dateFrom;d<=last;d=addDays(d,1))dates.push(d);
+ return dates;
+}
+function shiftLabelDate(d,q,h=q.dailyHours?.[d]||q){return q.workType==='עבודות לילה'&&parseInt(h.timeFrom,10)<12?addDays(d,-1):d;}
 function scheduleInfo(b,e){
- const q={...e,...b},hours=h=>ltr([h?.timeFrom,h?.timeTo].filter(Boolean).join('–'));
+ const q=distributionSchedule(b,e),hours=h=>ltr([h?.timeFrom,h?.timeTo].filter(Boolean).join('–'));
  if(q.workType==='עבודות רצופות'&&dateOK(q.dateFrom)&&dateOK(q.dateTo))return 'מיום '+dayLabel(q.dateFrom)+(q.timeFrom?' בשעה '+ltr(q.timeFrom):'')+' עד יום '+dayLabel(q.dateTo)+(q.timeTo?' בשעה '+ltr(q.timeTo):'');
- const ds=unique((Array.isArray(q.selectedDates)?q.selectedDates:[]).filter(dateOK)).sort();
- if(ds.length){const groups=new Map();for(const d of ds){const t=hours(q.dailyHours?.[d]||q);if(!groups.has(t))groups.set(t,[]);groups.get(t).push(d)}return [...groups].map(([t,dates])=>dateList(dates)+(t?', בשעות '+t:'')).join(' ; ')}
- const range=ltr([fmt(q.dateFrom),q.dateTo!==q.dateFrom?fmt(q.dateTo):''].filter(Boolean).join('–'));return [range,hours(q)].filter(Boolean).join(', ')||'מועד טרם הוגדר';
+ const ds=shiftDates(q);
+ if(ds.length){const groups=new Map();for(const d of ds){const h=q.dailyHours?.[d]||q,t=hours(h);if(!groups.has(t))groups.set(t,[]);groups.get(t).push(shiftLabelDate(d,q,h))}return [...groups].map(([t,dates])=>dateList(dates)+(t?', בשעות '+t:'')).join(' ; ')}
+ return hours(q)||'מועד טרם הוגדר';
 }
 function eventLabel(e,includeProject=true){return unique([e.city,includeProject?e.railLine:'',sections(e).join(' + '),e.eventTitle||e.street]).join(' · ')||'אירוע ללא כותרת'}
 function eventPeriod(e){
  const spans=[];
  for(const b of blocks(e)){
-  const q={...e,...b},dates=Array.isArray(q.selectedDates)?q.selectedDates.filter(dateOK):[];
-  if(q.workType!=='עבודות רצופות'&&dates.length){for(const d of dates)spans.push([d,d]);}
-  else if(dateOK(q.dateFrom)){spans.push([q.dateFrom,dateOK(q.dateTo)&&q.dateTo>=q.dateFrom?q.dateTo:q.dateFrom]);}
+  const q=distributionSchedule(b,e);
+  if(q.workType==='עבודות רצופות'){if(dateOK(q.dateFrom))spans.push([q.dateFrom,dateOK(q.dateTo)&&q.dateTo>=q.dateFrom?q.dateTo:q.dateFrom]);}
+  else for(const d of shiftDates(q)){const start=shiftLabelDate(d,q);spans.push([start,start]);}
  }
  if(!spans.length)return '';
  spans.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
