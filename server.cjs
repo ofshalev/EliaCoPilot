@@ -23,6 +23,14 @@ const login=(error='')=>page('<h2>כניסה למערכת</h2>'+error+'<form met
 const token=req=>(req.headers.cookie||'').match(/(?:^|;\s*)elia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function user(req){const t=token(req);if(!t)return null;return (await pool.query('SELECT u.username,u.role FROM cloud_sessions s JOIN cloud_users u USING(username) WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active',[auth.digest(t)])).rows[0];}
 
+// Retire the public clients portal; keep staff-only export helpers available.
+app.use(async (req,res,next)=>{
+ if(!/^\/clients(?:\/|$)/i.test(req.path))return next();
+ const closed=()=>res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow').status(410).type('text/plain').send('פורטל הלקוחות אינו פעיל עוד. עדכונים מופצים באמצעות הדוא״ל.');
+ if(/^\/clients\/?$/i.test(req.path)||/^\/clients\/(?:login|logout)\/?$/i.test(req.path))return closed();
+ try{if(await user(req))return next();return closed();}catch(e){return next(e);}
+});
+
 let pdfBusy=false;
 app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
