@@ -11,6 +11,11 @@ const app = express();
 app.disable('x-powered-by');
 // Retired public operators portal; preserve internal publishing and other portals.
 app.use((req,res,next)=>{if(/^\/(?:operators(?:\.html)?(?:\/|$)|api\/operators(?:\/|$))/i.test(req.path)){res.set('Cache-Control','no-store');res.set('X-Robots-Tag','noindex, nofollow');return res.status(410).type('text/plain').send('פורטל מפעילי התחבורה הציבורית אינו פעיל עוד.');}next();});
+// Retire the public site-manager (section-manager) portal and its upload/data APIs.
+app.use((req,res,next)=>{
+ if(!/^\/(?:sitemanagers(?:-today)?(?:\.html)?(?:\/|$)|api\/sitemanagers(?:\/|$))/i.test(req.path))return next();
+ res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow').status(410).type('text/plain').send('פורטל מנהלי המקטעים אינו פעיל עוד.');
+});
 const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
