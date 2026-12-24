@@ -423,7 +423,12 @@ app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-m
  nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/municipality-meeting\.html["'][^>]*>)([\s\S]*?)(<\/a>)/gi,(_match,open,label,close)=>open+label.replace('ישיבת עיריית תל אביב','ישיבת עיריית ת"א')+close);
  nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/notice-template\.html["'][^>]*>)([\s\S]*?)(<\/a>)/gi,(_match,open,label,close)=>open+label.replace('הודעה על רקע קבוע','הודעה')+close);
  nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/contacts\.html["'][^>]*>)([\s\S]*?)(<\/a>)/gi,(_match,open,label,close)=>open+label.replace('קבוצות נמענים','נמענים')+close);
- return nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/municipality\/tel-aviv\/?["'][^>]*>)[\s\S]*?(<\/a>)/gi,(_match,open,close)=>open+'מעקב עיריית ת"א'+close);
+ nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/municipality\/tel-aviv\/?["'][^>]*>)[\s\S]*?(<\/a>)/gi,(_match,open,close)=>open+'מעקב עיריית ת"א'+close);
+ nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>)([\s\S]*?)(<\/a>)/gi,(_match,open,href,label,close)=>{
+  const labels={'/events.html?archive=1':'🗃️ שבועות קודמים','/event-distribution.html':'📤 הפצת אירועים','/municipality-meeting.html':'🏛️ ישיבת עיריית ת"א','/municipality/tel-aviv':'📋 מעקב עיריית ת"א','/municipality/tel-aviv/':'📋 מעקב עיריית ת"א','/account':'👤 חשבון / יציאה'};
+  return open+(Object.prototype.hasOwnProperty.call(labels,href)?labels[href]:label)+close;
+ });
+ return nav;
 }));
 });
 require('./cloud-site-plans.cjs').register(app,pool,user);
