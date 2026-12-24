@@ -2456,14 +2456,14 @@ function openArchive(){
  if(saving){alert('יש להמתין לסיום השמירה.');return;}
  if((editing!==null||!$('formPanel').hidden)&&!confirm('לסגור את העריכה? שינויים שלא נשמרו יאבדו.'))return;
  if(editing!==null||!$('formPanel').hidden)closeEventEditor();
- closeEventPlanViewer();inspectedEvent=null;document.querySelectorAll('#operationalEvents .event-inspection').forEach(p=>p.remove());
+ closePlanViewer();inspectedEvent=null;document.querySelectorAll('#operationalEvents .event-inspection').forEach(p=>p.remove());
  archiveActive=true;$('operationalEvents').hidden=true;$('archiveEvents').hidden=false;
  $('operationalEventsLink').removeAttribute('aria-current');$('archiveEventsLink').setAttribute('aria-current','page');
  $('selectCurrentWeek').setAttribute('aria-pressed','false');$('selectNextWeek').setAttribute('aria-pressed','false');
  archiveUrl(true);renderArchive();
 }
 function closeArchive(){
- clearArchiveMaps();$('archiveList').replaceChildren();closeEventPlanViewer();
+ clearArchiveMaps();$('archiveList').replaceChildren();closePlanViewer();
  archiveActive=false;$('archiveEvents').hidden=true;$('operationalEvents').hidden=false;
  $('archiveEventsLink').removeAttribute('aria-current');$('operationalEventsLink').setAttribute('aria-current','page');archiveUrl(false);
 }
