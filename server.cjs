@@ -417,7 +417,7 @@ app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-m
  if(req.path==='/events.html')res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("script-src 'unsafe-inline'","script-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js").replace("style-src 'unsafe-inline'","style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css").replace("img-src 'self' data: blob:","img-src 'self' data: blob: https://tile.openstreetmap.org https://api.mapbox.com https://unpkg.com/leaflet@1.9.4/dist/images/")+"; frame-src 'self'");
  if(req.path==='/work-importer.html'){res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("frame-ancestors 'none'","frame-ancestors 'self'"));res.set('X-Frame-Options','SAMEORIGIN');}
  const html=await require('node:fs/promises').readFile(path.join(__dirname,req.path.slice(1)),'utf8');
- res.type('html').send(html.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi,nav=>nav=>{
+ res.type('html').send(html.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi,nav=>{
  const retired=/<a\b[^>]*\bhref\s*=\s*["']\/(?:operator-publication(?:\.html)?\/?|(?:mail-generator|word-generator|work-importer|sign-generator|tasks|memo)\.html|site-plans\/inbox\/?)(?:[?#][^"']*)?["'][^>]*>[\s\S]*?<\/a>/gi;
  nav=nav.replace(retired,'');
  return nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/municipality\/tel-aviv\/?["'][^>]*>)[\s\S]*?(<\/a>)/gi,(_match,open,close)=>open+'מעקב עיריית ת"א'+close);
