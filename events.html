@@ -283,7 +283,7 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 .archive-summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
 .archive-card{background:#fff;border:1px solid #dce4ee;border-inline-start:5px solid #94a3b8;border-radius:10px;padding:14px 16px;margin:10px 0}
 .archive-card.project-p{border-inline-start-color:#8546ab}.archive-card.project-b{border-inline-start-color:#93633b}.archive-card.project-g{border-inline-start-color:#269764}.archive-card.nearby-event{background:#fff8d7;border-inline-start-color:#d6aa32}
-.archive-card .event-title{display:block;font-size:17px;margin-top:6px}.archive-card .event-meta{margin-top:5px}
+.archive-card .event-title{display:block;font-size:17px;margin-top:6px}.archive-card .event-meta{margin-top:5px}.archive-week-number{font-weight:700;color:#233c59;font-size:14px;display:inline-block;unicode-bidi:isolate}
 .archive-card details{margin-top:10px}.archive-card summary{cursor:pointer;font-weight:bold;color:#245bb4;width:fit-content;padding:5px 0}
 .archive-card .event-inspection{margin-top:8px}.archive-map{height:280px;direction:ltr;background:#e6edf4;border:1px solid #cbd8e8;border-radius:8px;margin-top:6px}
 .archive-map-legend{font-size:12px;color:#52677d;margin:6px 0}
@@ -2403,6 +2403,7 @@ function archiveWeekStarts(entries){
  for(const x of entries)for(const [from,to] of x.ranges){for(let d=weekStart(from),i=0;d<=to&&i<5200;d=dayPlus(d,7),i++)weeks.add(d);}
  return [...weeks].sort().reverse();
 }
+function archiveEventWeekLabel(x){const weeks=archiveWeekStarts([x]).reverse().map(weekNumber);return (weeks.length===1?'שבוע ':'שבועות ')+weeks.join(', ');}
 function archiveWeekMatch(x,start){return !start||x.ranges.some(([a,b])=>a<=dayPlus(start,6)&&b>=start);}
 function archiveWeekLabel(w){return 'שבוע '+weekNumber(w)+' · '+displaySiteDate(w)+' – '+displaySiteDate(dayPlus(w,6));}
 function archiveKeyword(e){
@@ -2446,7 +2447,10 @@ function renderArchive(){
   if(e.noTransitImpact===true)txt(tag(heading,'span','pill'),'ללא השפעה על תח״צ');
   txt(tag(card,'strong','event-title'),e.eventTitle||'אירוע ללא שם');
   const span=widestEventSpan(e);
-  txt(tag(card,'div','event-meta'),[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:'',e.workId?'מספר עבודה / בקשה: '+e.workId:''].filter(Boolean).join(' · '));
+  const meta=tag(card,'div','event-meta');
+  txt(tag(meta,'strong','archive-week-number'),archiveEventWeekLabel(x));
+  const detail=[span.weekdays,span.date,span.start&&span.end?span.start+'–'+span.end:'',e.workId?'מספר עבודה / בקשה: '+e.workId:''].filter(Boolean).join(' · ');
+  if(detail)txt(tag(meta,'span'),' · '+detail);
   const details=tag(card,'details');txt(tag(details,'summary'),'פרטי האירוע');const content=tag(details,'div');let owned=[];
   details.ontoggle=()=>{if(details.open){if(!content.children.length){renderEventDetails(content,e,true);readOnlyArchiveMap(content,e,owned);}}else{for(const m of owned){if(archiveMaps.has(m)){m.remove();archiveMaps.delete(m)}}owned=[];content.replaceChildren();}};
  }
