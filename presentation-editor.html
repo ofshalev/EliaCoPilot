@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tachatz Co Pilot — עורך מצגת</title>
+<title>Tachatz Copilot — עורך מצגת</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{font-family:Arial,sans-serif;color:#192f4b;background:#f3f6fb}
@@ -125,7 +125,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 .closure-map-number-icon{background:transparent;border:0}.closure-map-number{display:flex;align-items:center;justify-content:center;width:22px;height:22px;box-sizing:border-box;border:2px solid white;border-radius:50%;color:white;font:700 12px Arial;box-shadow:0 1px 4px #0008}
 </style><style>#summarySlide .summary-title,#summarySlide #summaryPeriod,#summarySlide .summary-table th,#closureSlide .closure-slide-header,#routeSlide .route-slide-head,#routeSlide .route-info-heading{font-family:Arial,sans-serif!important;font-weight:700}</style><style>#slide,#slide *{font-family:Arial,Helvetica,'Noto Sans Hebrew',sans-serif!important}#slide .slide-title,#slide .slide-project,#slide .slide-kicker,#slide .summary-title,#slide #summaryPeriod,#slide .route-slide-head,#slide .closure-slide-header{font-weight:700!important;font-synthesis:weight}</style></head>
 <body>
-<header><div><h1>Tachatz Co Pilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a id="backToEvent" href="events.html" hidden>חזרה לאירוע</a><a href="events.html">חזרה לאירועים</a></div></header>
+<header><div><h1>Tachatz Copilot — תצוגת מצגת</h1><p>יצירה אוטומטית של שקופיות מתוך האירוע</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a id="backToEvent" href="events.html" hidden>חזרה לאירוע</a><a href="events.html">חזרה לאירועים</a></div></header>
 <main>
 <div id="missing" class="panel missing" hidden>
 <h2>לא נמצא אירוע לעריכה</h2>
@@ -356,7 +356,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
   $('detailsSlide').style.backgroundImage=valid?'url("'+images['2']+'")':'none';
   $('backgroundStatus').textContent=valid
    ?'הרקעים נטענו: '+({'purple':'שפיר','brown':'נתיבי איילון','green':'נת״ע'}[projectKey])+' · שקופיות 1–2'
-   :'הרקעים טרם נטענו. בחרו את קובץ הרקעים שהוכן עבור Tachatz Co Pilot.';
+   :'הרקעים טרם נטענו. בחרו את קובץ הרקעים שהוכן עבור Tachatz Copilot.';
  }
  $('backgroundImport').onchange=async ev=>{
   const file=ev.target.files?.[0];if(!file)return;
@@ -1011,7 +1011,7 @@ function deviationArrows(map,group,points){
    const cleanFilePart=v=>String(v||'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').replace(/^[ .-]+|[ .-]+$/g,'');
    const fileDate=d=>String(d||'').split('-').reverse().join('.');
    const fileDates=continuous?(first===last?fileDate(first):fileDate(first)+'-'+fileDate(last)):sortedDates.length?datesText.replace(/\//g,'.'):first===last?fileDate(first):[fileDate(first),fileDate(last)].filter(Boolean).join('-');
-   const name=[cleanFilePart(city),cleanFilePart(typeText),cleanFilePart(location).slice(0,110),cleanFilePart(fileDates)].filter(Boolean).join('_')||'Tachatz_Co_Pilot';
+   const name=[cleanFilePart(city),cleanFilePart(typeText),cleanFilePart(location).slice(0,110),cleanFilePart(fileDates)].filter(Boolean).join('_')||'Tachatz_Copilot';
    report('יוצר קובץ PDF בשרת…');
    if(native){
     const r=await fetch('/api/presentation/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});

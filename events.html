@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tachatz Co Pilot — אירועים</title>
+<title>Tachatz Copilot — אירועים</title>
 <style>
 :root{font-family:Arial,sans-serif;color:#172b46;background:#f3f6fb}
 *{box-sizing:border-box}body{margin:0}
@@ -290,8 +290,8 @@ button.alt{background:#eaf0fa;color:#294968}button.danger{background:#fff1f1;col
 @media(max-width:650px){.archive-toolbar{grid-template-columns:1fr}.archive-map{height:230px}}
 </style></head>
 <body>
-<header><div><strong>Tachatz Co Pilot</strong><p>ניהול אירועי עבודות תחבורה ציבורית</p></div><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><button type="button" class="elia-week-block" id="selectNextWeek" aria-pressed="true" title="הצג אירועי השבוע הבא"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></button><button type="button" class="elia-week-block elia-week-block-current" id="selectCurrentWeek" aria-pressed="false" title="הצג אירועי השבוע הנוכחי"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></button></div></header>
-<nav aria-label="כלי Tachatz Co Pilot"><a href="/events.html" id="operationalEventsLink" aria-current="page">📅 אירועים</a><a href="/events.html?archive=1" id="archiveEventsLink">שבועות קודמים</a><a href="/event-distribution.html">הפצת אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/memo.html">מזכר</a><a href="/municipality-meeting.html">ישיבת עיריית תל אביב</a><a href="/municipality/tel-aviv">פורטל עיריית תל אביב</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/data-status.html">🗂️ מצב הנתונים</a><a href="/operator-publication">📤 פורטל הפצה למפעילים</a><a href="/account">חשבון / יציאה</a></nav>
+<header><div><strong>Tachatz Copilot</strong><p>ניהול אירועי עבודות תחבורה ציבורית</p></div><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><button type="button" class="elia-week-block" id="selectNextWeek" aria-pressed="true" title="הצג אירועי השבוע הבא"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></button><button type="button" class="elia-week-block elia-week-block-current" id="selectCurrentWeek" aria-pressed="false" title="הצג אירועי השבוע הנוכחי"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></button></div></header>
+<nav aria-label="כלי Tachatz Copilot"><a href="/events.html" id="operationalEventsLink" aria-current="page">📅 אירועים</a><a href="/events.html?archive=1" id="archiveEventsLink">שבועות קודמים</a><a href="/event-distribution.html">הפצת אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/memo.html">מזכר</a><a href="/municipality-meeting.html">ישיבת עיריית תל אביב</a><a href="/municipality/tel-aviv">פורטל עיריית תל אביב</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/data-status.html">🗂️ מצב הנתונים</a><a href="/operator-publication">📤 פורטל הפצה למפעילים</a><a href="/account">חשבון / יציאה</a></nav>
 <main>
 <div id="operationalEvents">
 <section class="card">
@@ -1917,7 +1917,7 @@ function printCardPdf(eventId,button){
    if(!Array.isArray(d.pages)||!d.pages.length)throw Error('לא הופקו שקופיות');
    print=document.createElement('iframe');print.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;border:0';document.body.append(print);
    const doc=print.contentDocument;doc.open();doc.write('<!doctype html><html lang="he"><head><meta charset="utf-8"><style>@page{size:10in 5.625in;margin:0}body{margin:0;font-family:Arial,sans-serif}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-page{position:relative;width:960px;height:540px;overflow:hidden;break-after:page}.print-page:last-child{break-after:auto}</style></head><body></body></html>');doc.close();
-   doc.title=String(d.name||'Tachatz_Co_Pilot').replace(/\.pdf$/i,'');document.title=doc.title;
+   doc.title=String(d.name||'Tachatz_Copilot').replace(/\.pdf$/i,'');document.title=doc.title;
    for(const page of d.pages){if(!(page.width>0&&page.height>0))throw Error('מידות שקופית שגויות');const p=doc.createElement('section');p.className='print-page';p.innerHTML=page.html;const slide=p.firstElementChild;slide.style.transformOrigin='top left';slide.style.transform='scale('+960/page.width+','+540/page.height+')';doc.body.append(p)}
    await Promise.race([Promise.all([...doc.images].map(img=>img.decode())),new Promise((_,reject)=>setTimeout(()=>reject(Error('טעינת תמונות נכשלה')),30000))]);await doc.fonts?.ready;
    button.textContent='שמור PDF';print.contentWindow.addEventListener('afterprint',cleanup,{once:true});print.contentWindow.focus();print.contentWindow.print();cleanup();
@@ -1931,7 +1931,7 @@ function batchEventPdf(eventId,onProgress){
   const token=crypto.randomUUID(),frame=document.createElement('iframe');
   frame.style.cssText='position:fixed;left:-1600px;top:0;width:1440px;height:1000px;border:0';frame.setAttribute('aria-hidden','true');
   const finish=(error,value)=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();error?reject(error):resolve(value)};
-  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-progress'){onProgress(String(d.label||''));return}if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('PDF לא תקין'));else if(d.blob.size>5000000)finish(Error('הקובץ חורג מ-5 MB'));else finish(null,{blob:d.blob,name:String(d.name||'Tachatz_Co_Pilot.pdf')})}};
+  const receive=ev=>{if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.token!==token)return;const d=ev.data;if(d.type==='elia-pdf-progress'){onProgress(String(d.label||''));return}if(d.type==='elia-pdf-error')finish(Error(d.error||'PDF export failed'));else if(d.type==='elia-pdf-ready'){if(!(d.blob instanceof Blob)||!d.blob.size||!d.blob.type.includes('application/pdf'))finish(Error('PDF לא תקין'));else if(d.blob.size>5000000)finish(Error('הקובץ חורג מ-5 MB'));else finish(null,{blob:d.blob,name:String(d.name||'Tachatz_Copilot.pdf')})}};
   const timer=setTimeout(()=>finish(Error('זמן ההפקה הסתיים')),420000);
   window.addEventListener('message',receive);frame.src='/presentation-editor.html?event='+encodeURIComponent(eventId)+'&batchPdf='+token+'&batchHtml=1&batchVerified=1&batchCompact=1';document.body.append(frame);
  });
@@ -2171,7 +2171,7 @@ function render(){
 }
 for(const el of ['projectFilter','sectionFilter','statusFilter','showNoTransitImpact','eventSort','treatmentFilter'])$(el).onchange=render;
 $('search').oninput=render;
-$('exportEvents').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,events},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Tachatz_Co_Pilot_Events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)};
+$('exportEvents').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,events},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Tachatz_Copilot_Events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)};
 $('importEvents').onchange=async e=>{const file=e.target.files?.[0];if(!file||saving||revision===null)return;try{const obj=JSON.parse(await file.text());const incoming=Array.isArray(obj)?obj:obj.events;if(!Array.isArray(incoming))throw Error('קובץ לא תקין');if(!confirm('למזג את האירועים מהקובץ למאגר המשותף?'))return;const map=new Map(events.map(x=>[x.id,x]));for(const ev of incoming)if(ev&&typeof ev.id==='string'&&ev.eventTitle)map.set(ev.id,ev);events=[...map.values()];await save();render()}catch(err){alert('שגיאה בייבוא: '+err.message)}e.target.value=''};
 
 const SITE_PENDING_KEY='elia_copilot_pending_site_events_v1';

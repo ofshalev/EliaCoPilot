@@ -23,7 +23,7 @@ app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native','/ap
 app.use(express.urlencoded({extended:false,limit:'8kb'}));
 const origin='https://elia-copilot.onrender.com';
 app.use((req,res,next)=>{if(req.method==='POST' && req.get('origin')!==origin)return res.sendStatus(403);next();});
-const page=(body)=>'<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tachatz Co Pilot</title><style>body{font-family:Arial;background:#eef2f6;display:grid;place-items:center;min-height:95vh}main{background:white;padding:32px;border-radius:16px;width:min(340px,80vw);box-shadow:0 4px 24px #0001}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #ccd4df;border-radius:8px;font:inherit}button{background:#234b73;color:white;cursor:pointer}h1{direction:ltr;text-align:center}</style><main><h1>Tachatz Co Pilot</h1>'+body+'</main></html>';
+const page=(body)=>'<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tachatz Copilot</title><style>body{font-family:Arial;background:#eef2f6;display:grid;place-items:center;min-height:95vh}main{background:white;padding:32px;border-radius:16px;width:min(340px,80vw);box-shadow:0 4px 24px #0001}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #ccd4df;border-radius:8px;font:inherit}button{background:#234b73;color:white;cursor:pointer}h1{direction:ltr;text-align:center}</style><main><h1>Tachatz Copilot</h1>'+body+'</main></html>';
 const login=(error='')=>page('<h2>כניסה למערכת</h2>'+error+'<form method="post" action="/login"><label>שם משתמש<input name="username" autocomplete="username" required maxlength="32" dir="ltr"></label><label>סיסמה<input type="password" name="password" autocomplete="current-password" required maxlength="128" dir="ltr"></label><button>כניסה</button></form>');
 const token=req=>(req.headers.cookie||'').match(/(?:^|;\s*)elia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function user(req){const t=token(req);if(!t)return null;return (await pool.query('SELECT u.username,u.role FROM cloud_sessions s JOIN cloud_users u USING(username) WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active',[auth.digest(t)])).rows[0];}
@@ -59,7 +59,7 @@ app.post('/api/presentation/pdf',express.json({limit:'40mb'}),async(req,res)=>{
   await page.setContent(html,{waitUntil:'load',timeout:30000});
   await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()))});
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:30000});
-  res.set('Content-Disposition','attachment; filename="Tachatz_Co_Pilot_Presentation.pdf"');res.type('application/pdf').send(Buffer.from(pdf));
+  res.set('Content-Disposition','attachment; filename="Tachatz_Copilot_Presentation.pdf"');res.type('application/pdf').send(Buffer.from(pdf));
  }catch(e){console.error('Presentation PDF failed',e.message);res.status(500).json({error:'PDF generation failed'})}
  finally{if(browser)await browser.close().catch(()=>{});pdfBusy=false}
 });
@@ -130,7 +130,7 @@ app.post('/api/presentation/native',express.json({limit:'40mb'}),async(req,res)=
    }
   }
   const bytes=await fs.readFile(file);
-  res.set('Content-Disposition','attachment; filename="Tachatz_Co_Pilot_Presentation.'+d.format+'"');
+  res.set('Content-Disposition','attachment; filename="Tachatz_Copilot_Presentation.'+d.format+'"');
   res.type(d.format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.presentationml.presentation').send(bytes);
  }catch(e){console.error('Native presentation failed',e.stderr||e.message);res.status(500).json({error:'Native presentation generation failed'})}
  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});nativeBusy=false}
