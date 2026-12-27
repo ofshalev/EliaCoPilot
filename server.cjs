@@ -16,7 +16,7 @@ app.use((req,res,next)=>{
  if(!/^\/(?:sitemanagers(?:-today)?(?:\.html)?(?:\/|$)|api\/sitemanagers(?:\/|$))/i.test(req.path))return next();
  res.set('Cache-Control','no-store').set('X-Robots-Tag','noindex, nofollow').status(410).type('text/plain').send('פורטל מנהלי המקטעים אינו פעיל עוד.');
 });
-const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
+const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:30000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
 app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native','/api/presentation/html-pdf'].includes(req.path)?next():express.json({limit:req.path==='/clients/branded-pdf'?'40mb':'8mb'})(req,res,next));
