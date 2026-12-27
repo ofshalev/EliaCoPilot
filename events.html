@@ -382,7 +382,7 @@ function weekStart(d){const n=new Date(d+'T12:00:00');n.setDate(n.getDate()-n.ge
 function israelToday(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const part=t=>p.find(x=>x.type===t).value;return part('year')+'-'+part('month')+'-'+part('day')}
 const today=israelToday(),currentStart=weekStart(today),nextStart=dayPlus(currentStart,7);
 let selectedEventWeek='next';
-function weekNumber(date){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+4-d.getDay());const y=new Date(d.getFullYear(),0,1);return Math.ceil(((d-y)/86400000+1)/7)}
+function weekNumber(date){const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+4-d.getUTCDay());const y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/86400000+1)/7)}
 $('eliaCurrentWeek').textContent=weekNumber(today);$('eliaNextWeek').textContent=weekNumber(nextStart);
 function withoutNoImpactClosureWording(text,noImpact){if(!noImpact)return text;return String(text||'').replace(/חסימה\s+הרמטית|צמתים\s+נשארים\s+פתוחים/g,'').replace(/(^|\s)(?:בין|לאורך)(?=\s|$)/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/^\s*[-–—,;:]+\s*|\s*[-–—,;:]+\s*$/g,'').trim();}
 function noRequestSection(segment){return /^PLW1\.(?:[1-9]|1[0-4])(?:\.\d+)*$/i.test(String(segment||'').trim())}
