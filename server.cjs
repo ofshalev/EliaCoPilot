@@ -13,7 +13,7 @@ if(process.env.APP_ENV==='development'){
  const db=new URL(process.env.DATABASE_URL||'');
  if(db.pathname!=='/elia_copilot_dev')throw Error('DEV requires its isolated elia_copilot_dev database');
 }
-const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:5000});
+const pool = new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:3000,query_timeout:30000});
 pool.on('error',()=>console.error('Database pool error'));
 app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');res.set('X-Frame-Options','DENY');res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");next();});
 app.use((req,res,next)=>['/api/presentation/pdf','/api/presentation/native'].includes(req.path)?next():express.json({limit:'8mb'})(req,res,next));
