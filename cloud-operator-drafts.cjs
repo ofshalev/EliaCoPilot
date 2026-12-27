@@ -161,7 +161,7 @@ function register(app,pool,user){
  if(rows.length>500||rows.reduce((n,d)=>n+d.size_bytes,0)>MAX_RESERVED)return res.sendStatus(413);
  const names=new Set(),entries=rows.map(d=>{let name=d.filename.replace(/[\/\\\x00-\x1f\x7f]/g,'_');let i=2,base=name;while(names.has(name))name=base.replace(/\.pdf$/i,' ('+(i++)+').pdf');names.add(name);return {...d,name:Buffer.from(name,'utf8')}});
  const archiveSize=entries.reduce((n,d)=>n+30+d.name.length+d.size_bytes+16+46+d.name.length,22);
- res.set({'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Tachatz_Co_Pilot_'+project+'_'+week+'.zip"','Content-Length':String(archiveSize),'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'});
+ res.set({'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Tachatz_Copilot_'+project+'_'+week+'.zip"','Content-Length':String(archiveSize),'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'});
  if(req.method==='HEAD')return res.end();
  let offset=0;const central=[];
  async function write(b){if(res.destroyed)throw Error('download closed');offset+=b.length;if(!res.write(b))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve()};res.once('drain',done);res.once('close',done);if(res.destroyed)done()});if(res.destroyed)throw Error('download closed')}
