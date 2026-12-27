@@ -791,7 +791,7 @@ function workScheduleFromLegacy(record={}){
  dateFrom:record.dateFrom||'',dateTo:record.dateTo||'',
  timeFrom:record.timeFrom||'22:00',timeTo:record.timeTo||'05:00',
  dailyHours:Object.fromEntries(Object.entries(record.dailyHours||{}).filter(([date,h])=>
-  /^\d{4}-\d{2}-\d{2}$/.test(date)&&h&&/^\d{2}:00$/.test(h.timeFrom||'')&&/^\d{2}:00$/.test(h.timeTo||''))
+  /^\d{4}-\d{2}-\d{2}$/.test(date)&&h&&validClockTime(h.timeFrom)&&validClockTime(h.timeTo))
   .map(([date,h])=>[date,{timeFrom:h.timeFrom,timeTo:h.timeTo}]))};
 }
 function scheduleForBlockage(b,legacy={}){
@@ -927,8 +927,8 @@ function scheduleDatesOf(a){
 function recordActiveSchedule(){} // Inputs update scheduleDrafts immediately.
 function compactScheduleClock(svg,schedule,preview=null){
  svg.replaceChildren();
- const start=preview?.start??parseInt(schedule.timeFrom,10)??0;
- const end=preview?.end??parseInt(schedule.timeTo,10)??0;
+ const start=preview?.start??clockHour(schedule.timeFrom)??0;
+ const end=preview?.end??clockHour(schedule.timeTo)??0;
  const duration=mod24(end-start)||12;
  clockElement(svg,'circle',{cx:150,cy:150,r:104,fill:'#fff',stroke:'#cedbe9','stroke-width':2});
  const a=clockPoint(start,103),b=clockPoint(start+duration,103);
@@ -964,8 +964,8 @@ function buildCompactSchedule(block){
   return schedule.dailyHours[date];
  }
  function setDayHours(date,from,to){
-  const a=parseInt(from,10),b=parseInt(to,10),interval=mod24(b-a);
-  if(interval<1||interval>12)return false;
+  const a=clockHour(from),b=clockHour(to),interval=mod24(b-a);
+  if(!Number.isFinite(interval)||interval<1||interval>12)return false;
   const hours=ensureDailyHours(date);
   hours.timeFrom=hourText(a);hours.timeTo=hourText(b);
   renderTimes();
@@ -980,9 +980,10 @@ function buildCompactSchedule(block){
    for(const [name,key] of [['התחלה','timeFrom'],['סיום','timeTo']]){
     const wrap=document.createElement('label');wrap.textContent=name;
     const select=document.createElement('select');
-    for(let h=0;h<24;h++){
+    for(let h=0;h<24;h+=0.5){
      const option=document.createElement('option');option.value=hourText(h);option.textContent=hourText(h);select.append(option);
     }
+    if(validClockTime(schedule[key])&&![...select.options].some(o=>o.value===schedule[key])){const option=document.createElement('option');option.value=schedule[key];option.textContent=schedule[key];select.append(option);}
     select.value=schedule[key];select.onchange=()=>{schedule[key]=select.value;block.dispatchEvent(new Event('elia-schedule-changed'))};
     wrap.append(select);timeArea.append(wrap);
    }
@@ -1010,11 +1011,11 @@ function buildCompactSchedule(block){
     const forward=document.createElement('button');forward.type='button';forward.className='alt';forward.textContent='+';
     forward.setAttribute('aria-label',(key==='timeFrom'?'דחה התחלה ':'דחה סיום ')+formatDate(date));
     const change=delta=>{
-     const from=parseInt(hours.timeFrom,10),to=parseInt(hours.timeTo,10);
+     const from=clockHour(hours.timeFrom),to=clockHour(hours.timeTo);
      if(key==='timeFrom')setDayHours(date,mod24(from+delta),to);
      else setDayHours(date,from,mod24(to+delta));
     };
-    backward.onclick=()=>change(-1);forward.onclick=()=>change(1);
+    backward.onclick=()=>change(-0.5);forward.onclick=()=>change(0.5);
     wrap.append(backward,value,forward);card.append(wrap);
    }
    let dragging=null,preview=null;
@@ -1032,22 +1033,22 @@ function buildCompactSchedule(block){
     if(!dragging)return;
     const hours=ensureDailyHours(date);
     const dial=pointerHour(ev);
-    const original=parseInt(hours[dragging],10);
-    const candidate=mod24(Math.round(nearest24(dial,original)));
-    const start=dragging==='timeFrom'?candidate:parseInt(hours.timeFrom,10);
-    const finish=dragging==='timeTo'?candidate:parseInt(hours.timeTo,10);
+    const original=clockHour(hours[dragging]);
+    const candidate=mod24(Math.round(nearest24(dial,original)*2)/2);
+    const start=dragging==='timeFrom'?candidate:clockHour(hours.timeFrom);
+    const finish=dragging==='timeTo'?candidate:clockHour(hours.timeTo);
     const span=mod24(finish-start);
     if(span<1||span>12)return;
     preview={start,end:finish};
     compactScheduleClock(svg,hours,preview);
-    // Update during dragging, but only at whole-hour positions.
+    // Update during dragging, but at half-hour positions.
     const label=card.querySelectorAll('.compact-time-step strong')[dragging==='timeFrom'?0:1];
     if(label)label.textContent=hourText(candidate);
    };
    svg.addEventListener('pointerdown',ev=>{
     const rect=svg.getBoundingClientRect();
     const x=(ev.clientX-rect.left)*300/rect.width-150,y=(ev.clientY-rect.top)*300/rect.height-150;
-    const start=clockPoint(parseInt(hours.timeFrom,10),103),finish=clockPoint(parseInt(hours.timeTo,10),103);
+    const start=clockPoint(clockHour(hours.timeFrom),103),finish=clockPoint(clockHour(hours.timeTo),103);
     const distance=p=>Math.hypot(p[0]-150-x,p[1]-150-y);
     if(Math.min(distance(start),distance(finish))>38)return;
     dragging=distance(start)<=distance(finish)?'timeFrom':'timeTo';
@@ -1063,7 +1064,7 @@ function buildCompactSchedule(block){
     const candidate=preview?.[handle==='timeFrom'?'start':'end'];
     preview=null;
     if(candidate===undefined){compactScheduleClock(svg,hours);return}
-    const snapped=mod24(Math.round(candidate));
+    const snapped=mod24(Math.round(candidate*2)/2);
     const success=handle==='timeFrom'
       ?setDayHours(date,snapped,hours.timeTo)
       :setDayHours(date,hours.timeFrom,snapped);
@@ -1397,12 +1398,14 @@ const DEFAULT_WORK_HOURS={
 };
 let clockStart=22,clockDuration=7,activeClockHandle=null;
 const clockSvgNS='http://www.w3.org/2000/svg';
-const hourText=hour=>String(((hour%24)+24)%24).padStart(2,'0')+':00';
+const validClockTime=value=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+const clockHour=value=>typeof value==='number'?value:validClockTime(value)?Number(value.slice(0,2))+Number(value.slice(3))/60:NaN;
+const hourText=hour=>{const minutes=((Math.round(hour*60)%1440)+1440)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');};
 const mod24=x=>((x%24)+24)%24;
 const mod12=x=>((x%12)+12)%12;
 const isContinuous=()=> $('workType').value==='עבודות רצופות';
 for(const id of ['continuousStartHour','continuousEndHour']){
- for(let hour=0;hour<24;hour++){
+ for(let hour=0;hour<24;hour+=0.5){
   const option=document.createElement('option');option.value=hourText(hour);option.textContent=hourText(hour);$(id).append(option);
  }
 }
@@ -1508,7 +1511,7 @@ $('endMinus').onclick=()=>setClock(clockStart,clockDuration===24?12:clockDuratio
 $('endPlus').onclick=()=>setClock(clockStart,clockDuration===24?1:clockDuration===12?1:clockDuration+1);
 function applyWorkHours(){
  const hours=DEFAULT_WORK_HOURS[$('workType').value];if(!hours)return;
- const start=parseInt(hours[0],10),end=parseInt(hours[1],10);
+ const start=clockHour(hours[0]),end=clockHour(hours[1]);
  setClock(start,mod24(end-start)||24);
  toggleWorkTypeFields();
 }
@@ -1579,8 +1582,8 @@ function putForm(record){
  $('mergedTitleField').hidden=!record.mergedTitle;$('mergedTitleField').style.display=record.mergedTitle?'block':'none';$('mergedTitleInput').value=record.mergedTitle?effectiveMergedTitle(record):'';
  $('noTransitImpact').checked=record.noTransitImpact===true;$('nearbyEvent').checked=record.nearbyEvent===true;refreshImpactDeliverables();
  for(const f of fields)if(f!=='segment'&&f!=='timeFrom'&&f!=='timeTo')$(f).value=record[f]??'';
- const restoredStart=Number.parseInt(record.timeFrom,10),restoredEnd=Number.parseInt(record.timeTo,10);
- if(Number.isInteger(restoredStart)&&Number.isInteger(restoredEnd))setClock(restoredStart,mod24(restoredEnd-restoredStart)||24);else applyWorkHours();
+ const restoredStart=clockHour(record.timeFrom),restoredEnd=clockHour(record.timeTo);
+ if(Number.isFinite(restoredStart)&&Number.isFinite(restoredEnd))setClock(restoredStart,mod24(restoredEnd-restoredStart)||24);else applyWorkHours();
  if(isContinuous()){
   continuousStart=record.dateFrom||'';
   continuousEnd=record.dateTo||'';
@@ -1777,7 +1780,7 @@ function cardWeekdayLabel(dates,from='',to='',continuous=false){
  const groups=[];for(let i=0;i<sorted.length;){let j=i;while(j+1<sorted.length&&number(sorted[j+1])-number(sorted[j])===1)j++;groups.push(i===j?day(sorted[i]):j-i>=7?'מיום '+day(sorted[i])+' עד יום '+day(sorted[j]):day(sorted[i])+'–'+day(sorted[j]));i=j+1}
  return 'ימים '+groups.join('+');
 }
-function nightDisplayDate(date,schedule,hours=schedule){return schedule.workType==='עבודות לילה'&&parseInt(hours.timeFrom,10)<12?dayPlus(date,-1):date;}
+function nightDisplayDate(date,schedule,hours=schedule){return schedule.workType==='עבודות לילה'&&clockHour(hours.timeFrom)<12?dayPlus(date,-1):date;}
 function widestEventSpan(e){
  const blocks=eventBlockages(e),entries=[],workDates=[];
  let continuousRange=false;
@@ -1804,12 +1807,12 @@ function widestEventSpan(e){
   entries.push({start:e.timeFrom,end:e.timeTo,type:e.workType});
  }
  // Night-work finish hours after midnight follow their start hour on a 24+ scale.
- const values=entries.filter(x=>/^\d{2}:00$/.test(x.start||'')&&/^\d{2}:00$/.test(x.end||''));
+ const values=entries.filter(x=>validClockTime(x.start)&&validClockTime(x.end));
  let start='',end='';
  if(values.length){
-  const offset=x=>x.type==='עבודות לילה'&&parseInt(x.start,10)<12?24:0;
-  const startHour=Math.min(...values.map(x=>parseInt(x.start,10)+offset(x)));
-  const endHour=Math.max(...values.map(x=>{let h=parseInt(x.end,10),a=parseInt(x.start,10);return h+offset(x)+(h<=a?24:0);}));
+  const offset=x=>x.type==='עבודות לילה'&&clockHour(x.start)<12?24:0;
+  const startHour=Math.min(...values.map(x=>clockHour(x.start)+offset(x)));
+  const endHour=Math.max(...values.map(x=>{let h=clockHour(x.end),a=clockHour(x.start);return h+offset(x)+(h<=a?24:0);}));
   start=hourText(startHour);end=hourText(endHour);
  }
  return {weekdays:cardWeekdayLabel(workDates,from,to,continuousRange),date:continuousRange?compactContinuousPeriod(from,to):workDates.length?compactWorkDates(workDates):compactContinuousPeriod(from,to),start,end,hasDay:entries.some(x=>x.type==='עבודות יום'),
