@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Elia CoPilot — מחולל סדרת הודעות</title>
+<title>Tachatz Co Pilot — מחולל סדרת הודעות</title>
 <style>
 :root{font-family:Arial,sans-serif;background:#f3f6fb;color:#172b46}*{box-sizing:border-box}body{margin:0}header{background:#14283f;color:#fff;padding:22px max(22px,calc((100vw - 1100px)/2))}header strong{font-size:27px}header p{margin:5px 0;color:#cbd9e8}nav{display:flex;gap:9px;flex-wrap:wrap;padding:12px max(20px,calc((100vw - 1180px)/2));background:#e5edf7}nav a{padding:9px 12px;background:white;border-radius:8px;color:#245bb4;text-decoration:none;font-weight:700}nav [aria-current]{color:#14263e}main{max-width:1200px;margin:24px auto;padding:0 16px}.card{background:white;padding:19px;border:1px solid #dae3ef;border-radius:12px;margin-bottom:16px}h2{margin:0 0 13px;font-size:20px}label{display:block;font-weight:700;font-size:13px;margin:10px 0 5px}textarea,input,select{font:15px Arial;width:100%;border:1px solid #c8d5e3;border-radius:7px;padding:9px}textarea{min-height:160px;resize:vertical;line-height:1.5}input[type=range]{padding:0}button{background:#2463e6;color:#fff;border:0;border-radius:8px;padding:11px 17px;font:700 14px Arial;cursor:pointer;margin:10px 0 0 8px}button.secondary{background:#eaf0fa;color:#254969}.layout{display:grid;grid-template-columns:minmax(275px,360px) minmax(0,1fr);gap:16px;align-items:start}.preview{background:#e0e6ee;padding:15px;overflow:auto;text-align:center}.preview canvas{max-width:100%;height:auto;box-shadow:0 2px 9px #0002;background:white}.note{font-size:13px;color:#526983;line-height:1.6}.status{font-size:13px;color:#245d39;min-height:18px} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:850px){.layout{grid-template-columns:1fr}}
 .sign-list{display:flex;flex-direction:column;gap:7px;max-height:330px;overflow:auto;margin:12px 0}.sign-option{padding:10px 12px;border:1px solid #d5dfea;border-radius:8px;background:#f8fbff;color:#193c60;text-align:right;cursor:pointer;font:14px Arial;width:100%;margin:0;overflow-wrap:anywhere}.sign-option.active{border:2px solid #2864e2;background:#e9f1ff}.sign-option small{display:block;font-weight:400;margin-top:4px;color:#526983}.action-row{display:flex;gap:7px;flex-wrap:wrap}.action-row button{margin:4px 0}.code-note{color:#5d7185;font-size:12px}.preview-count{color:#536b84;font-size:13px;margin:2px 0 12px}.field-break{border-top:1px solid #e1e8f0;margin-top:18px;padding-top:12px}#stopCode{direction:ltr;text-align:left}.stop-hint{font-size:12px;color:#61758a}
@@ -15,8 +15,8 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 .elia-week-block-current .elia-week-label{opacity:.56}
 @media(max-width:600px){header.hero,body>header{padding-top:100px}.elia-week-next{font-size:28px;padding:7px 16px}.elia-week-current{font-size:16px}}
 </style></head><body>
-<header><strong>Elia CoPilot</strong><p>מחולל סדרת הודעות — נא לשים לב!</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
-<nav aria-label="כלי Elia CoPilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html" aria-current="page">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
+<header><strong>Tachatz Co Pilot</strong><p>מחולל סדרת הודעות — נא לשים לב!</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
+<nav aria-label="כלי Tachatz Co Pilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html" aria-current="page">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
 <main><div class="layout"><section class="card">
 <h2>סדרת שלטים <span id="signCount" class="preview-count"></span></h2>
 <p class="note">הוסיפו שלטים לפי הצורך. לכל שלט טקסט משלו וקוד תחנה המופיע בפינה השמאלית התחתונה.</p>
@@ -92,7 +92,7 @@ function buildNoticePdf(){
  const put=data=>{const bytes=typeof data==='string'?encoder.encode(data):data;parts.push(bytes);position+=bytes.length};
  const n=signs.length,ids=Array.from({length:n},(_,i)=>({page:3+i*3,content:4+i*3,image:5+i*3}));
  const object=(id,body)=>{offsets[id]=position;put(id+' 0 obj\n');put(body);put('\nendobj\n')};
- put('%PDF-1.4\n%EliaCoPilot\n');
+ put('%PDF-1.4\n%Tachatz_Co_Pilot\n');
  object(1,'<< /Type /Catalog /Pages 2 0 R >>');
  object(2,'<< /Type /Pages /Kids ['+ids.map(x=>x.page+' 0 R').join(' ')+'] /Count '+n+' >>');
  const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=Math.round(baseCanvas.height*1800/baseCanvas.width);
@@ -118,7 +118,7 @@ $('save').onclick=async()=>{
   if(!baseCanvas){status('יש לטעון תחילה את קובץ התבנית המקורי');return}
   $('save').disabled=true;status('מייצר '+signs.length+' שלטים...');
   const blob=buildNoticePdf(),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='EliaCoPilot_Notice_Signs_'+signs.length+'.pdf';
+  a.href=url;a.download='Tachatz_Co_Pilot_Notice_Signs_'+signs.length+'.pdf';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   status('הושלם: נוצר PDF עם '+signs.length+' שלטים');
  }catch(e){status('שגיאה: '+e.message)}finally{$('save').disabled=false}

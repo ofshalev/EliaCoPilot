@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Elia CoPilot — קבוצות נמענים</title>
+<title>Tachatz Co Pilot — קבוצות נמענים</title>
 <style>
 :root{font-family:Arial,sans-serif;color:#172b46;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}
 header{background:#14283f;color:white;padding:24px max(22px,calc((100vw - 1080px)/2))}header strong{font-size:28px}header p{opacity:.8;margin:5px 0}
@@ -54,8 +54,8 @@ header.hero,body>header{display:flex;align-items:center;justify-content:space-be
 @media(max-width:480px){.entry-grid{grid-template-columns:1fr}.member-row{grid-template-columns:minmax(0,1fr) 45px 45px}}
 .contacts-table th label{display:block;margin:0 0 5px;font-weight:700}.contacts-table th select{width:100%;min-width:0;max-width:220px;font-size:12px;padding:5px 7px;background:#fff;color:#294968;border:1px solid #b8c9dd;border-radius:5px}
 .contacts-table{table-layout:fixed}.contacts-table th,.contacts-table td{padding:8px 6px;overflow-wrap:anywhere;min-width:0}.contacts-table th:nth-child(1){width:13%}.contacts-table th:nth-child(2){width:13%}.contacts-table th:nth-child(3){width:23%}.contacts-table th:nth-child(4){width:11%}.contacts-table th:nth-child(5){width:10%}.contacts-table th:nth-child(6){width:11%}.contacts-table th:nth-child(7){width:12%}.contacts-table th:nth-child(8){width:7%}.contacts-table td:nth-child(4){white-space:nowrap;font-size:13px}.contacts-table td:last-child button{max-width:100%;padding-inline:5px}.contacts-table th select{box-sizing:border-box}.table-wrap{max-width:100%;overflow-x:auto}@media(max-width:760px){.contacts-table{min-width:760px}.contacts-table td:nth-child(4){white-space:normal}}</style></head><body>
-<header><strong>Elia CoPilot</strong><p>ניהול נמענים לפי פרויקט / סוג עבודה</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
-<nav aria-label="כלי Elia CoPilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html" aria-current="page">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
+<header><strong>Tachatz Co Pilot</strong><p>ניהול נמענים לפי פרויקט / סוג עבודה</p><div class="elia-weeks" aria-label="שבוע הבא והשבוע הנוכחי"><div class="elia-week-block"><span class="elia-week-label">שבוע הבא</span><span class="elia-week-next" id="eliaNextWeek">–</span></div><div class="elia-week-block elia-week-block-current"><span class="elia-week-label">שבוע נוכחי</span><span class="elia-week-current" id="eliaCurrentWeek">–</span></div></div></header>
+<nav aria-label="כלי Tachatz Co Pilot"><a href="/events.html">📅 אירועים</a><a href="/tasks.html">☑ משימות</a><a href="/requests.html">📋 תוכניות</a><a href="/segments.html">🛣️ מנהלי מקטעים</a><a href="/contacts.html" aria-current="page">👥 קבוצות נמענים</a><a href="/mail-generator.html">✉️ מחולל מייל</a><a href="/word-generator.html">📄 מחולל Word</a><a href="/work-importer.html">📊 מחולל Excel</a><a href="/sign-generator.html">🪧 מחולל שלטים</a><a href="/notice-template.html">📢 הודעה על רקע קבוע</a><a href="/account">חשבון / יציאה</a></nav>
 
 <main>
 <section class="card">
@@ -251,7 +251,7 @@ $('copyTo').onclick=()=>copy(memberEmails(chosenGroup().to).join('; '));
 $('copyCc').onclick=()=>copy(memberEmails(chosenGroup().cc).join('; '));
 $('export').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='EliaCoPilot_Contacts_Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+ const a=document.createElement('a');a.href=url;a.download='Tachatz_Co_Pilot_Contacts_Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 };
 $('phoneImport').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const o=JSON.parse(await file.text());if(o.type!=='elia-phone-updates'||!Array.isArray(o.contacts)||o.contacts.length>20000)throw Error('קובץ עדכון לא תקין');const pairs=new Map();for(const p of o.contacts){if(!p||typeof p.email!=='string'||typeof p.phone!=='string'||!/^0\d{1,2}-\d{7}$/.test(p.phone))continue;const k=emailKey(p.email);if(pairs.has(k)&&pairs.get(k)!==p.phone)pairs.set(k,null);else if(!pairs.has(k))pairs.set(k,p.phone)}const matches=data.people.filter(p=>pairs.get(emailKey(p.email)));const updates=matches.filter(p=>!String(p.phone||'').trim());if(!confirm('נמצאו '+matches.length+' נמענים תואמים. לעדכן '+updates.length+' מספרי טלפון חסרים בלבד? לא יתווספו נמענים חדשים.'))return;for(const p of updates)p.phone=pairs.get(emailKey(p.email));if(updates.length&&!await persist())return;renderAll();message('עודכנו '+updates.length+' מספרי טלפון מתוך '+matches.length+' נמענים תואמים. מספרים קיימים נשמרו.')}catch(err){message('שגיאה בעדכון טלפונים: '+err.message)}finally{e.target.value=''}};
 $('import').onchange=async e=>{
