@@ -1,0 +1,89 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tachatz Copilot | העברה לישיבת תיאום</title><style>
+body{font:16px Arial,sans-serif;background:#edf2f6;color:#19334d;margin:0;padding:32px}main{max-width:620px;margin:30px auto;background:#fff;border:1px solid #cedbe5;border-radius:12px;padding:28px}h1{font-size:24px}button,a{display:inline-block;padding:10px 16px;border-radius:6px;font:inherit;margin:8px 0 8px 8px}button{background:#205ebc;color:white;border:0;cursor:pointer}button:disabled{opacity:.45;cursor:default}a{color:#205ebc}#status{white-space:pre-wrap;line-height:1.7}</style><main><h1>העברת אירועים לישיבת תיאום עירוני</h1><p id="week"></p><p id="status" role="status">טוען אירועי Tachatz Copilot…</p><button id="send" disabled>העברה לישיבה</button><button id="download" disabled>הורדת JSON</button><p>ההעברה אינה משנה אירועים ב-Tachatz Copilot.</p><a href="/" target="_blank" rel="noopener">פתיחת Tachatz Copilot</a><button id="retry">טעינה מחדש</button></main><script>
+'use strict';
+function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)}
+function validTime(s){return /^([01]\d|2[0-3]):[0-5]\d$/.test(s)}
+const pad=n=>String(n).padStart(2,'0');
+const keyDate=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromDate=s=>new Date(s+'T12:00:00');
+function inclusiveDates(a,b){if(!validDate(a)||!validDate(b)||a>b)return [];let d=fromDate(a),out=[];while(keyDate(d)<=b&&out.length<36600){out.push(keyDate(d));d.setDate(d.getDate()+1)}return out}
+function nextWorkWeek(meeting){let d=fromDate(meeting||today());d.setDate(d.getDate()+7-d.getDay());return Array.from({length:5},(_,i)=>{let x=new Date(d);x.setDate(x.getDate()+i);return keyDate(x)})}
+function cleanEvent(e){return e&&typeof e.id==='string'&&typeof e.contractor==='string'&&typeof e.location==='string'&&typeof e.remarks==='string'&&validDate(e.dateStart)&&validDate(e.dateEnd)&&e.dateStart<=e.dateEnd&&(!('dates' in e)||(Array.isArray(e.dates)&&e.dates.length>0&&e.dates.every(d=>typeof d==='string'&&validDate(d))&&e.dates.every(d=>d>=e.dateStart&&d<=e.dateEnd)))&&validTime(e.timeStart)&&validTime(e.timeEnd)&&Array.isArray(e.polygon)&&(e.polygon.length===0||e.polygon.length>=3)&&e.polygon.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=85&&Math.abs(p[1])<=180)}
+function convertTachatzEvents(source,meeting){
+  const week=nextWorkWeek(meeting),first=week[0],last=week.at(-1);
+  const output=[],unmapped=[];
+  const str=v=>typeof v==='string'?v.trim():'';
+  function dayRange(a,z){return inclusiveDates(a,z)}
+  function polygon(raw){
+    const ring=raw?.type==='Polygon'&&Array.isArray(raw.coordinates?.[0])?raw.coordinates[0]:null;
+    if(!ring||ring.length<3)return [];
+    const pts=ring.map(v=>Array.isArray(v)&&v.length>=2&&v.slice(0,2).every(Number.isFinite)?[v[1],v[0]]:[NaN,NaN]);
+    if(pts.every(p=>p.every(Number.isFinite)&&Math.abs(p[0])<=85&&Math.abs(p[1])<=180)){
+      if(pts.length>3&&pts[0].every((v,i)=>v===pts.at(-1)[i]))pts.pop();
+      return pts.length>=3?pts:[];
+    }
+    return [];
+  }
+  for(const event of source){
+    if(!event||typeof event.id!=='string'||['בוטל','הושלם'].includes(event.eventStatus))continue;
+    const city=str(event.city).replace(/[-–—]/g,' ');
+    if(!/תל\s*אביב/.test(city))continue;
+    const blocks=Array.isArray(event.blockages)&&event.blockages.length?event.blockages:[event];
+    for(const [index,block] of blocks.entries()){
+      const schedule=block.workType?block:event,continuous=schedule.workType==='עבודות רצופות';
+      const groups=new Map();
+      if(continuous){
+        const from=str(schedule.dateFrom),to=str(schedule.dateTo),a=str(schedule.timeFrom),b=str(schedule.timeTo);
+        if(!validDate(from)||!validDate(to)||from>to||from>last||to<first)continue;
+        if(!validTime(a)||!validTime(b)){unmapped.push(event.id);continue}
+        groups.set(a+'|'+b,dayRange(from,to));
+      }else{
+        // selectedDates are the source work-start dates, not next-morning end dates.
+        const dates=Array.isArray(schedule.selectedDates)?schedule.selectedDates:[],chosen=[...new Set(dates.filter(d=>validDate(d)&&d>=first&&d<=last))].sort();
+        for(const date of chosen){const h=schedule.dailyHours?.[date]||schedule,a=str(h.timeFrom||schedule.timeFrom),b=str(h.timeTo||schedule.timeTo);if(!validTime(a)||!validTime(b)){unmapped.push(event.id);continue}
+          const key=a+'|'+b;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(date)}
+      }
+      for(const [key,ds] of groups){
+        if(!ds.length)continue;const [timeStart,timeEnd]=key.split('|');
+        const location=block.locationType==='צומת'?'צומת '+[str(block.street),...(Array.isArray(block.crossStreets)?block.crossStreets:[]).map(str)].filter(Boolean).join(' / '):[str(block.street)+(block.fromStreet?' מ'+str(block.fromStreet):'')+(block.toStreet?' עד '+str(block.toStreet):''),str(block.direction)].filter(Boolean).join(' — ');
+        const project=[str(event.externalProject)||str(event.railLine),str(block.sourceSegment||event.segment)].filter(Boolean).join(' / ');
+        const remarks=[str(block.sourceDescription)||str(event.description),event.noTransitImpact?'ללא השפעה על תח״צ':'',event.eventStatus?'סטטוס מקור: '+event.eventStatus:''].filter(Boolean).join('\n');
+        output.push({id:'tachatz:'+event.id+':'+index+':'+key,contractor:'Tachatz'+(project?' / '+project:''),location:location||str(event.eventTitle),remarks,dateStart:ds[0],dateEnd:ds.at(-1),dates:ds,timeStart,timeEnd,polygon:polygon(block.sitePolygon||(!event.blockages?.length?event.sitePolygon:null)),...(continuous?{continuous:true}:{})});
+      }
+    }
+  }
+  return {events:output,unmapped:unmapped.length};
+}
+
+const DEST='https://elia-municipal-meeting-2026.famedsnail512.chatgpt.site',p=new URLSearchParams(location.search),meeting=p.get('meeting'),nonce=p.get('nonce');
+const $=id=>document.getElementById(id),status=s=>$('status').textContent=s;
+let rows=null,waiting=false,ackTimer;
+async function load(){
+ if(!validDate(meeting||'')||!Number.isFinite(fromDate(meeting).getTime())||keyDate(fromDate(meeting))!==meeting||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(nonce||'')){status('בקשת העברה לא תקינה. פתחו את העמוד דרך אתר הישיבה.');return}
+ const week=nextWorkWeek(meeting);$('week').textContent='תל אביב | '+week[0]+' – '+week.at(-1);
+ try{
+  const res=await fetch('/api/events',{credentials:'same-origin',cache:'no-store'});
+  if(!res.ok||!res.headers.get('content-type')?.includes('json'))throw Error('יש להתחבר למערכת Tachatz Copilot ולנסות שוב.');
+  const data=await res.json();if(!Array.isArray(data.events))throw Error('מקור האירועים אינו זמין.');
+  const converted=convertTachatzEvents(data.events,meeting);
+  if(converted.unmapped)throw Error('נמצאו '+converted.unmapped+' מועדי עבודה ללא שעות תקינות. יש לתקן את נתוני המקור לפני ההעברה.');
+  if(!converted.events.every(cleanEvent))throw Error('נתוני האירועים אינם תקינים.');
+  rows=converted.events;status('נמצאו '+rows.length+' רשומות מתאימות. '+(window.opener?'לחצו על העברה לישיבה.':'הדפדפן ניתק את הקישור לחלון הישיבה. הורידו JSON וייבאו אותו באתר הישיבה.'));
+  $('send').disabled=!window.opener;$('download').disabled=false;
+ }catch(e){status(e.message)}
+}
+$('retry').onclick=()=>location.reload();
+$('send').onclick=()=>{
+ if(!rows||!window.opener||waiting)return;
+ waiting=true;$('send').disabled=true;status('ממתין לאישור הייבוא באתר הישיבה…');
+ window.opener.postMessage({type:'tachatz-municipal-import',nonce,meeting,events:rows},DEST);
+ ackTimer=setTimeout(()=>{waiting=false;$('send').disabled=false;status('לא התקבל אישור. עברו לחלון הישיבה או השתמשו בהורדת JSON.')},120000);
+};
+window.addEventListener('message',ev=>{
+ if(ev.origin!==DEST||ev.source!==window.opener||ev.data?.type!=='tachatz-municipal-ack'||ev.data.nonce!==nonce||!waiting)return;
+ clearTimeout(ackTimer);waiting=false;
+ status(ev.data.ok?'האירועים הועברו בהצלחה. אפשר לסגור חלון זה.':'הייבוא לא אושר או שלא נשמר. ניתן להשתמש בהורדת JSON.');
+});
+$('download').onclick=()=>{if(!rows)return;const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,events:rows},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='tachatz-tel-aviv-'+meeting+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+load();
+</script></html>
