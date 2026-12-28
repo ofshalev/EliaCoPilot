@@ -406,6 +406,12 @@ app.get('/data/geography/:filename',async(req,res)=>{
  res.type('application/geo+json');res.sendFile(path.join(__dirname,'data','geography',req.params.filename));
 });
 app.get('/vendor/xlsx.full.min.js',async(req,res)=>{if(!await user(req))return res.sendStatus(401);res.type('application/javascript');res.sendFile(require.resolve('xlsx/dist/xlsx.full.min.js'));});
+// Read-only bridge UI. Event content is still protected by the authenticated /api/events route.
+app.get('/municipal-import.html',(req,res)=>{
+ res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'");
+ res.set('X-Robots-Tag','noindex, nofollow');
+ res.sendFile(path.join(__dirname,'municipal-import.html'));
+});
 app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-meeting.html','/segments.html','/contacts.html','/mail-generator.html','/word-generator.html','/work-importer.html','/sign-generator.html','/notice-template.html','/presentation-editor.html','/data-status.html','/tasks.html','/requests.html'],async(req,res)=>{
  if(!await user(req))return res.redirect('/');
  res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'"+(['/work-importer.html','/municipality-meeting.html'].includes(req.path)?' \'self\'':'')+"; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
