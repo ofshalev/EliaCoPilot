@@ -406,11 +406,16 @@ app.get('/data/geography/:filename',async(req,res)=>{
  res.type('application/geo+json');res.sendFile(path.join(__dirname,'data','geography',req.params.filename));
 });
 app.get('/vendor/xlsx.full.min.js',async(req,res)=>{if(!await user(req))return res.sendStatus(401);res.type('application/javascript');res.sendFile(require.resolve('xlsx/dist/xlsx.full.min.js'));});
-// Read-only bridge UI. Event content is still protected by the authenticated /api/events route.
-app.get('/municipal-import.html',(req,res)=>{
- res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'");
+// Municipal meeting intake uses the existing, authenticated events API.
+app.get('/municipal-intake.html',async(req,res)=>{
+ if(!await user(req))return res.redirect('/');
+ res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  res.set('X-Robots-Tag','noindex, nofollow');
- res.sendFile(path.join(__dirname,'municipal-import.html'));
+ res.sendFile(path.join(__dirname,'municipal-intake.html'));
+});
+app.get('/municipal-import.html',async(req,res)=>{
+ if(!await user(req))return res.redirect('/');
+ return res.redirect('/municipal-intake.html');
 });
 app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-meeting.html','/segments.html','/contacts.html','/mail-generator.html','/word-generator.html','/work-importer.html','/sign-generator.html','/notice-template.html','/presentation-editor.html','/data-status.html','/tasks.html','/requests.html'],async(req,res)=>{
  if(!await user(req))return res.redirect('/');
@@ -434,6 +439,7 @@ app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-m
   const labels={'/events.html?archive=1':'🗃️ שבועות קודמים','/event-distribution.html':'📤 הפצת אירועים','/municipality-meeting.html':'🏛️ ישיבת עיריית ת"א','/municipality/tel-aviv':'📋 מעקב עיריית ת"א','/municipality/tel-aviv/':'📋 מעקב עיריית ת"א','/account':'👤 חשבון / יציאה'};
   return open+(Object.prototype.hasOwnProperty.call(labels,href)?labels[href]:label)+close;
  });
+ if(!nav.includes('/municipal-intake.html'))nav=nav.replace(/(<a\b[^>]*\bhref\s*=\s*["']\/municipality-meeting\.html["'][^>]*>[\s\S]*?<\/a>)/i,'$1<a href="/municipal-intake.html">🗺️ קליטת ישיבת ת"א</a>');
  return nav;
 }));
 });
