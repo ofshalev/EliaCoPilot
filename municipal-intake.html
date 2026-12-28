@@ -17,7 +17,7 @@
 <section class="card pad">
 <h2 id="formTitle">קליטת אירוע חדש</h2>
 <form id="eventForm"><div class="fields">
-<div class="wide"><label for="contractor">קבלן / פרויקט *</label><select id="contractor" required><option value="">בחרו קבלן / פרויקט</option><option>הקו הירוק</option><option>מהיר לעיר</option><option>שדרות הקריה</option><option>עיריית ת''א</option></select></div>
+<div class="wide"><label for="contractor">קבלן / פרויקט *</label><select id="contractor" required><option value="">בחרו קבלן / פרויקט</option><option style="color:#4472C4">עבודות עירייה/פרטי</option><option style="color:#A77CC3">עבודות קו סגול</option><option style="color:#70AD47">עבודות קו ירוק</option><option style="color:#595959">עבודות שדרות הקריה</option><option style="color:#D00098">עבודות קידומי זמינות מטרו</option><option style="color:#ED7D31">מבואות יפו</option></select></div>
 <div class="wide"><label for="location">מיקום / רחובות</label><input id="location" placeholder="רחוב, צומת או מקטע"></div>
 <input id="dateStart" type="hidden"><input id="dateEnd" type="hidden">
 <div class="schedule-wrap"><div class="schedule-head"><strong>יומן ושעות עבודה *</strong><button type="button" class="small" id="clearDates">ניקוי ימים</button></div><div class="schedule-body"><div class="cal"><div class="cal-head"><strong id="calMonth"></strong></div><div class="calendar-grid" aria-hidden="true"><span class="cal-weekday">א׳</span><span class="cal-weekday">ב׳</span><span class="cal-weekday">ג׳</span><span class="cal-weekday">ד׳</span><span class="cal-weekday">ה׳</span></div><div id="calDays" class="calendar-grid"></div><p class="cal-caption">ימי עבודה בשבוע הבא. לחצו לבחירה או לביטול.</p></div><div class="clock-wrap"><svg id="workClock" viewBox="0 0 300 300" role="img" aria-label="שעון בחירת שעות"></svg><div class="clock-summary" id="clockSummary"></div><div class="clock-controls"><button type="button" id="startMinus" aria-label="הקדמת התחלה בחצי שעה">−</button><span>התחלה</span><button type="button" id="startPlus" aria-label="דחיית התחלה בחצי שעה">+</button></div><div class="clock-controls"><button type="button" id="endMinus" aria-label="הקדמת סיום בחצי שעה">−</button><span>סיום</span><button type="button" id="endPlus" aria-label="דחיית סיום בחצי שעה">+</button></div><div class="clock-legend"><i></i>התחלה &nbsp; <i class="end"></i>סיום<br>גררו את הסמנים</div></div></div><p class="date-summary" id="dateSummary" role="status"></p></div>
@@ -70,17 +70,24 @@ function position(x,y){let [ox,oy]=origin();return unworld(x+ox,y+oy)}
 function renderTiles(){let [w,h]=size(),[ox,oy]=origin(),n=2**zoom,keep=new Set();for(let y=Math.floor(oy/256);y<=Math.floor((oy+h)/256);y++){if(y<0||y>=n)continue;for(let x=Math.floor(ox/256);x<=Math.floor((ox+w)/256);x++){let wrap=(x%n+n)%n,key=zoom+'/'+x+'/'+y;keep.add(key);let img=activeTiles.get(key);if(!img){img=document.createElement('img');img.className='tile';img.alt='';img.draggable=false;img.referrerPolicy='strict-origin-when-cross-origin';img.onerror=()=>{$('mapHint').textContent='טעינת אריחי המפה נכשלה. בדקו את החיבור לאינטרנט לפני סימון האירוע.'};img.onload=()=>{$('mapHint').textContent='לחצו על ציור פוליגון להוספת קודקודים. גררו להזזה וגללו להגדלה.'};img.src='https://tile.openstreetmap.org/'+zoom+'/'+wrap+'/'+y+'.png';$('tiles').append(img);activeTiles.set(key,img)}img.style.left=(x*256-ox)+'px';img.style.top=(y*256-oy)+'px'}}for(const [k,v] of activeTiles)if(!keep.has(k)){v.remove();activeTiles.delete(k)}}
 function svgEl(tag,attrs){let n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [k,v] of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);return n}
 function pathShape(p,color,fill,done,weight=2){if(!p.length)return;let q=p.map(screen);svgEl(done?'polygon':'polyline',{points:q.map(x=>x.join(',')).join(' '),stroke:color,'stroke-width':weight,fill:done?fill:'none','stroke-linejoin':'round'});return q}
-function polygonColors(e){const name=[e.railLine,e.contractor,e.sourceSegment].filter(Boolean).join(' ');
- if(/סגול|purple|\bPL[WE]\d/i.test(name))return ['#7936a8','#a855c750'];
- if(/ירוק|green|\bG\d/i.test(name))return ['#188344','#36b96b50'];
- if(/מהיר\s+לעיר/.test(name))return ['#111111','#11111148'];
- if(/שדרות\s+הקריה/.test(name))return ['#d5ae00','#ffdf3370'];
- if(/עיריית\s+(?:ת\s*["״׳']*\s*א|תל\s*אביב)/.test(name))return ['#6b7280','#9ca3af60'];
- return ['#d78c16','#f4ad3b35'];
+const municipalProjectColors=new Map([["עבודות עירייה/פרטי","#4472C4"],["עבודות קו סגול","#A77CC3"],["עבודות קו ירוק","#70AD47"],["עבודות שדרות הקריה","#595959"],["עבודות קידומי זמינות מטרו","#D00098"],["מבואות יפו","#ED7D31"]]);
+function projectColor(e){
+ const exact=municipalProjectColors.get(e.contractor);if(exact)return exact;
+ const name=[e.contractor,e.railLine,e.sourceSegment].filter(Boolean).join(' ');
+ if(/מבואות\s+יפו/.test(name))return '#ED7D31';
+ if(/מטרו|metro|\bM[123]\b/i.test(name))return '#D00098';
+ if(/סגול|purple|\bPL[WE]\d/i.test(name))return '#A77CC3';
+ if(/ירוק|green|\bG\d/i.test(name))return '#70AD47';
+ if(/שדרות\s+הקריה/.test(name))return '#595959';
+ if(/עירייה|עיריה|עיריית|פרטי/.test(name))return '#4472C4';
+ if(/מהיר\s+לעיר/.test(name))return '#111111';
+ return '#64748B';
 }
-function setContractor(value){const select=$('contractor');if(value&&!Array.from(select.options).some(o=>o.value===value)){let o=document.createElement('option');o.value=value;o.textContent=value;select.append(o)}select.value=value||''}
+function polygonColors(e){const stroke=projectColor(e);return [stroke,stroke+'60']}
+function updateProjectSelect(){const select=$('contractor');select.style.borderColor=select.value?projectColor({contractor:select.value}):''}
+function setContractor(value){const select=$('contractor');for(const o of [...select.options])if(o.dataset.legacy) o.remove();if(value&&!Array.from(select.options).some(o=>o.value===value)){let o=document.createElement('option');o.value=value;o.textContent=value;o.dataset.legacy='1';o.style.color=projectColor({contractor:value});select.append(o)}select.value=value||'';updateProjectSelect()}
 function renderOverlay(){svg.replaceChildren();const project=$('contractor').value,[stroke,fill]=project?polygonColors({contractor:project}):['#165daf','#2276d945'];let q=pathShape(points,stroke,fill,closed,3);if(q&&(!closed||drawing))q.forEach(([cx,cy],i)=>svgEl('circle',{cx,cy,r:i===0?6:4,fill:'white',stroke,'stroke-width':2}));}
-$('contractor').onchange=renderOverlay;
+$('contractor').onchange=()=>{updateProjectSelect();renderOverlay()};
 function renderMap(){renderTiles();renderOverlay()}
 function updateDrawing(){map.classList.toggle('drawing',drawing);$('draw').classList.toggle('on',drawing);$('draw').textContent=drawing?'הפסקת ציור':'ציור פוליגון';$('finish').disabled=!drawing||points.length<3;$('undo').disabled=!points.length||closed;$('polyStatus').textContent=closed?'פוליגון סומן ('+points.length+' נקודות)':points.length?points.length+' קודקודים — יש לסיים ציור':'טרם סומן פוליגון';renderOverlay()}
 function setZoom(z,x=size()[0]/2,y=size()[1]/2){z=Math.max(11,Math.min(19,z));if(z===zoom)return;let p=position(x,y);zoom=z;let [w,h]=size(),c=world(...p);center=unworld(c[0]-x+w/2,c[1]-y+h/2);renderMap()}
