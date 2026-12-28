@@ -25,9 +25,9 @@ function convertTachatzEvents(source,meeting){
     return [];
   }
   for(const event of source){
-    if(!event||typeof event.id!=='string'||['בוטל','הושלם'].includes(event.eventStatus))continue;
-    const city=str(event.city).replace(/[-–—]/g,' ');
-    if(!/תל\s*אביב/.test(city))continue;
+    if(!event||typeof event.id!=='string'||event.noTransitImpact===true||['בוטל','הושלם','מבוטל','בוטלה','cancelled','canceled'].includes(event.eventStatus))continue;
+    const city=str(event.city).replace(/[-–—־]/g,' ').replace(/\s+/g,' ');
+    if(!/^תל אביב(?: יפו)?$/.test(city))continue;
     const blocks=Array.isArray(event.blockages)&&event.blockages.length?event.blockages:[event];
     for(const [index,block] of blocks.entries()){
       const schedule=block.workType?block:event,continuous=schedule.workType==='עבודות רצופות';
@@ -47,7 +47,7 @@ function convertTachatzEvents(source,meeting){
         if(!ds.length)continue;const [timeStart,timeEnd]=key.split('|');
         const location=block.locationType==='צומת'?'צומת '+[str(block.street),...(Array.isArray(block.crossStreets)?block.crossStreets:[]).map(str)].filter(Boolean).join(' / '):[str(block.street)+(block.fromStreet?' מ'+str(block.fromStreet):'')+(block.toStreet?' עד '+str(block.toStreet):''),str(block.direction)].filter(Boolean).join(' — ');
         const project=[str(event.externalProject)||str(event.railLine),str(block.sourceSegment||event.segment)].filter(Boolean).join(' / ');
-        const remarks=[str(block.sourceDescription)||str(event.description),event.noTransitImpact?'ללא השפעה על תח״צ':'',event.eventStatus?'סטטוס מקור: '+event.eventStatus:''].filter(Boolean).join('\n');
+        const remarks=[str(block.sourceDescription)||str(event.description),event.eventStatus?'סטטוס מקור: '+event.eventStatus:''].filter(Boolean).join('\n');
         output.push({id:'tachatz:'+event.id+':'+index+':'+key,contractor:'Tachatz'+(project?' / '+project:''),location:location||str(event.eventTitle),remarks,dateStart:ds[0],dateEnd:ds.at(-1),dates:ds,timeStart,timeEnd,polygon:polygon(block.sitePolygon||(!event.blockages?.length?event.sitePolygon:null)),...(continuous?{continuous:true}:{})});
       }
     }
@@ -60,7 +60,7 @@ const $=id=>document.getElementById(id),status=s=>$('status').textContent=s;
 let rows=null,waiting=false,ackTimer;
 async function load(){
  if(!validDate(meeting||'')||!Number.isFinite(fromDate(meeting).getTime())||keyDate(fromDate(meeting))!==meeting||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(nonce||'')){status('בקשת העברה לא תקינה. פתחו את העמוד דרך אתר הישיבה.');return}
- const week=nextWorkWeek(meeting);$('week').textContent='תל אביב | '+week[0]+' – '+week.at(-1);
+ const week=nextWorkWeek(meeting);$('week').textContent='תל אביב | השפעה על תח״צ בלבד | '+week[0]+' – '+week.at(-1);
  try{
   const res=await fetch('/api/events',{credentials:'same-origin',cache:'no-store'});
   if(!res.ok||!res.headers.get('content-type')?.includes('json'))throw Error('יש להתחבר למערכת Tachatz Copilot ולנסות שוב.');
@@ -68,7 +68,7 @@ async function load(){
   const converted=convertTachatzEvents(data.events,meeting);
   if(converted.unmapped)throw Error('נמצאו '+converted.unmapped+' מועדי עבודה ללא שעות תקינות. יש לתקן את נתוני המקור לפני ההעברה.');
   if(!converted.events.every(cleanEvent))throw Error('נתוני האירועים אינם תקינים.');
-  rows=converted.events;status('נמצאו '+rows.length+' רשומות מתאימות. '+(window.opener?'לחצו על העברה לישיבה.':'הדפדפן ניתק את הקישור לחלון הישיבה. הורידו JSON וייבאו אותו באתר הישיבה.'));
+  rows=converted.events;status('נמצאו '+rows.length+' רשומות בתל אביב עם השפעה על תח״צ. '+(window.opener?'לחצו על העברה לישיבה.':'הדפדפן ניתק את הקישור לחלון הישיבה. הורידו JSON וייבאו אותו באתר הישיבה.'));
   $('send').disabled=!window.opener;$('download').disabled=false;
  }catch(e){status(e.message)}
 }
