@@ -314,109 +314,103 @@ new ResizeObserver(renderMap).observe(map);reset(rememberedContractor());renderM
 </script>
 <script>
 'use strict';
-// Generate a paginated A4 landscape PDF from the local event list, without transmitting event data.
 (function(){
-const W=1123,H=794,SCALE=2,M=28,TOP=123,BOTTOM=H-45;
-const widths=[45,245,520,257];
-const headings=['מס׳','קבלן / פרויקט','מיקום / רחובות','שעות'];
-const enc=new TextEncoder();
-function wrap(ctx,value,maxWidth){
-  const lines=[];
-  for(const paragraph of String(value??'—').split(/\r?\n/)){
-    const words=paragraph.split(/[ \t]+/).filter(Boolean);
-    let line='';
-    for(const word of words){
-      if(ctx.measureText(line?line+' '+word:word).width<=maxWidth){line=line?line+' '+word:word;continue}
-      if(line){lines.push(line);line=''}
-      let part='';
-      for(const char of word){
-        if(part&&ctx.measureText(part+char).width>maxWidth){lines.push(part);part=''}
-        part+=char;
-      }
-      line=part;
-    }
-    lines.push(line);
-  }
-  return lines.length?lines:[''];
+const W=1280,H=720,MAP_W=485,MAP_H=548,MAP_SCALE=1.5,TABLE_W=735,TABLE_H=548;
+const tiles=new Map();
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function tileImage(z,x,y){
+ const n=2**z,wrap=(x%n+n)%n,key=z+'/'+wrap+'/'+y;
+ if(tiles.has(key))return tiles.get(key);
+ const p=new Promise(resolve=>{
+  const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='strict-origin-when-cross-origin';
+  let done=false;const finish=value=>{if(done)return;done=true;clearTimeout(timer);resolve(value)};
+  const timer=setTimeout(()=>finish(null),8000);img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src='https://tile.openstreetmap.org/'+key+'.png';
+ });
+ tiles.set(key,p);return p;
 }
-function imageBytes(canvas){return new Promise((resolve,reject)=>canvas.toBlob(async b=>{if(!b){reject(new Error('Could not encode page'));return}try{resolve(new Uint8Array(await b.arrayBuffer()))}catch(e){reject(e)}},'image/jpeg',0.96))}
-function text(ctx,value,x,y,options={}){
-  ctx.direction=options.ltr?'ltr':'rtl';ctx.textAlign=options.center?'center':'right';ctx.textBaseline='top';
-  ctx.fillStyle=options.color||'#203348';ctx.font=(options.bold?'bold ':'')+(options.size||16)+'px Arial, sans-serif';
-  ctx.fillText(value,x,y);
+function mapViewport(events){
+ const pts=events.flatMap(e=>e.polygon);let center=[32.073,34.789],z=13;
+ if(pts.length){
+  let loLat=Infinity,hiLat=-Infinity,loLon=Infinity,hiLon=-Infinity;
+  for(const [lat,lon] of pts){loLat=Math.min(loLat,lat);hiLat=Math.max(hiLat,lat);loLon=Math.min(loLon,lon);hiLon=Math.max(hiLon,lon)}
+  center=[(loLat+hiLat)/2,(loLon+hiLon)/2];
+  for(z=18;z>11;z--){const p=world(loLat,loLon,z),q=world(hiLat,hiLon,z);if(Math.abs(p[0]-q[0])<MAP_W-100&&Math.abs(p[1]-q[1])<MAP_H-100)break}
+ }
+ const [cx,cy]=world(...center,z);return {z,ox:cx-MAP_W/2,oy:cy-MAP_H/2};
 }
-function makePage(meeting,count,page,date){
-  const canvas=document.createElement('canvas');canvas.width=W*SCALE;canvas.height=H*SCALE;
-  const c=canvas.getContext('2d');c.scale(SCALE,SCALE);c.fillStyle='#fff';c.fillRect(0,0,W,H);
-  c.fillStyle='#15314b';c.fillRect(0,0,W,57);
-  text(c,'תיאום עירוני  |  תל אביב',W-M,17,{color:'#fff',bold:true,size:20});
-  text(c,'סיכום יומי – '+dateWithDay(date),W-M,70,{size:23,bold:true});
-  text(c,'תאריך ישיבה: '+dateWithDay(meeting)+'  |  '+count+' אירועים',W-M,100,{size:14,color:'#52677b'});
-  let x=W-M;
-  for(let i=0;i<widths.length;i++){
-    let w=widths[i],left=x-w;c.fillStyle='#eaf0f5';c.fillRect(left,TOP,w,34);c.strokeStyle='#cbd8e3';c.strokeRect(left,TOP,w,34);
-    text(c,headings[i],x-7,TOP+9,{bold:true,size:15});x=left;
-  }
-  c.strokeStyle='#d7e1e9';c.beginPath();c.moveTo(M,H-35);c.lineTo(W-M,H-35);c.stroke();
-  text(c,'עמוד '+page,W-M,H-27,{size:12,color:'#52677b'});
-  text(c,'תאריכי עבודה מייצגים את תחילת העבודה; סיום למחרת מסומן בשעות.',W-M-86,H-27,{size:12,color:'#52677b'});
-  return {canvas,c,y:TOP+34};
+async function mapImage(events){
+ const canvas=document.createElement('canvas');canvas.width=Math.round(MAP_W*MAP_SCALE);canvas.height=Math.round(MAP_H*MAP_SCALE);
+ const c=canvas.getContext('2d');c.scale(MAP_SCALE,MAP_SCALE);c.fillStyle='#e4e9ec';c.fillRect(0,0,MAP_W,MAP_H);
+ const {z,ox,oy}=mapViewport(events),n=2**z,tasks=[];
+ for(let y=Math.floor(oy/256);y<=Math.floor((oy+MAP_H)/256);y++){if(y<0||y>=n)continue;for(let x=Math.floor(ox/256);x<=Math.floor((ox+MAP_W)/256);x++)tasks.push({x,y,p:tileImage(z,x,y)})}
+ const images=await Promise.all(tasks.map(t=>t.p));let missing=0;
+ for(let i=0;i<tasks.length;i++){const {x,y}=tasks[i],img=images[i];if(img)c.drawImage(img,x*256-ox,y*256-oy,256,256);else missing++}
+ const screen=pt=>{const [x,y]=world(...pt,z);return [x-ox,y-oy]},labels=[];
+ for(const [i,e] of events.entries()){
+  if(e.polygon.length<3)continue;const points=e.polygon.map(screen),[stroke,fill]=polygonColors(e);
+  c.beginPath();points.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.strokeStyle=stroke;c.lineWidth=2.5;c.fill();c.stroke();
+  const center=points.reduce((a,p)=>[a[0]+p[0]/points.length,a[1]+p[1]/points.length],[0,0]);labels.push({i:i+1,center,stroke});
+ }
+ // Number labels in the same order as the table, with nearby offsets for collisions.
+ const used=[];
+ for(const {i,center,stroke} of labels){
+  const offsets=[[0,0],[0,-19],[19,0],[0,19],[-19,0],[19,-19],[-19,-19],[19,19],[-19,19],[0,-38],[38,0],[0,38],[-38,0]];
+  let pos=offsets.map(([x,y])=>[Math.max(12,Math.min(MAP_W-12,center[0]+x)),Math.max(12,Math.min(MAP_H-24,center[1]+y))]).find(p=>used.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>=17))||center;
+  used.push(pos);if(Math.hypot(pos[0]-center[0],pos[1]-center[1])>10){c.beginPath();c.moveTo(...center);c.lineTo(...pos);c.strokeStyle=stroke;c.lineWidth=1.2;c.stroke()}
+  c.beginPath();c.arc(...pos,9,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.strokeStyle=stroke;c.lineWidth=2;c.stroke();
+  c.font='bold 11px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#203348';c.fillText(String(i),pos[0],pos[1]+.5);
+ }
+ c.fillStyle='#ffffffdd';c.fillRect(0,MAP_H-17,MAP_W,17);c.font='10px Arial';c.fillStyle='#334155';c.textAlign='right';c.textBaseline='middle';c.fillText('© OpenStreetMap contributors',MAP_W-5,MAP_H-8);
+ if(missing){c.fillStyle='#ffffffed';c.fillRect(0,0,MAP_W,22);c.font='bold 11px Arial';c.textAlign='center';c.fillStyle='#9a3412';c.fillText('רקע מפה חלקי / לא זמין – הפוליגונים מסומנים',MAP_W/2,11)}
+ return {url:canvas.toDataURL('image/jpeg',.88),missing};
 }
-function rows(events,date){return events.map((e,i)=>[String(i+1),e.contractor,e.location||'—',dailyHours(e,date)])}
-async function renderDayPages(events,meeting,date,pageOffset){
-  const images=[];let page=makePage(meeting,events.length,pageOffset+1,date);
-  const next=async()=>{images.push(await imageBytes(page.canvas));page=makePage(meeting,events.length,pageOffset+images.length+1,date)};
-  if(!events.length)text(page.c,'טרם נרשמו אירועים בישיבה זו',W-M-12,page.y+15,{size:16});
-  for(const [index,row] of rows(events,date).entries()){
-    page.c.font='16px Arial, sans-serif';
-    const values=row.map((v,i)=>wrap(page.c,v,widths[i]-14));
-    let total=Math.max(...values.map(v=>v.length)),offset=0;
-    while(offset<total){
-      let capacity=Math.floor((BOTTOM-page.y-14)/21);
-      if(capacity<1){await next();continue}
-      // Keep ordinary rows together; paginate only exceptionally long entries.
-      const fullCapacity=Math.floor((BOTTOM-TOP-34-14)/21);
-      if(offset===0&&total<=fullCapacity&&total>capacity){await next();continue}
-      let length=Math.min(total-offset,capacity),height=length*21+14,x=W-M;
-      for(let i=0;i<widths.length;i++){
-        let w=widths[i],left=x-w;page.c.fillStyle=index%2?'#f5f8fb':'#fff';page.c.fillRect(left,page.y,w,height);page.c.strokeStyle='#dbe4eb';page.c.strokeRect(left,page.y,w,height);
-        let ls=values[i].slice(offset,offset+length);if(i===0&&offset>0)ls=[row[0]+'*'];
-        for(let j=0;j<ls.length;j++)text(page.c,ls[j],x-7,page.y+7+j*21,{size:16,ltr:i===3});
-        x=left;
-      }
-      page.y+=height;offset+=length;
-      if(offset<total)await next();
-    }
-  }
-  images.push(await imageBytes(page.canvas));return images;
+function tableHTML(events,date,size,padding){
+ const headers=['מס׳','קבלן / פרויקט','מיקום','שעות'],widths=[7,24,45,24];
+ const cell='border-bottom:1px solid #dce5ed;vertical-align:middle;padding:'+padding+'px 6px;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.2;';
+ const heading='<tr>'+headers.map(h=>'<th style="background:#284a66;color:#fff;padding:8px 5px;text-align:right">'+h+'</th>').join('')+'</tr>';
+ const body=events.map((e,i)=>{
+  const [stroke]=polygonColors(e),bg=i%2?'#f1f5f8':'#fff';
+  const vals=['<span style="display:inline-block;min-width:22px;border-radius:4px;border:2px solid '+stroke+';padding:1px 2px;text-align:center;font-weight:700;color:#24364a">'+(i+1)+'</span>',esc(e.contractor),esc(e.location||'—')+(e.polygon.length<3?'<span style="display:block;color:#9a3412;font-size:0.8em">ללא פוליגון</span>':''),'<span dir="ltr">'+esc(dailyHours(e,date))+'</span>'];
+  return '<tr style="background:'+bg+'">'+vals.map((v,j)=>'<td style="'+cell+(j===0?'text-align:center;':'')+'">'+v+'</td>').join('')+'</tr>';
+ }).join('');
+ return '<table dir="rtl" style="width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-family:Arial,sans-serif;font-size:'+size+'px;color:#203348"><colgroup>'+widths.map(x=>'<col style="width:'+x+'%">').join('')+'</colgroup><thead>'+heading+'</thead><tbody>'+ (body||'<tr><td colspan="4" style="padding:22px;text-align:center;color:#53677b">אין אירועים ליום זה</td></tr>')+'</tbody></table>';
 }
-async function renderPages(events,meeting){const images=[];for(const group of dailyGroups(events,meeting))images.push(...await renderDayPages(group.events,meeting,group.date,images.length));return images}
-function makePdf(images){
-  const chunks=[],offsets=[0];let byteLength=0;
-  function put(v){const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);byteLength+=b.length}
-  function obj(id,head,stream){offsets[id]=byteLength;put(id+' 0 obj\n'+head);if(stream){put('\nstream\n');put(stream);put('\nendstream')}put('\nendobj\n')}
-  put('%PDF-1.4\n%');put(new Uint8Array([0xE2,0xE3,0xCF,0xD3,10]));
-  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
-  images.forEach((img,i)=>{
-    let p=3+i*3,im=p+1,co=p+2;
-    obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+co+' 0 R >>');
-    obj(im,'<< /Type /XObject /Subtype /Image /Width '+(W*SCALE)+' /Height '+(H*SCALE)+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>',img);
-    const c=enc.encode('q\n841.89 0 0 595.28 0 0 cm\n/Im0 Do\nQ\n');obj(co,'<< /Length '+c.length+' >>',c);
-  });
-  const xref=byteLength;put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(let i=1;i<offsets.length;i++)put(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
-  put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
-  return new Blob(chunks,{type:'application/pdf'});
+function fitTable(events,date){
+ const holder=document.createElement('div');holder.style.cssText='position:fixed;left:-15000px;top:0;width:'+TABLE_W+'px;visibility:hidden;pointer-events:none;';document.body.append(holder);
+ try{for(let size=17;size>=8;size-=.5){const padding=size>=15?6:size>=12?4:size>=10?2:1;const html=tableHTML(events,date,size,padding);holder.innerHTML=html;if(holder.scrollHeight<=TABLE_H-8)return {html,size}}throw Error('לא ניתן להציג את כל '+events.length+' האירועים ביום '+formatDate(date)+' בשקף יחיד. יש לקצר תיאורי מיקום ארוכים.')}
+ finally{holder.remove()}
+}
+function slideHTML(group,meeting,index,map,table){
+ const date=group.date,count=group.events.length,weekday=['יום ראשון','יום שני','יום שלישי','יום רביעי','יום חמישי','יום שישי','שבת'][fromDate(date).getDay()];
+ return '<div dir="rtl" style="position:relative;width:1280px;height:720px;overflow:hidden;background:#fff;color:#203348;font-family:Arial,sans-serif">'+
+ '<div style="position:absolute;left:0;top:0;width:1280px;height:75px;background:#15314b;color:#fff;padding:15px 25px;box-sizing:border-box"><div style="font-size:27px;font-weight:700">ישיבת תיאום עירוני – תל אביב</div><div style="font-size:15px;color:#cbdbe8;margin-top:4px">Tachatz Copilot</div></div>'+
+ '<div style="position:absolute;top:87px;right:24px;font-size:28px;font-weight:700">'+esc(weekday+' · '+formatDate(date))+'</div>'+
+ '<div style="position:absolute;top:95px;left:24px;color:#52677b;font-size:17px">'+count+' אירועים · ישיבה '+esc(formatDate(meeting))+'</div>'+
+ '<div style="position:absolute;top:130px;right:24px;width:'+TABLE_W+'px;height:'+TABLE_H+'px;overflow:hidden;border:1px solid #d4dfe8;box-sizing:border-box">'+table.html+'</div>'+
+ '<div style="position:absolute;top:130px;left:24px;width:'+MAP_W+'px;height:'+MAP_H+'px;border:1px solid #d4dfe8;box-sizing:border-box;overflow:hidden"><img alt="" src="'+map.url+'" style="width:100%;height:100%;display:block"></div>'+
+ '<div style="position:absolute;bottom:12px;right:24px;font-size:12px;color:#52677b">המספרים במפה תואמים לשורות בטבלה · עבודת לילה מוצגת ביום תחילת העבודה</div>'+
+ '<div style="position:absolute;bottom:12px;left:24px;font-size:12px;color:#52677b">'+(index+1)+' / 5</div></div>';
 }
 document.getElementById('savePdf').onclick=async function(){
-  this.disabled=true;const original=this.textContent;this.textContent='מכין PDF…';
-  try{
-    const meeting=document.getElementById('meeting').value;
-    const pdf=makePdf(await renderPages(getEvents(),meeting));
-    const url=URL.createObjectURL(pdf),a=document.createElement('a');a.href=url;a.download='municipal-meeting-'+meeting+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  }catch(e){console.error(e);alert('לא ניתן ליצור את קובץ ה-PDF. נסו שוב.')}
-  finally{this.disabled=false;this.textContent=original}
+ this.disabled=true;const original=this.textContent;this.textContent='מכין 5 שקפים…';
+ try{
+  const meeting=document.getElementById('meeting').value,groups=dailyGroups(getEvents(),meeting),pages=[];let incomplete=0;
+  if(groups.length!==5)throw Error('נדרשים חמישה ימי עבודה');
+  tiles.clear();
+  for(const [i,group] of groups.entries()){
+   this.textContent='מכין שקף '+(i+1)+' / 5…';
+   const table=fitTable(group.events,group.date),map=await mapImage(group.events);if(map.missing)incomplete++;
+   pages.push({width:W,height:H,html:slideHTML(group,meeting,i,map,table)});
+  }
+  this.textContent='מייצר PDF…';
+  const res=await fetch('/api/presentation/html-pdf',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({pages})});
+  if(!res.ok)throw Error(res.status===429?'מחולל PDF עסוק. נסו שוב בעוד רגע.':'יצירת PDF נכשלה ('+res.status+').');
+  const pdf=await res.blob();if(pdf.type!=='application/pdf')throw Error('השרת לא החזיר PDF');
+  const url=URL.createObjectURL(pdf),a=document.createElement('a');a.href=url;a.download='municipal-meeting-'+meeting+'-5-days.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(incomplete)alert('הקובץ נוצר, אך רקע המפה היה חלקי ב-'+incomplete+' שקפים. כל הפוליגונים והטבלאות נכללו.');
+ }catch(e){console.error(e);alert(e.message||'לא ניתן ליצור PDF. נסו שוב.')}
+ finally{this.disabled=false;this.textContent=original;tiles.clear()}
 };
 })();
-
 </script>
 </body></html>
