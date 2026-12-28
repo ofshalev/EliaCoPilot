@@ -734,41 +734,52 @@ function deviationArrows(map,group,points){
  L.polygon([tip,left,right].map(q=>map.layerPointToLatLng(q)),{color:'#c62828',fillColor:'#c62828',fillOpacity:1,weight:1,interactive:false}).addTo(group).bringToFront();
 }
  function renderRouteInfo(plan){const body=$('routeStopRows');body.replaceChildren();const rows=plan?.cancelledStops||[];for(const s of rows){const tr=document.createElement('tr');for(const value of [stopLabel(s),s.alternative?.none?'אין':s.alternative?stopLabel(s.alternative):'טרם נקבעה']){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=2;td.textContent=plan?'אין תחנות מבוטלות':'טרם נשמרה תוכנית הסטה';tr.append(td);body.append(tr)}const shortening=$('routeShortening');shortening.hidden=plan?.planType!=='shortening';shortening.textContent=shortening.hidden?'':['קיצור מסלול',plan.firstStop?'תחנה ראשונה זמנית: '+stopLabel(plan.firstStop):'',plan.exitStop?'תחנה סופית זמנית: '+stopLabel(plan.exitStop):''].filter(Boolean).join(' | ');$('routeInstructions').textContent=plan?.drivingInstructions?.trim()||'טרם הוזנו הנחיות נסיעה';$('routeInfo').classList.toggle('compact',rows.length>4||(!omitDrivingInstructions&&(plan?.drivingInstructions||'').length>300))}
- // Let the saved deviation control scale; include one nearby blue stop when it remains legible.
- function fitDeviationPath(map,path,blueStops=[]){
+ // Preserve a clear deviation and, where feasible, at least one usable stop-code landmark.
+ function fitDeviationPath(map,path,markedStops=[],ordinaryStops=[],applyFit=true){
   if(!Array.isArray(path)||path.length<2)return false;
   const bounds=L.latLngBounds(path);if(!bounds.isValid()||bounds.getSouthWest().equals(bounds.getNorthEast()))return false;
   const size=map.getSize();if(size.x<=0||size.y<=0)return false;
   const padding=L.point(Math.round(size.x*.14),Math.round(size.y*.14));
-  const options={padding,maxZoom:20,animate:false};
-  const zoomFor=b=>Math.min(options.maxZoom,map.getBoundsZoom(b,false,padding.multiplyBy(2)));
+  const stopPadding=L.point(Math.max(16,Math.round(size.x*.10)),Math.max(16,Math.round(size.y*.10)));
+  const zoomFor=(b,pad)=>Math.min(20,map.getBoundsZoom(b,false,pad.multiplyBy(2)));
   const redFill=z=>{const sw=map.project(bounds.getSouthWest(),z),ne=map.project(bounds.getNorthEast(),z);return Math.max(Math.abs(ne.x-sw.x)/size.x,Math.abs(ne.y-sw.y)/size.y)};
-  const baseZoom=zoomFor(bounds),sw=map.project(bounds.getSouthWest(),baseZoom),ne=map.project(bounds.getNorthEast(),baseZoom);
+  const baseZoom=zoomFor(bounds,padding),sw=map.project(bounds.getSouthWest(),baseZoom),ne=map.project(bounds.getNorthEast(),baseZoom);
   const center=sw.add(ne).divideBy(2);
-  // Leave space for the blue marker and its stop-code label, not just its anchor.
-  const visibleAtBase=point=>{const p=map.project(point,baseZoom).subtract(center);return p.x>=-size.x/2+16&&p.x<=size.x/2-65&&Math.abs(p.y)<=size.y/2-16};
-  let selected=bounds;
-  if(!blueStops.some(visibleAtBase)){
-   let bestZoom=-Infinity,bestDistance=Infinity;
-   for(const point of blueStops){
-    const candidate=L.latLngBounds(bounds.getSouthWest(),bounds.getNorthEast()).extend(point);
-    const z=zoomFor(candidate);if(redFill(z)<.50)continue;
-    const distance=map.project(point,baseZoom).distanceTo(center);
-    if(z>bestZoom||(z===bestZoom&&distance<bestDistance)){selected=candidate;bestZoom=z;bestDistance=distance}
+  // Edge-aware labels can now flip inward; only the symbol itself needs a margin here.
+  const visibleAtBase=item=>{const p=map.project(item.point,baseZoom).subtract(center);return Math.abs(p.x)<=size.x/2-16&&Math.abs(p.y)<=size.y/2-16};
+  const distance=item=>map.project(item.point,baseZoom).distanceTo(center);
+  const closest=items=>items.filter(visibleAtBase).sort((a,b)=>distance(a)-distance(b))[0];
+  const bestCandidate=items=>{
+   let best=null;
+   for(const item of items){
+    const b=L.latLngBounds(bounds.getSouthWest(),bounds.getNorthEast()).extend(item.point);
+    const z=Math.min(baseZoom,zoomFor(b,stopPadding)),fill=redFill(z);
+    if(fill<.45)continue;
+    const d=distance(item);
+    if(!best||z>best.z||(z===best.z&&item.color==='#2563eb'&&best.item.color!=='#2563eb')||(z===best.z&&item.color===best.item.color&&d<best.d))best={item,b,z,d};
    }
+   return best;
+  };
+  let selected=bounds,options={padding,maxZoom:20,animate:false},anchor=closest(markedStops);
+  if(!anchor){
+   let candidate=bestCandidate(markedStops);
+   if(!candidate){anchor=closest(ordinaryStops);if(!anchor)candidate=bestCandidate(ordinaryStops)}
+   if(candidate){anchor=candidate.item;selected=candidate.b;options={padding:stopPadding,maxZoom:baseZoom,animate:false}}
   }
-  map.fitBounds(selected,options);
+  // A normal route stop is a last-resort orientation landmark, never portrayed as affected.
+  if(anchor?.marker&&anchor.color==='#64748b'){anchor.marker.unbindTooltip();stopCodeTooltip(anchor.marker,anchor.stop,anchor.color)}
+  if(applyFit)map.fitBounds(selected,options);
   return true;
  }
- function paintRoute(fit){if(!routeMap||!routeLayer)return;routeLayer.clearLayers();const v=activeRoute();if(!v)return;const p=activePattern(),d=activeDraft(),stops=p?.stops||[];const focus=[],all=[];for(const shape of routeOriginalShapes){if(p&&p.shape_id&&String(shape.id)!==String(p.shape_id))continue;if(shape.points?.length>1){L.polyline(shape.points,{color:'#2563eb',weight:4,opacity:.85,interactive:false}).addTo(routeLayer);all.push(...shape.points)}}
+ function paintRoute(fit){if(!routeMap||!routeLayer)return;routeLayer.clearLayers();const v=activeRoute();if(!v)return;const p=activePattern(),d=activeDraft(),stops=p?.stops||[];const focus=[],all=[],ordinaryStops=[];for(const shape of routeOriginalShapes){if(p&&p.shape_id&&String(shape.id)!==String(p.shape_id))continue;if(shape.points?.length>1){L.polyline(shape.points,{color:'#2563eb',weight:4,opacity:.85,interactive:false}).addTo(routeLayer);all.push(...shape.points)}}
  for(const m of v.matched.values()){if(!validStop(m.fromStop)||!validStop(m.toStop))continue;const pair=[stopPoint(m.fromStop),stopPoint(m.toStop)];focus.push(...pair);L.polyline(pair,{color:'#c62828',weight:3,dashArray:'7 5',interactive:false}).addTo(routeLayer)}
- stops.forEach((s,i)=>{if(!validStop(s))return;const endpoint=d&&(i===d.exit||i===d.reentry);const cancelled=d&&d.exit!==null&&d.reentry!==null&&i>d.exit&&i<d.reentry;const affected=[...v.matched.values()].some(m=>m.fromStopId===s.stop_id||m.toStopId===s.stop_id);const marker=endpoint||cancelled?deviationBusMarker(routeLayer,stopPoint(s),endpoint?'#2563eb':'#c62828'):L.circleMarker(stopPoint(s),{radius:affected?5:3,color:'#fff',weight:1,fillColor:'#64748b',fillOpacity:1}).addTo(routeLayer);const label=document.createElement('span');label.textContent=(endpoint?(i===d.exit?'יציאה: ':'חזרה: '):'')+stopLabel(s);if(endpoint||cancelled)stopCodeTooltip(marker,s,endpoint?'#2563eb':'#c62828');else marker.bindTooltip(label,{direction:'top'});marker.on('click',()=>chooseRouteStop(i));all.push(stopPoint(s))});
+ stops.forEach((s,i)=>{if(!validStop(s))return;const endpoint=d&&(i===d.exit||i===d.reentry);const cancelled=d&&d.exit!==null&&d.reentry!==null&&i>d.exit&&i<d.reentry;const affected=[...v.matched.values()].some(m=>m.fromStopId===s.stop_id||m.toStopId===s.stop_id);const marker=endpoint||cancelled?deviationBusMarker(routeLayer,stopPoint(s),endpoint?'#2563eb':'#c62828'):L.circleMarker(stopPoint(s),{radius:affected?5:3,color:'#fff',weight:1,fillColor:'#64748b',fillOpacity:1}).addTo(routeLayer);const label=document.createElement('span');label.textContent=(endpoint?(i===d.exit?'יציאה: ':'חזרה: '):'')+stopLabel(s);if(endpoint||cancelled)stopCodeTooltip(marker,s,endpoint?'#2563eb':'#c62828');else{marker.bindTooltip(label,{direction:'top'});if(s.stop_code!=null&&String(s.stop_code).trim())ordinaryStops.push({point:stopPoint(s),marker,stop:s,color:'#64748b'})}marker.on('click',()=>chooseRouteStop(i));all.push(stopPoint(s))});
  const saved=blocks.flatMap(b=>(b.routeDeviations||[]).filter(x=>x.routeId===v.route_id&&!x.needsReview&&planHasGeometry(x))).filter((p,i,all)=>!p.sharedPlanId||all.findIndex(x=>x.sharedPlanId===p.sharedPlanId)===i);
  const matchingSaved=saved.filter(plan=>!p||(plan.patternKey||plan.key)===JSON.stringify([v.route_id,p.shape_id,p.stops.map(s=>s.stop_id)]));const shownPlan=exportPlan||savedSlidePlans(v)[previewPlanIndex]||matchingSaved[0];renderRouteInfo(shownPlan);$('routeSlideTitle').textContent=routeTitle(v)+(shownPlan&&slidePlanDates(shownPlan)?' | '+slidePlanDates(shownPlan):'');
- const drawnPlanStops=new Set(),bluePlanStops=[];const drawPlanStop=(s,color)=>{const k=String(s.stop_code||s.stop_id)+'|'+color;if(drawnPlanStops.has(k))return;drawnPlanStops.add(k);if(color==='#2563eb')bluePlanStops.push(stopPoint(s));stopCodeTooltip(deviationBusMarker(routeLayer,stopPoint(s),color),s,color)};
+ const drawnPlanStops=new Set(),markedPlanStops=[];const drawPlanStop=(s,color)=>{const k=String(s.stop_code||s.stop_id)+'|'+color;if(drawnPlanStops.has(k))return;drawnPlanStops.add(k);markedPlanStops.push({point:stopPoint(s),color});stopCodeTooltip(deviationBusMarker(routeLayer,stopPoint(s),color),s,color)};
  for(const plan of (shownPlan?[shownPlan]:[])){if(plan.planType==='shortening'&&validStop(plan.firstStop)){const first=stopPoint(plan.firstStop);L.circleMarker(first,{radius:13,color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(routeLayer);}if(plan.planType==='shortening'&&validStop(plan.exitStop)){const terminal=stopPoint(plan.exitStop);L.circleMarker(terminal,{radius:13,color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(routeLayer);}if(plan.path?.length>1){L.polyline(plan.path,{color:'#c62828',weight:5,interactive:false}).addTo(routeLayer);deviationArrows(routeMap,routeLayer,plan.path);focus.push(...plan.path)}for(const s of [plan.firstStop,plan.exitStop,plan.reentryStop])if(validStop(s)){focus.push(stopPoint(s));drawPlanStop(s,'#2563eb')}for(const s of plan.cancelledStops||[]){if(validStop(s)){focus.push(stopPoint(s));drawPlanStop(s,'#c62828');}if(validStop(s.alternative)){focus.push(stopPoint(s.alternative));const alt=s.alternative,onRoute=stops.some(t=>(alt.stop_id!=null&&t.stop_id!=null&&String(alt.stop_id)===String(t.stop_id))||(alt.stop_code!=null&&String(alt.stop_code).trim()&&String(alt.stop_code)===String(t.stop_code)));drawPlanStop(alt,onRoute?'#2563eb':'#16834a')}}}
  $('routeSlideFooter').textContent=calendarLabel()+' · '+(exportPlan?'הסטה שמורה · '+(exportPlan.planDates||[]).map(d=>d==='continuous'?'עבודות ברצף':d.split('-').reverse().join('.')).join(' + '):matchingSaved.length>1?'מספר תוכניות שמורות — מוצגת הראשונה בלבד; נדרש עדכון תצוגת המצגת':matchingSaved.length?'הסטה שמורה מהאירוע':'טרם נשמרה הסטה באירוע');
- if(fit&&!fitDeviationPath(routeMap,shownPlan?.path,bluePlanStops)){if(focus.length)routeMap.fitBounds(focus,{padding:[30,30],maxZoom:17,animate:false});else if(all.length)routeMap.fitBounds(all,{padding:[25,25],animate:false})}keepStopLabelsInFrame()}
+ const framed=fitDeviationPath(routeMap,shownPlan?.path,markedPlanStops,ordinaryStops,fit);if(fit&&!framed){if(focus.length)routeMap.fitBounds(focus,{padding:[30,30],maxZoom:17,animate:false});else if(all.length)routeMap.fitBounds(all,{padding:[25,25],animate:false})}keepStopLabelsInFrame()}
  $('pickExit').onclick=()=>{setMode('exit');$('deviationStatus').textContent='לחצו על תחנת היציאה במסלול הכחול.'};
  $('pickReentry').onclick=()=>{setMode('reentry');$('deviationStatus').textContent='לחצו על תחנת החזרה בהמשך המסלול.'};
  $('resetDeviation').onclick=()=>{const d=activeDraft();if(d){d.exit=null;d.reentry=null;setMode('');paintRoute(false);$('deviationStatus').textContent='הבחירה אופסה.'}};
