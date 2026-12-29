@@ -269,6 +269,13 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
   if(a.slice(0,7)===b.slice(0,7))return a.slice(-2)+'-'+b.slice(-2)+'.'+a.slice(5,7)+'.'+a.slice(0,4);
   return shortDates([a])+' – '+shortDates([b]);
  }
+ // Presentation-only operational-day formatting; stored dates and GTFS windows stay unchanged.
+ const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const validTime=t=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t||'');
+ const earlyNight=(type,start)=>type==='עבודות לילה'&&validTime(start)&&mins(start)<12*60;
+ const displayDay=(d,type,start)=>earlyNight(type,start)?plusDate(d,-1):d;
+ const displayStart=(type,start)=>earlyNight(type,start)?String(Number(start.slice(0,2))+24)+start.slice(2):start;
+ const displayHours=(type,start,end)=>start&&end?displayStart(type,start)+'-'+end:'שעות לא הוגדרו';
  const dates=[],hours=[],types=[];let rangeStart='',rangeEnd='',continuous=false;
  for(const b of blocks){
   const type=b.workType&&b.workType!=='עבודות מרובות'?b.workType:event.workType;
@@ -283,9 +290,10 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
    const selected=Array.isArray(b.selectedDates)&&b.selectedDates.length?b.selectedDates
     :blocks.length===1&&Array.isArray(event.selectedDates)?event.selectedDates:[];
    for(const d of selected){
-    dates.push(d);
     const h=b.dailyHours?.[d]||b;
-    hours.push({from:h.timeFrom||event.timeFrom,to:h.timeTo||event.timeTo});
+    const from=h.timeFrom||b.timeFrom||event.timeFrom,to=h.timeTo||b.timeTo||event.timeTo;
+    dates.push(displayDay(d,type,from));
+    hours.push({from,to,type});
    }
   }
  }
@@ -311,14 +319,14 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
   return parts.join('+');
  }
  const daysText=dayIndices.length?(dayIndices.length===1?'יום ':'ימים ')+compactWeekdays(dayIndices):'—';
- const valid=hours.filter(h=>/^\d{2}:\d{2}$/.test(h.from||'')&&/^\d{2}:\d{2}$/.test(h.to||''));
- const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const valid=hours.filter(h=>validTime(h.from)&&validTime(h.to));
  const fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
  const nightAnchor=valid.some(h=>mins(h.from)>=18*60&&mins(h.to)<=mins(h.from));
- const offset=h=>nightAnchor&&mins(h.from)<6*60?1440:0;
+ const offset=h=>earlyNight(h.type,h.from)||nightAnchor&&mins(h.from)<6*60?1440:0;
  const begins=valid.map(h=>mins(h.from)+offset(h));
  const ends=valid.map(h=>mins(h.to)+offset(h)+(mins(h.to)<=mins(h.from)?1440:0));
- const timesText=valid.length?'מ-'+fmt(Math.min(...begins))+' עד '+fmt(Math.max(...ends))+(continuous?'':Math.max(...ends)>=1440?' למחרת':''):'—';
+ const earliest=Math.min(...begins),latest=Math.max(...ends);
+ const timesText=valid.length?(!continuous&&earliest>=1440&&valid.every(h=>earlyNight(h.type,h.from))?displayStart('עבודות לילה',fmt(earliest))+'-'+fmt(latest):'מ-'+fmt(earliest)+' עד '+fmt(latest)+(continuous?'':latest>=1440?' למחרת':'')):'—';
  const project=event.railLine||'פרויקט לא הוגדר',section=event.segment||'—',city=event.city||'—';
  const typeSet=[...new Set(types.filter(t=>t&&t!=='עבודות מרובות'))];
  // Temporary production exception for week 50 (Sunday 6 Dec through Saturday 12 Dec 2026).
@@ -531,7 +539,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  }
  const groups=new Map();for(const d of [...new Set(q.selectedDates||[])].sort()){
  const h=q.dailyHours?.[d]||q;const start=h.timeFrom||from,end=h.timeTo||to;
- const hours=start&&end?start+'-'+end:'שעות לא הוגדרו';if(!groups.has(hours))groups.set(hours,[]);groups.get(hours).push(d);
+ const hours=displayHours(q.workType,start,end);if(!groups.has(hours))groups.set(hours,[]);groups.get(hours).push(displayDay(d,q.workType,start));
  }
  return [...groups].map(([hours,dates])=>slidePlanDates({planDates:dates})+' | '+hours);
  }
@@ -702,9 +710,9 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  const point=q=>Array.isArray(q)?q.map(Number):[Number(q.lat),Number(q.lng??q.lon)];
  return JSON.stringify([p.planType||'deviation',String(p.routeId),String(p.shapeId||''),p.patternKey||'',stop(p.firstStop),stop(p.exitStop),stop(p.reentryStop),(p.path||[]).map(point),(p.cancelledStops||[]).map(s=>[stop(s),s.alternative?.none?'none':stop(s.alternative)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),String(p.drivingInstructions||'').trim()]);
  }
- function savedSlidePlans(v){if(!v)return [];const plans=blocks.flatMap(b=>(b.routeDeviations||[]).filter(p=>String(p.routeId)===String(v.route_id)&&!p.needsReview&&planHasGeometry(p)));const groups=new Map();for(const p of plans){const key=deviationSlideSignature(p);if(!groups.has(key))groups.set(key,{...p,planDates:[]});const g=groups.get(key);g.planDates=[...new Set([...g.planDates,...(p.planDates||[])])].sort();}return [...groups.values()].sort((a,b)=>String(a.planDates?.[0]||'').localeCompare(String(b.planDates?.[0]||'')));}
+ function savedSlidePlans(v){if(!v)return [];const plans=blocks.flatMap(b=>(b.routeDeviations||[]).filter(p=>String(p.routeId)===String(v.route_id)&&!p.needsReview&&planHasGeometry(p)).map(p=>({...p,displayDates:(p.planDates||[]).map(d=>d==='continuous'?d:displayDay(d,b.workType||event.workType,b.dailyHours?.[d]?.timeFrom||b.timeFrom||event.timeFrom))})));const groups=new Map();for(const p of plans){const key=deviationSlideSignature(p);if(!groups.has(key))groups.set(key,{...p,planDates:[],displayDates:[]});const g=groups.get(key);g.planDates=[...new Set([...g.planDates,...(p.planDates||[])])].sort();g.displayDates=[...new Set([...g.displayDates,...p.displayDates])].sort();}return [...groups.values()].sort((a,b)=>String(a.planDates?.[0]||'').localeCompare(String(b.planDates?.[0]||'')));}
  function slidePlanDates(p){
- const dates=[...new Set(p?.planDates||[])].sort();
+ const dates=[...new Set(p?.displayDates||p?.planDates||[])].sort();
  if(!dates.length)return '';
  if(dates.includes('continuous'))return 'עבודות ברצף';
  const groups=[];for(const d of dates){const last=groups.at(-1);if(last&&Date.parse(d+'T00:00:00Z')-Date.parse(last.at(-1)+'T00:00:00Z')===86400000)last.push(d);else groups.push([d]);}
@@ -815,7 +823,7 @@ function deviationArrows(map,group,points){
  const matchingSaved=saved.filter(plan=>!p||(plan.patternKey||plan.key)===JSON.stringify([v.route_id,p.shape_id,p.stops.map(s=>s.stop_id)]));const shownPlan=exportPlan||savedSlidePlans(v)[previewPlanIndex]||matchingSaved[0];const displayedPath=exporting?shownPlan?.path:updateRoadPreview(shownPlan);renderRouteInfo(shownPlan);$('routeSlideTitle').textContent=routeTitle(v)+(shownPlan&&slidePlanDates(shownPlan)?' | '+slidePlanDates(shownPlan):'');
  const drawnPlanStops=new Set(),markedPlanStops=[];const drawPlanStop=(s,color)=>{const k=String(s.stop_code||s.stop_id)+'|'+color;if(drawnPlanStops.has(k))return;drawnPlanStops.add(k);markedPlanStops.push({point:stopPoint(s),color});stopCodeTooltip(deviationBusMarker(routeLayer,stopPoint(s),color),s,color)};
  for(const plan of (shownPlan?[shownPlan]:[])){if(plan.planType==='shortening'&&validStop(plan.firstStop)){const first=stopPoint(plan.firstStop);L.circleMarker(first,{radius:13,color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(routeLayer);}if(plan.planType==='shortening'&&validStop(plan.exitStop)){const terminal=stopPoint(plan.exitStop);L.circleMarker(terminal,{radius:13,color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(routeLayer);}if(displayedPath?.length>1){L.polyline(displayedPath,{color:'#c62828',weight:5,lineJoin:'round',lineCap:'round',interactive:false}).addTo(routeLayer);deviationArrows(routeMap,routeLayer,displayedPath);focus.push(...displayedPath)}for(const s of [plan.firstStop,plan.exitStop,plan.reentryStop])if(validStop(s)){focus.push(stopPoint(s));drawPlanStop(s,'#2563eb')}for(const s of plan.cancelledStops||[]){if(validStop(s)){focus.push(stopPoint(s));drawPlanStop(s,'#c62828');}if(validStop(s.alternative)){focus.push(stopPoint(s.alternative));const alt=s.alternative,onRoute=stops.some(t=>(alt.stop_id!=null&&t.stop_id!=null&&String(alt.stop_id)===String(t.stop_id))||(alt.stop_code!=null&&String(alt.stop_code).trim()&&String(alt.stop_code)===String(t.stop_code)));drawPlanStop(alt,onRoute?'#2563eb':'#16834a')}}}
- $('routeSlideFooter').textContent=calendarLabel()+' · '+(exportPlan?'הסטה שמורה · '+(exportPlan.planDates||[]).map(d=>d==='continuous'?'עבודות ברצף':d.split('-').reverse().join('.')).join(' + '):matchingSaved.length>1?'מספר תוכניות שמורות — מוצגת הראשונה בלבד; נדרש עדכון תצוגת המצגת':matchingSaved.length?'הסטה שמורה מהאירוע':'טרם נשמרה הסטה באירוע');
+ $('routeSlideFooter').textContent=calendarLabel()+' · '+(exportPlan?'הסטה שמורה · '+(exportPlan.displayDates||exportPlan.planDates||[]).map(d=>d==='continuous'?'עבודות ברצף':d.split('-').reverse().join('.')).join(' + '):matchingSaved.length>1?'מספר תוכניות שמורות — מוצגת הראשונה בלבד; נדרש עדכון תצוגת המצגת':matchingSaved.length?'הסטה שמורה מהאירוע':'טרם נשמרה הסטה באירוע');
  const framed=fitDeviationPath(routeMap,displayedPath,markedPlanStops,ordinaryStops,fit);if(fit&&!framed){if(focus.length)routeMap.fitBounds(focus,{padding:[30,30],maxZoom:17,animate:false});else if(all.length)routeMap.fitBounds(all,{padding:[25,25],animate:false})}keepStopLabelsInFrame()}
  $('pickExit').onclick=()=>{setMode('exit');$('deviationStatus').textContent='לחצו על תחנת היציאה במסלול הכחול.'};
  $('pickReentry').onclick=()=>{setMode('reentry');$('deviationStatus').textContent='לחצו על תחנת החזרה בהמשך המסלול.'};
@@ -831,7 +839,7 @@ function deviationArrows(map,group,points){
  function timedSummaryGroups(blocks,routeSlides,event){
  const slots=new Map(),merged=new Map();let incomplete=0;
  const add=(day,hours,row)=>{const key=JSON.stringify([day,hours]);if(!slots.has(key))slots.set(key,{day,hours,items:[]});slots.get(key).items.push(row);};
- for(const v of routeSlides){let found=false;for(const b of blocks){for(const p of (b.routeDeviations||[]).filter(p=>String(p.routeId)===String(v.route_id)&&!p.needsReview&&planHasGeometry(p))){found=true;for(const day of p.planDates||[]){if(day!=='continuous'&&!(b.selectedDates||event.selectedDates||[]).includes(day))continue;const h=b.dailyHours?.[day]||b,from=h.timeFrom||event.timeFrom||'',to=h.timeTo||event.timeTo||'';const hours=day==='continuous'?[b.dateFrom||event.dateFrom,from,'עד',b.dateTo||event.dateTo,to].filter(Boolean).join(' '):from&&to?from+'-'+to:'שעות לא הוגדרו';for(const st of p.cancelledStops||[]){const alt=st.alternative?.none===true?'אין':st.alternative&&(st.alternative.stop_id||st.alternative.stop_code)?stopLabel(st.alternative):'טרם נקבעה';add(day,hours,[stopLabel(st),String(v.agency_name||v.agency_id||''),String(v.route_short_name||v.route_id),alt]);}}}}if(!found)incomplete++;}
+ for(const v of routeSlides){let found=false;for(const b of blocks){for(const p of (b.routeDeviations||[]).filter(p=>String(p.routeId)===String(v.route_id)&&!p.needsReview&&planHasGeometry(p))){found=true;for(const day of p.planDates||[]){if(day!=='continuous'&&!(b.selectedDates||event.selectedDates||[]).includes(day))continue;const h=b.dailyHours?.[day]||b,from=h.timeFrom||event.timeFrom||'',to=h.timeTo||event.timeTo||'';const hours=day==='continuous'?[b.dateFrom||event.dateFrom,from,'עד',b.dateTo||event.dateTo,to].filter(Boolean).join(' '):displayHours(b.workType||event.workType,from,to);for(const st of p.cancelledStops||[]){const alt=st.alternative?.none===true?'אין':st.alternative&&(st.alternative.stop_id||st.alternative.stop_code)?stopLabel(st.alternative):'טרם נקבעה';add(day==='continuous'?day:displayDay(day,b.workType||event.workType,from),hours,[stopLabel(st),String(v.agency_name||v.agency_id||''),String(v.route_short_name||v.route_id),alt]);}}}}if(!found)incomplete++;}
  for(const slot of slots.values()){const rows=consolidateSummaryRows(slot.items),key=JSON.stringify([slot.hours,rows]);if(!merged.has(key))merged.set(key,{hours:slot.hours,dates:[],rows});merged.get(key).dates.push(slot.day);}
  const groups=[...merged.values()].map(g=>({...g,dates:[...new Set(g.dates)].sort(),label:slidePlanDates({planDates:g.dates})+' | '+g.hours})).sort((a,b)=>a.dates[0].localeCompare(b.dates[0])||a.hours.localeCompare(b.hours));
  return {groups,incomplete};
@@ -1034,7 +1042,7 @@ function deviationArrows(map,group,points){
         const v=activeRoute(),label=String(v.route_short_name||v.route_id),operator=String(v.agency_name||v.agency_id||'');
         const rows=(plan?.cancelledStops||[]).map(s=>[stopLabel(s),operator,label,s.alternative?.none?'אין':s.alternative?stopLabel(s.alternative):'טרם נקבעה']);
         status.textContent='מכין מפה · '+routeTitle(v);
-        payload.routes.push({image:await captureMap($('routeSlideMap')),title:routeTitle(v)+(plan&&slidePlanDates(plan)?' | '+slidePlanDates(plan):''),description:plan?(plan.planType==='shortening'?['קיצור מסלול',plan.firstStop?'תחנה ראשונה זמנית: '+stopLabel(plan.firstStop):'',plan.exitStop?'תחנה סופית זמנית: '+stopLabel(plan.exitStop):''].filter(Boolean).join(' | '):'יציאה: '+stopLabel(plan.exitStop)+' | חזרה: '+stopLabel(plan.reentryStop)):'טרם נשמר מסלול חלופי לרצף זה',instructions:omitDrivingInstructions?'':plan?.drivingInstructions||'',omitInstructions:omitDrivingInstructions,shortening:plan?.planType==='shortening',period:plan?(plan.planDates||[]).map(d=>d==='continuous'?'עבודות ברצף':d.split('-').reverse().join('.')).join(' + '):'',rows});
+        payload.routes.push({image:await captureMap($('routeSlideMap')),title:routeTitle(v)+(plan&&slidePlanDates(plan)?' | '+slidePlanDates(plan):''),description:plan?(plan.planType==='shortening'?['קיצור מסלול',plan.firstStop?'תחנה ראשונה זמנית: '+stopLabel(plan.firstStop):'',plan.exitStop?'תחנה סופית זמנית: '+stopLabel(plan.exitStop):''].filter(Boolean).join(' | '):'יציאה: '+stopLabel(plan.exitStop)+' | חזרה: '+stopLabel(plan.reentryStop)):'טרם נשמר מסלול חלופי לרצף זה',instructions:omitDrivingInstructions?'':plan?.drivingInstructions||'',omitInstructions:omitDrivingInstructions,shortening:plan?.planType==='shortening',period:plan?(plan.displayDates||plan.planDates||[]).map(d=>d==='continuous'?'עבודות ברצף':d.split('-').reverse().join('.')).join(' + '):'',rows});
        }else await add(routeTitle(activeRoute()),$('routeSlideMap'));
       }
      }
