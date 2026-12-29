@@ -18,15 +18,15 @@
   if(!edges.length)throw Error('לא נמצאה רשת כבישים עם מזהי צמתים בקובץ. יש להשתמש בקובץ osm_streets.geojson של Octobus');
   return {nodes,edges,adj,metric,grid,cellSize};
  }
- function matchRoadPath(graph,raw){
+ function matchRoadPathAttempt(graph,raw,expanded=false){
   const {adj,nodes,metric,grid,cellSize}=graph;
   const path=raw.map(q=>Array.isArray(q)?q.map(Number):[Number(q.lat),Number(q.lng??q.lon)]).filter((p,i,a)=>!i||metric(p,a[i-1])>1);
   if(path.length<2||path.length>100||!path.every(p=>p.length===2&&p.every(Number.isFinite)))throw Error('מסלול השרטוט אינו מתאים להצמדה');
   const projection=(p,a,b)=>{const dx=(b[0]-a[0])*111320,dy=(b[1]-a[1])*94500,px=(p[0]-a[0])*111320,py=(p[1]-a[1])*94500;const t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));const q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];return {t,q,d:metric(p,q)}};
-  const candidates=path.map(p=>{const list=[],nearby=new Set();for(let x=Math.floor((p[0]-.00065)/cellSize);x<=Math.floor((p[0]+.00065)/cellSize);x++)for(let y=Math.floor((p[1]-.0008)/cellSize);y<=Math.floor((p[1]+.0008)/cellSize);y++)for(const e of grid.get(x+','+y)||[])nearby.add(e);for(const e of nearby){if(p[0]<Math.min(e.a[0],e.b[0])-.00065||p[0]>Math.max(e.a[0],e.b[0])+.00065||p[1]<Math.min(e.a[1],e.b[1])-.0008||p[1]>Math.max(e.a[1],e.b[1])+.0008)continue;const v=projection(p,e.a,e.b);if(v.d<=55)list.push({...v,e})}return list.sort((a,b)=>a.d-b.d).slice(0,8)});
+  const candidates=path.map(p=>{const list=[],nearby=new Set();for(let x=Math.floor((p[0]-.00065)/cellSize);x<=Math.floor((p[0]+.00065)/cellSize);x++)for(let y=Math.floor((p[1]-.0008)/cellSize);y<=Math.floor((p[1]+.0008)/cellSize);y++)for(const e of grid.get(x+','+y)||[])nearby.add(e);for(const e of nearby){if(p[0]<Math.min(e.a[0],e.b[0])-.00065||p[0]>Math.max(e.a[0],e.b[0])+.00065||p[1]<Math.min(e.a[1],e.b[1])-.0008||p[1]>Math.max(e.a[1],e.b[1])+.0008)continue;const v=projection(p,e.a,e.b);if(v.d<=55)list.push({...v,e})}return list.sort((a,b)=>a.d-b.d).slice(0,expanded?28:8)});
   if(candidates.some(a=>!a.length))throw Error('חלק מהשרטוט רחוק מרשת הכבישים או מחוץ לכיסוי הקובץ');
   function connect(a,b,p,q){
-   const direct=metric(p,q),limit=Math.max(direct*2.2,direct+100),corridor=Math.min(110,Math.max(38,direct*.30));
+   const direct=metric(p,q),limit=Math.max(direct*2.2,direct+100),corridor=expanded?Math.min(145,Math.max(58,direct*.40)):Math.min(110,Math.max(38,direct*.30));
    const costOf=(x,y,len)=>{const mid=[(x[0]+y[0])/2,(x[1]+y[1])/2],gap=projection(mid,p,q).d;if(gap>corridor)return Infinity;return len*(1+gap/35)};
    if(a.e.id===b.e.id&&b.t>=a.t){const len=(b.t-a.t)*a.e.len;return {cost:costOf(a.q,b.q,len),len,points:[a.q,b.q]}}
    const startLen=(1-a.t)*a.e.len,endLen=b.t*b.e.len,startCost=costOf(a.q,a.e.b,startLen),endCost=costOf(b.e.a,b.q,endLen);
@@ -42,7 +42,7 @@
    }return null;
   }
   let states=candidates[0].map(a=>({a,cost:a.d*3,parts:[],len:0}));
-  for(let i=1;i<path.length;i++){const next=[];for(const b of candidates[i]){let chosen=null;for(const st of states){const leg=connect(st.a,b,path[i-1],path[i]);if(!leg||!Number.isFinite(leg.cost))continue;const cost=st.cost+leg.cost+b.d*3;if(!chosen||cost<chosen.cost)chosen={a:b,cost,parts:[...st.parts,leg.points],len:st.len+leg.len}}if(chosen)next.push(chosen)}if(!next.length)throw Error('לא נמצא חיבור כבישים רציף הקרוב לשרטוט; המסלול המקורי נשמר');states=next}
+  for(let i=1;i<path.length;i++){const next=[];for(const b of candidates[i]){let chosen=null;for(const st of states){const leg=connect(st.a,b,path[i-1],path[i]);if(!leg||!Number.isFinite(leg.cost))continue;const cost=st.cost+leg.cost+b.d*3;if(!chosen||cost<chosen.cost)chosen={a:b,cost,parts:[...st.parts,leg.points],len:st.len+leg.len}}if(chosen)next.push(chosen)}if(!next.length){const err=Error('לא נמצא חיבור כבישים רציף הקרוב לשרטוט (מקטע '+i+' מתוך '+(path.length-1)+'); המסלול המקורי נשמר');err.retryable=true;throw err;}states=next}
   const best=states.sort((a,b)=>a.cost-b.cost)[0],out=[];
   for(const p of best.parts.flat())if(!out.length||metric(out.at(-1),p)>.15)out.push(p);
   const original=path.slice(1).reduce((s,p,i)=>s+metric(p,path[i]),0);
@@ -50,6 +50,11 @@
   return out;
  }
 
+
+ function matchRoadPath(graph,raw){
+  try{return matchRoadPathAttempt(graph,raw);}
+  catch(e){if(!e.retryable)throw e;return matchRoadPathAttempt(graph,raw,true);}
+ }
 
  let loading=null;
  function load(){
