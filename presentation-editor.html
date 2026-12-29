@@ -329,8 +329,8 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  const timesText=valid.length?(!continuous&&earliest>=1440&&valid.every(h=>earlyNight(h.type,h.from))?displayStart('עבודות לילה',fmt(earliest))+'-'+fmt(latest):'מ-'+fmt(earliest)+' עד '+fmt(latest)+(continuous?'':latest>=1440?' למחרת':'')):'—';
  const project=event.railLine||'פרויקט לא הוגדר',section=event.segment||'—',city=event.city||'—';
  const typeSet=[...new Set(types.filter(t=>t&&t!=='עבודות מרובות'))];
- // Temporary production exception for week 50 (Sunday 6 Dec through Saturday 12 Dec 2026).
- const omitDrivingInstructions=first>='2026-12-06'&&first<='2026-12-12';
+ // Driving instructions are retained in event records but omitted from all presentation exports.
+ const omitDrivingInstructions=true;
  if(omitDrivingInstructions){$('routeInstructions').hidden=true;$('routeInstructions').previousElementSibling.hidden=true;}
 
  const typeText=typeSet.length===1?typeSet[0]:typeSet.length?'עבודות יום ולילה':'עבודות';
