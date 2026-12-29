@@ -401,6 +401,15 @@ app.get('/api/gtfs/status',async(req,res)=>{
  FROM elia_gtfs.snapshot s WHERE singleton=true`);
  return res.json(result.rows.length?{status:'ready',...result.rows[0]}:{status:'not_imported'});
 });
+// Built-in OSM roads are exposed only in DEV, after the DEV login guard.
+if(process.env.APP_ENV==='development')app.get('/api/presentation/osm-streets',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ const file=path.join(__dirname,'data','osm','elia_streets.geojson.gz');
+ res.type('application/geo+json');res.vary('Accept-Encoding');
+ if(req.acceptsEncodings('gzip')){res.set('Content-Encoding','gzip');return res.sendFile(file);}
+ const fs=require('node:fs'),zlib=require('node:zlib');
+ require('node:stream').pipeline(fs.createReadStream(file),zlib.createGunzip(),res,err=>{if(err)console.error('OSM dataset stream failed',err.message)});
+});
 app.get('/data/geography/:filename',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const allowed=new Set(["purple_line.geojson","purple_line_buffer_1km.geojson","brown_line.geojson","brown_line_buffer_1km.geojson","green_line.geojson","green_line_buffer_1km.geojson","rishon_metro.geojson","rishon_metro_buffer_1km.geojson","holon_metro.geojson","holon_metro_buffer_1km.geojson"]);

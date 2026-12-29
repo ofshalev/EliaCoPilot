@@ -180,7 +180,7 @@ button.alt{background:#e9eff8;color:#294a6c}
 <section class="panel">
 <h2>תצוגה מקדימה — שקופיות האירוע</h2>
 <div class="actions export-actions"><button type="button" id="exportPptx">הורד מצגת PowerPoint</button><button type="button" id="exportPdf" class="alt">הורד מצגת PDF</button><button type="button" id="compactPdf" class="alt">PDF קל · ניסוי</button><button type="button" id="nativePptx" class="alt">PowerPoint · תבנית מקורית (ניסוי)</button><button type="button" id="nativePdf" class="alt">PDF · תבנית מקורית (ניסוי)</button><a id="pdfDownloadLink" hidden style="font-weight:bold;color:#245188" download></a><span id="exportStatus" class="small" role="status" aria-live="polite"></span></div><p class="small">הייצוא כולל את השקופיות הקיימות במערכת; טקסט המצגת ניתן לעריכה ב־PowerPoint ולהעתקה ב־PDF. קובץ PDF יורד ישירות.</p><div class="slide-switch"><button type="button" class="alt active" data-slide="1" aria-pressed="true">1 · שער המצגת</button><button type="button" class="alt" data-slide="2" aria-pressed="false">2 · פרטי העבודות</button><button type="button" class="alt" data-slide="3" aria-pressed="false">3 · תיאור החסימה ומפה</button><button type="button" class="alt" data-slide="routes" aria-pressed="false">קווים מושפעים</button><button type="button" class="alt" data-slide="summary" aria-pressed="false">טבלה מסכמת</button></div>
-<div id="routeTools" class="preview-controls" hidden><div id="routeStatus" role="status" class="small"></div><button type="button" class="alt" id="refreshRoutes" hidden>עדכן קווים מושפעים</button><details id="routeSelection" class="route-selection" hidden><summary id="routeSelectionTitle">בחירת מזהי קווים למצגת</summary><p class="small">בטלו סימון של מזהי קווים שאינם פעילים בזמן העבודות. הסינון נשמר לאירוע זה בלבד ואינו משנה את נתוני GTFS.</p><div id="routeSelectionList" class="route-selection-list"></div><div class="actions"><button type="button" class="alt" id="includeAllRoutes">בחר הכל</button><button type="button" id="saveRouteSelection">שמור בחירת קווים</button><span id="routeSelectionStatus" class="small" role="status"></span></div></details><div id="routeNav" class="route-nav"></div><div id="roadPreviewTools" class="actions" hidden style="display:none"><button type="button" class="alt" id="loadRoadGeojson">טען רשת כבישים OSM</button><input type="file" id="roadGeojsonFile" accept=".geojson,.json,application/geo+json,application/json" hidden style="display:none"><button type="button" class="alt" id="snapRoadPreview" disabled>הצמד לרשת הכבישים (ניסוי)</button><span class="small" id="roadSnapStatus" role="status">תצוגה בלבד · ללא שינוי בייצוא</span></div><section class="deviation-tools" id="deviationTools" hidden><strong>הגדרת הסטת מסלול</strong><label for="routePattern">רצף תחנות</label><select id="routePattern"></select><div class="small" id="deviationStatus" role="status"></div><div class="actions"><button type="button" class="alt" id="pickExit">תחנת יציאה</button><button type="button" class="alt" id="pickReentry">תחנת חזרה</button><button type="button" class="alt" id="resetDeviation">אפס בחירה</button></div><div id="deviationEndpoints" class="small"></div><div id="cancelledList" class="deviation-list"></div></section><div class="route-legend"><span>מסלול GTFS</span><span>תנועה אסורה (קו בין תחנות)</span></div></div><div id="closurePreviewControls" class="preview-controls" hidden><button type="button" class="alt" id="fitBlockagesPreview">הצג את כל החסימות</button><span class="small" id="polygonSummaryPreview"></span></div><div class="preview-shell">
+<div id="routeTools" class="preview-controls" hidden><div id="routeStatus" role="status" class="small"></div><button type="button" class="alt" id="refreshRoutes" hidden>עדכן קווים מושפעים</button><details id="routeSelection" class="route-selection" hidden><summary id="routeSelectionTitle">בחירת מזהי קווים למצגת</summary><p class="small">בטלו סימון של מזהי קווים שאינם פעילים בזמן העבודות. הסינון נשמר לאירוע זה בלבד ואינו משנה את נתוני GTFS.</p><div id="routeSelectionList" class="route-selection-list"></div><div class="actions"><button type="button" class="alt" id="includeAllRoutes">בחר הכל</button><button type="button" id="saveRouteSelection">שמור בחירת קווים</button><span id="routeSelectionStatus" class="small" role="status"></span></div></details><div id="routeNav" class="route-nav"></div><div id="roadPreviewTools" class="actions" hidden style="display:none"><button type="button" class="alt" id="loadRoadGeojson">טען קובץ OSM חלופי</button><input type="file" id="roadGeojsonFile" accept=".geojson,.json,application/geo+json,application/json" hidden style="display:none"><button type="button" class="alt" id="snapRoadPreview">הצמד לרשת הכבישים (ניסוי)</button><span class="small" id="roadSnapStatus" role="status">תצוגה בלבד · ללא שינוי בייצוא</span></div><section class="deviation-tools" id="deviationTools" hidden><strong>הגדרת הסטת מסלול</strong><label for="routePattern">רצף תחנות</label><select id="routePattern"></select><div class="small" id="deviationStatus" role="status"></div><div class="actions"><button type="button" class="alt" id="pickExit">תחנת יציאה</button><button type="button" class="alt" id="pickReentry">תחנת חזרה</button><button type="button" class="alt" id="resetDeviation">אפס בחירה</button></div><div id="deviationEndpoints" class="small"></div><div id="cancelledList" class="deviation-list"></div></section><div class="route-legend"><span>מסלול GTFS</span><span>תנועה אסורה (קו בין תחנות)</span></div></div><div id="closurePreviewControls" class="preview-controls" hidden><button type="button" class="alt" id="fitBlockagesPreview">הצג את כל החסימות</button><span class="small" id="polygonSummaryPreview"></span></div><div class="preview-shell">
 <div class="slide" id="slide">
 <div id="coverSlide" class="slide-frame">
 <div class="slide-head"><div class="slide-project" id="previewProject"></div><div class="slide-section" id="previewSegment"></div></div>
@@ -621,7 +621,7 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
  $('mapSearch').addEventListener('keydown',ev=>{if(ev.key==='Enter'){$('mapSearchButton').click();ev.preventDefault()}});
  chooseBlock(0);
  let allRouteSlides=[],excludedRouteIds=new Set((Array.isArray(event.presentationExcludedRouteIds)?event.presentationExcludedRouteIds:[]).map(String)),savingRouteSelection=false;
- let roadPreviewGraph=null,roadPreviewKey="",roadPreviewPath=null,roadPreviewError="",roadFileName="";
+ let roadPreviewGraph=null,roadPreviewKey="",roadPreviewPath=null,roadPreviewError="",roadFileName="",roadLoading=false;
  let previewPlanIndex=0,exportPlan=null,routeSlides=[],routeSelected=0,routeMap=null,routeLayer=null,routeLoadSeq=0,routeDrawSeq=0,routeLoaded=false,routeLoading=false;
  let routePatterns=[],patternIndex=0,routeOriginalShapes=[],routeEditMode='',routeDeviationDrafts=new Map(),routeDataKey='',routeResize=null;
  const movementKey=m=>JSON.stringify([m.fromStopId,m.toStopId]);
@@ -664,27 +664,27 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
 
  function roadGraph(data){
   if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('נדרש קובץ OSM GeoJSON מסוג FeatureCollection');
-  const nodes=new Map(),edges=[],adj=new Map();
+  const nodes=new Map(),edges=[],adj=new Map(),grid=new Map(),cellSize=.002;
   const classes=new Set('motorway trunk primary secondary tertiary unclassified residential service living_street motorway_link trunk_link primary_link secondary_link tertiary_link busway bus_guideway'.split(' '));
   const metric=(p,q)=>Math.hypot((p[0]-q[0])*111320,(p[1]-q[1])*94500);
-  const add=(u,v,a,b)=>{const len=metric(a,b);if(len<.1)return;const e={u,v,a,b,len,id:edges.length};edges.push(e);nodes.set(u,a);nodes.set(v,b);if(!adj.has(u))adj.set(u,[]);adj.get(u).push(e)};
+  const add=(u,v,a,b)=>{const len=metric(a,b);if(len<.1)return;const e={u,v,a,b,len,id:edges.length};edges.push(e);for(let x=Math.floor(Math.min(a[0],b[0])/cellSize);x<=Math.floor(Math.max(a[0],b[0])/cellSize);x++)for(let y=Math.floor(Math.min(a[1],b[1])/cellSize);y<=Math.floor(Math.max(a[1],b[1])/cellSize);y++){const k=x+','+y;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(e)}nodes.set(u,a);nodes.set(v,b);if(!adj.has(u))adj.set(u,[]);adj.get(u).push(e)};
   for(const f of data.features){
    const t=f.properties||{},c=f.geometry?.coordinates,ids=t.node_ids;
    if(f.geometry?.type!=='LineString'||!classes.has(t.highway)||!Array.isArray(ids)||!Array.isArray(c)||ids.length!==c.length)continue;
-   if(t.access==='no'||t.access==='private'||t.motor_vehicle==='no')if(!['yes','designated','permissive'].includes(t.bus))continue;
-   const direction=String(t['oneway:bus']??t.oneway??'').toLowerCase();
+   if(['no','private'].includes(t.access)||['no','private'].includes(t.vehicle)||['no','private'].includes(t.motor_vehicle)||['no','private'].includes(t.psv)||['no','private'].includes(t.bus))if(!['yes','designated','permissive'].includes(t.bus??t.psv))continue;
+   const direction=String(t['oneway:bus']??t['oneway:psv']??t.oneway??'').toLowerCase();
    const reverse=direction==='-1',forward=['yes','1','true'].includes(direction)||(!direction&&(t.highway==='motorway'||t.junction==='roundabout'));
    for(let i=1;i<c.length;i++){const a=[Number(c[i-1]?.[1]),Number(c[i-1]?.[0])],b=[Number(c[i]?.[1]),Number(c[i]?.[0])];if(!a.concat(b).every(Number.isFinite)||ids[i-1]==null||ids[i]==null)continue;const u=String(ids[i-1]),v=String(ids[i]);if(!reverse)add(u,v,a,b);if(!forward)add(v,u,b,a)}
   }
   if(!edges.length)throw Error('לא נמצאה רשת כבישים עם מזהי צמתים בקובץ. יש להשתמש בקובץ osm_streets.geojson של Octobus');
-  return {nodes,edges,adj,metric};
+  return {nodes,edges,adj,metric,grid,cellSize};
  }
  function matchRoadPath(graph,raw){
-  const {edges,adj,nodes,metric}=graph;
+  const {adj,nodes,metric,grid,cellSize}=graph;
   const path=raw.map(q=>Array.isArray(q)?q.map(Number):[Number(q.lat),Number(q.lng??q.lon)]).filter((p,i,a)=>!i||metric(p,a[i-1])>1);
   if(path.length<2||path.length>100||!path.every(p=>p.length===2&&p.every(Number.isFinite)))throw Error('מסלול השרטוט אינו מתאים להצמדה');
   const projection=(p,a,b)=>{const dx=(b[0]-a[0])*111320,dy=(b[1]-a[1])*94500,px=(p[0]-a[0])*111320,py=(p[1]-a[1])*94500;const t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));const q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];return {t,q,d:metric(p,q)}};
-  const candidates=path.map(p=>{const list=[];for(const e of edges){if(p[0]<Math.min(e.a[0],e.b[0])-.00065||p[0]>Math.max(e.a[0],e.b[0])+.00065||p[1]<Math.min(e.a[1],e.b[1])-.0008||p[1]>Math.max(e.a[1],e.b[1])+.0008)continue;const v=projection(p,e.a,e.b);if(v.d<=55)list.push({...v,e})}return list.sort((a,b)=>a.d-b.d).slice(0,8)});
+  const candidates=path.map(p=>{const list=[],nearby=new Set();for(let x=Math.floor((p[0]-.00065)/cellSize);x<=Math.floor((p[0]+.00065)/cellSize);x++)for(let y=Math.floor((p[1]-.0008)/cellSize);y<=Math.floor((p[1]+.0008)/cellSize);y++)for(const e of grid.get(x+','+y)||[])nearby.add(e);for(const e of nearby){if(p[0]<Math.min(e.a[0],e.b[0])-.00065||p[0]>Math.max(e.a[0],e.b[0])+.00065||p[1]<Math.min(e.a[1],e.b[1])-.0008||p[1]>Math.max(e.a[1],e.b[1])+.0008)continue;const v=projection(p,e.a,e.b);if(v.d<=55)list.push({...v,e})}return list.sort((a,b)=>a.d-b.d).slice(0,8)});
   if(candidates.some(a=>!a.length))throw Error('חלק מהשרטוט רחוק מרשת הכבישים או מחוץ לכיסוי הקובץ');
   function connect(a,b,p,q){
    const direct=metric(p,q),limit=Math.max(direct*2.2,direct+100),corridor=Math.min(110,Math.max(38,direct*.30));
@@ -715,18 +715,33 @@ const shortDay=['א','ב','ג','ד','ה','ו','ש'];
   const key=plan?.path?.length>1?deviationSlideSignature(plan):'';
   if(key!==roadPreviewKey){roadPreviewKey=key;roadPreviewPath=null;roadPreviewError=''}
   const tools=$('roadPreviewTools');tools.hidden=!key||exporting||$('routeSlide').hidden;tools.style.display=tools.hidden?'none':'flex';
-  $('snapRoadPreview').disabled=!roadPreviewGraph||!key||exporting;
+  $('snapRoadPreview').disabled=roadLoading||!key||exporting;
+  $('loadRoadGeojson').disabled=roadLoading||exporting;
   $('snapRoadPreview').textContent=roadPreviewPath?'הצג שרטוט מקורי':'הצמד לרשת הכבישים (ניסוי)';
-  $('roadSnapStatus').textContent=roadPreviewError||(roadPreviewPath?'תצוגה מוצמדת בלבד · לא נשמרת ולא מיוצאת':roadPreviewGraph?'OSM נטען · '+roadFileName+' · תצוגה בלבד':'טענו את osm_streets.geojson של Octobus · תצוגה בלבד');
+  $('roadSnapStatus').textContent=roadLoading?'טוען רשת כבישים…':roadPreviewError||(roadPreviewPath?'תצוגה מוצמדת בלבד · לא נשמרת ולא מיוצאת':roadPreviewGraph?'OSM נטען · '+roadFileName+' · תצוגה בלבד':'רשת Elia מובנית · © OpenStreetMap contributors · תצוגה בלבד');
   return !exporting&&roadPreviewPath?roadPreviewPath:plan?.path;
  }
  $('loadRoadGeojson').onclick=()=>$('roadGeojsonFile').click();
- $('roadGeojsonFile').onchange=async()=>{const file=$('roadGeojsonFile').files[0];if(!file)return;try{
+ $('roadGeojsonFile').onchange=async()=>{const file=$('roadGeojsonFile').files[0];if(!file||roadLoading)return;roadLoading=true;try{
   if(file.size>80*1024*1024)throw Error('הקובץ גדול מ-80MB');$('roadSnapStatus').textContent='טוען רשת כבישים…';
   roadPreviewGraph=roadGraph(JSON.parse(await file.text()));roadFileName=file.name;roadPreviewPath=null;roadPreviewError='';
  }catch(e){roadPreviewError=e.message;roadPreviewPath=null}
- $('roadGeojsonFile').value='';paintRoute(true)};
- $('snapRoadPreview').onclick=()=>{if(exporting||!roadPreviewGraph)return;const plan=savedSlidePlans(activeRoute())[previewPlanIndex];if(!plan?.path?.length)return;roadPreviewError='';try{roadPreviewPath=roadPreviewPath?null:matchRoadPath(roadPreviewGraph,plan.path)}catch(e){roadPreviewPath=null;roadPreviewError=e.message}paintRoute(true)};
+ roadLoading=false;$('roadGeojsonFile').value='';paintRoute(true)};
+ $('snapRoadPreview').onclick=async()=>{
+  if(exporting||roadLoading)return;
+  const plan=savedSlidePlans(activeRoute())[previewPlanIndex];if(!plan?.path?.length)return;
+  const key=deviationSlideSignature(plan);roadPreviewError='';
+  if(roadPreviewPath){roadPreviewPath=null;paintRoute(true);return}
+  try{
+   if(!roadPreviewGraph){
+    roadLoading=true;paintRoute(false);
+    const r=await fetch('/api/presentation/osm-streets');if(!r.ok)throw Error('רשת הכבישים המובנית אינה זמינה; ניתן לטעון קובץ חלופי');
+    roadPreviewGraph=roadGraph(await r.json());roadFileName='Elia OSM';
+   }
+   if(!exporting&&key===roadPreviewKey)roadPreviewPath=matchRoadPath(roadPreviewGraph,plan.path);
+  }catch(e){if(key===roadPreviewKey){roadPreviewPath=null;roadPreviewError=e.message}}
+  finally{roadLoading=false;if(!exporting)paintRoute(true)}
+ };
  function deviationSlideSignature(p){
  const stop=s=>s?String(s.stop_code||s.stop_id||''):'';
  const point=q=>Array.isArray(q)?q.map(Number):[Number(q.lat),Number(q.lng??q.lon)];
