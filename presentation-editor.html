@@ -874,8 +874,10 @@ function deviationArrows(map,group,points){
    const r=getRecord(selectedBlock);
    map.setView(r.center||fallbackCenter,r.zoom||14);
    renderAnnotations();
-   requestAnimationFrame(()=>requestAnimationFrame(fitAllBlockages));
-   setTimeout(()=>{if(!$('closureSlide').hidden)fitAllBlockages()},350);
+   if(!exporting){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!exporting&&!$('closureSlide').hidden)fitAllBlockages()}));
+    setTimeout(()=>{if(!exporting&&!$('closureSlide').hidden)fitAllBlockages()},350);
+   }
   }
   for(const button of document.querySelectorAll('[data-slide]')){
    const active=button.dataset.slide===n;
@@ -889,13 +891,46 @@ function deviationArrows(map,group,points){
  let exporting=false;
  const exportWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const exportFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- async function waitForMapTiles(el){
-  for(let i=0;i<100;i++){
-   await exportWait(100);
-   const tiles=[...el.querySelectorAll('img.leaflet-tile')].filter(img=>{const a=img.getBoundingClientRect(),b=el.getBoundingClientRect();return a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom});
-   if(tiles.length&&tiles.every(img=>img.complete&&img.naturalWidth>0&&img.classList.contains('leaflet-tile-loaded')))return;
+ function activeExportTileLayer(m){
+  let layer=null;if(m)m.eachLayer(candidate=>{if(candidate instanceof L.TileLayer)layer=candidate;});
+  return layer;
+ }
+ function exportTilesReady(el,layer){
+  // Leaflet retains tiles from prior views/zoom levels. Only the current level can
+  // establish that the actual map viewport is fully covered.
+  const level=layer?._level?.el;
+  const b=el.getBoundingClientRect();
+  if(!level||b.width<=0||b.height<=0)return false;
+  let coverage=0,visible=0;
+  for(const img of level.querySelectorAll('img.leaflet-tile')){
+   const a=img.getBoundingClientRect(),w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+   if(w<=0||h<=0)continue;
+   visible++;
+   if(!img.complete||!img.naturalWidth||!img.classList.contains('leaflet-tile-loaded'))return false;
+   coverage+=w*h;
   }
-  throw Error('מפת הרקע לא נטענה במלואה. בדקו חיבור או מפתח Mapbox ונסו שוב.');
+  return visible>0&&coverage>=b.width*b.height*.995;
+ }
+ async function waitForMapTiles(el,m){
+  for(let attempt=0;attempt<2;attempt++){
+   let previousLayer=null,previousView='',stable=0;
+   for(let i=0;i<100;i++){
+    await exportWait(150);
+    const layer=activeExportTileLayer(m),center=m.getCenter(),view=[m.getZoom(),center.lat,center.lng,el.clientWidth,el.clientHeight].join(',');
+    if(exportTilesReady(el,layer)){
+     stable=layer===previousLayer&&view===previousView?stable+1:1;
+     if(stable>=2)return;
+    }else stable=0;
+    previousLayer=layer;previousView=view;
+   }
+   if(attempt===0){
+    $('exportStatus').textContent+=' · טוען מחדש את מפת הרקע…';
+    const layer=activeExportTileLayer(m);
+    if(layer)layer.redraw();
+    await exportFrame();
+   }
+  }
+  throw Error('מפת הרקע לא נטענה במלואה גם לאחר ניסיון חוזר. בדקו את החיבור ונסו שוב.');
  }
  function freezeMapTransforms(doc){
   for(const n of doc.querySelectorAll('.leaflet-map-pane,.leaflet-tile-container,.leaflet-tile,.leaflet-marker-icon,.leaflet-tooltip,.leaflet-overlay-pane canvas,.leaflet-overlay-pane svg')){
@@ -906,7 +941,7 @@ function deviationArrows(map,group,points){
  }
  async function settleExportMap(el){
   const m=el===$('routeSlideMap')?routeMap:map;if(m){m.stop();m.invalidateSize({pan:false,animate:false});}
-  await exportFrame();await waitForMapTiles(el);await exportFrame();if(el===$('routeSlideMap'))keepStopLabelsInFrame();
+  await exportFrame();if(!m)throw Error('מפת הרקע אינה זמינה');await waitForMapTiles(el,m);await exportFrame();if(el===$('routeSlideMap'))keepStopLabelsInFrame();
  }
  async function captureExportSlide(mapEl){
   await contentArtworkReady;
