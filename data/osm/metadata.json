@@ -1,0 +1,15 @@
+{
+  "source": "https://download.geofabrik.de/asia/israel-and-palestine-latest.osm.pbf",
+  "osm_timestamp": "2026-12-28T21:21:02Z",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "https://www.openstreetmap.org/copyright",
+  "bbox": [
+    34.720746,
+    31.908329,
+    34.931411,
+    32.180853
+  ],
+  "features": 50492,
+  "segments": 253431,
+  "source_sha256": "76f612bdcf0abda447727c486164faba88123379d3b81b2a10bb78ded7c54285"
+}

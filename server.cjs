@@ -399,6 +399,19 @@ app.get('/api/gtfs/status',async(req,res)=>{
  FROM elia_gtfs.snapshot s WHERE singleton=true`);
  return res.json(result.rows.length?{status:'ready',...result.rows[0]}:{status:'not_imported'});
 });
+// Built-in OSM roads and the matcher are available only to authenticated users.
+app.get('/api/presentation/road-matcher.js',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ res.type('application/javascript').sendFile(path.join(__dirname,'road-matcher.js'));
+});
+app.get('/api/presentation/osm-streets',async(req,res)=>{
+ if(!await user(req))return res.sendStatus(401);
+ const file=path.join(__dirname,'data','osm','elia_streets.geojson.gz');
+ res.type('application/geo+json');res.vary('Accept-Encoding');
+ if(req.acceptsEncodings('gzip')){res.set('Content-Encoding','gzip');return res.sendFile(file);}
+ const fs=require('node:fs'),zlib=require('node:zlib');
+ require('node:stream').pipeline(fs.createReadStream(file),zlib.createGunzip(),res,err=>{if(err)console.error('OSM dataset stream failed',err.message)});
+});
 app.get('/data/geography/:filename',async(req,res)=>{
  if(!await user(req))return res.sendStatus(401);
  const allowed=new Set(["purple_line.geojson","purple_line_buffer_1km.geojson","brown_line.geojson","brown_line_buffer_1km.geojson","green_line.geojson","green_line_buffer_1km.geojson","rishon_metro.geojson","rishon_metro_buffer_1km.geojson","holon_metro.geojson","holon_metro_buffer_1km.geojson"]);
@@ -423,6 +436,7 @@ app.get(['/events.html','/event-distribution.html','/memo.html','/municipality-m
  if(['/sign-generator.html','/notice-template.html'].includes(req.path))res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/ https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/ https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/ https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/ https://cdn.jsdelivr.net/npm/jspdf@2.5.2/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/ https://unpkg.com/html2canvas@1.4.1/ https://unpkg.com/jspdf@2.5.2/ https://unpkg.com/jszip@3.10.1/; worker-src blob: https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://open-bus-stride-api.hasadna.org.il https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ blob: data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  if(req.path==='/presentation-editor.html')res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: blob: https://api.mapbox.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src 'self' https://nominatim.openstreetmap.org https://api.mapbox.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com blob: data:; font-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  if(req.path==='/mail-generator.html'&&req.query.approval==='purple')res.set('Content-Security-Policy',res.get('Content-Security-Policy')+"; frame-src 'self'");
+ if(['/presentation-editor.html','/events.html'].includes(req.path))res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("script-src 'unsafe-inline'","script-src 'unsafe-inline' 'self'"));
  if(req.path==='/presentation-editor.html'&&/^[a-f0-9-]{36}$/i.test(String(req.query.batchPdf||''))){res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("frame-ancestors 'none'","frame-ancestors 'self'"));res.set('X-Frame-Options','SAMEORIGIN');}
  if(req.path==='/data-status.html')res.set('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: blob: https://tile.openstreetmap.org https://api.mapbox.com https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  if(req.path==='/events.html')res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("script-src 'unsafe-inline'","script-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js").replace("style-src 'unsafe-inline'","style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css").replace("img-src 'self' data: blob:","img-src 'self' data: blob: https://tile.openstreetmap.org https://api.mapbox.com https://unpkg.com/leaflet@1.9.4/dist/images/")+"; frame-src 'self'");

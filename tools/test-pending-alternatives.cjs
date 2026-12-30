@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'../events.html'),'utf8');
+const fn=html.slice(html.indexOf('function cancelledPositions('),html.indexOf('let roadRefinementsPending='));
+const pending=vm.runInNewContext(fn+'\nhasPendingAlternative');
+assert.equal(pending(null,8),false);
+assert.equal(pending({exit:2,reentry:3,alternatives:{}},8),false);
+assert.equal(pending({exit:2,reentry:4,alternatives:{}},8),true);
+assert.equal(pending({exit:2,reentry:4,alternatives:{3:{none:true}}},8),false);
+assert.equal(pending({exit:2,reentry:4,alternatives:{3:{stop_id:'1'}}},8),false);
+assert.equal(pending({exit:2,reentry:5,alternatives:{3:{none:true}}},8),true);
+assert.equal(pending({exit:2,reentry:5,alternatives:{3:{none:true},4:{stop_id:'2'}}},8),false);
+console.log('7 pending-alternative tests passed');
