@@ -37,6 +37,10 @@ const fixedDistributionContacts=[
  ['dbbc1da8-3814-43a4-b7fc-c64f0a35be9d','מונתי זועבי'],
  ['697ca0da-a969-4174-b084-7b8e87324c5d','מנתם דן בקרת תחצ זמן אמת']
 ];
+const brownDistributionContacts=[
+ ['2836fdb5-87d2-443f-8863-cd90b9a271bb','eran'],
+ ['5707d2b1-d0f1-4931-b904-03f92583d2ec','yossi']
+];
 function needsFixedDistribution(e){
  return ['purple','brown','green'].includes(projectKey(e.railLine))&&![e.city,e.railLine,...blocks(e).map(b=>b.city)].some(v=>/הרצליה|herzliya|herzlia/i.test(String(v||'')));
 }
@@ -44,7 +48,7 @@ function calculateRecipients(chosen,people){
  const recipients=new Map(),warnings=[],eventDetails=new Map(),peopleById=new Map(people.map(p=>[p.id,p]));
  function add(p,kind,reason,e){const email=emailKey(p.email);if(!validEmail(email))return false;if(!recipients.has(email))recipients.set(email,{email,name:p.name||email,types:new Set(),reasons:new Set()});const r=recipients.get(email);r.types.add(kind);r.reasons.add(reason+' · '+(e.eventTitle||e.segment||e.id));return true;}
  for(const e of chosen){const detail=eventOperators(e);eventDetails.set(e.id,detail);const name=e.eventTitle||e.segment||e.id;
-  if(needsFixedDistribution(e))for(const [id,contactName] of fixedDistributionContacts){const p=peopleById.get(id);if(!p||!add(p,'fixed','נמען קבוע להפצה',e))warnings.push(name+': חסרה כתובת תקינה לנמען קבוע '+contactName);}
+  if(needsFixedDistribution(e))for(const [id,contactName] of [...fixedDistributionContacts,...(projectKey(e.railLine)==='brown'?brownDistributionContacts:[])]){const p=peopleById.get(id);if(!p||!add(p,'fixed','נמען קבוע להפצה',e))warnings.push(name+': חסרה כתובת תקינה לנמען קבוע '+contactName);}
   if(detail.incomplete)warnings.push(name+': זיהוי מפעילים חלקי או לא שמור — יש לבדוק.');
   for(const op of detail.operators){const matching=people.filter(p=>tags(p.affiliation).map(operatorKey).includes(op.key));if(!matching.map(p=>add(p,'operator',op.name,e)).some(Boolean))warnings.push(name+': לא נמצאו כתובות למפעיל '+op.name);}
   const secs=sections(e);if(!secs.length)warnings.push(name+': חסר מקטע משויך.');
